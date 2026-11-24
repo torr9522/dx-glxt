@@ -16,7 +16,7 @@ from sqlalchemy import create_engine, func, select
 from backend.app.database import Base, SessionLocal, engine
 from backend.app.main import app
 from backend.app.migrations import run_migrations
-from backend.app.models import Assignment, Connection, Endpoint, Host, InfoCard, Route, RouteCanvasNode, RoutePerson
+from backend.app.models import Assignment, Connection, Endpoint, Host, Route
 
 
 @pytest.fixture()
@@ -173,9 +173,8 @@ def test_backup_and_legacy_prototype_migration(client: TestClient):
     connections = get_json(client, "/api/connections")
     assert any(item["forward_type"] == "confirmed_internal_handoff" and item["verification_status"] == "pending" for item in connections)
     exported = get_json(client, "/api/backup/export")
-    assert exported["format"] == "lineatlas.v2"
+    assert exported["format"] == "lineatlas.v1"
     assert len(exported["assignments"]) == 1
-    assert exported["canvas_nodes"] and exported["canvas_edges"]
     snapshot = client.post("/api/backup/create", headers=headers(csrf))
     assert snapshot.status_code == 200
     assert (TEST_DIR / "backups" / snapshot.json()["filename"]).is_file()
@@ -356,81 +355,4 @@ def test_schema_v2_migration_preserves_old_endpoint_rows(tmp_path: Path):
         assert migrated.exec_driver_sql("SELECT COUNT(*) FROM endpoints").scalar_one() == 1
         assert migrated.exec_driver_sql("PRAGMA integrity_check").scalar_one() == "ok"
         assert migrated.exec_driver_sql("PRAGMA foreign_key_check").all() == []
-        assert migrated.exec_driver_sql("SELECT MAX(version) FROM schema_migrations").scalar_one() == 3
-
-
-def test_workspace_overview_migrates_routes_and_people(client: TestClient):
-    setup_admin(client)
-    routes = get_json(client, "/api/workspace/routes")
-    assert len(routes) == 6
-    qh = next(item for item in routes if item["name"] == "[DEMO] 示例交换点 A → 示例出口 A")
-    assert qh["node_count"] == 4
-    assert qh["edge_count"] == 3
-    assert {item["name"] for item in qh["people"]} == {"[DEMO] 示例用户甲", "[DEMO] 示例用户乙", "[DEMO] 示例用户丙"}
-    workspace = get_json(client, f"/api/workspace/routes/{qh['id']}/graph")
-    assert len(workspace["nodes"]) == 4
-    assert len(workspace["edges"]) == 3
-    assert {edge["connection_id"] for edge in workspace["edges"]} == set(get_json(client, "/api/routes")[0 if get_json(client, "/api/routes")[0]["id"] == qh["id"] else next(index for index, item in enumerate(get_json(client, "/api/routes")) if item["id"] == qh["id"])]["connection_ids"])
-
-
-def test_workspace_branch_merge_cards_search_and_asset_protection(client: TestClient):
-    csrf = setup_admin(client)
-    options = get_json(client, "/api/workspace/options")
-    endpoints = {item["host_name"]: item for item in options["endpoints"]}
-    people = options["persons"]
-    created = client.post("/api/workspace/routes", headers=headers(csrf), json={
-        "name": "E2E_TEST 自由线路", "notes": "分支汇聚测试", "tags": ["测试", "共享落地"],
-        "status": "standby", "person_ids": [people[0]["id"]],
-    })
-    assert created.status_code == 201, created.text
-    route = created.json()
-    nodes = [
-        {"id": "node-entry-a", "endpoint_id": endpoints["[DEMO] 示例入口 A"]["id"], "x": 100, "y": 80},
-        {"id": "node-entry-b", "endpoint_id": endpoints["[DEMO] 示例交换点 B"]["id"], "x": 100, "y": 240},
-        {"id": "node-landing", "endpoint_id": endpoints["[DEMO] 示例落地 A"]["id"], "x": 420, "y": 160},
-    ]
-    edges = [
-        {"id": "edge-a", "source_node_id": "node-entry-a", "target_node_id": "node-landing", "description": "E2E_TEST A 汇聚", "verification_status": "verified"},
-        {"id": "edge-b", "source_node_id": "node-entry-b", "target_node_id": "node-landing", "description": "E2E_TEST B 汇聚", "verification_status": "pending"},
-    ]
-    cards = [
-        {"id": "card-route", "anchor_type": "route", "title": "E2E_TEST 商家资料", "color": "blue", "fields": [{"id": "f1", "name": "商家名称", "type": "text", "value": "E2E_TEST_VENDOR_8472"}]},
-        {"id": "card-node", "anchor_type": "node", "node_id": "node-landing", "title": "落地资料", "color": "green", "fields": [{"id": "f2", "name": "管理 IP", "type": "address", "value": "198.51.100.77"}]},
-        {"id": "card-edge", "anchor_type": "edge", "edge_id": "edge-a", "title": "连接资料", "color": "amber", "fields": [{"id": "f3", "name": "到期日期", "type": "date", "value": "2027-11-24"}]},
-    ]
-    saved = client.put(f"/api/workspace/routes/{route['id']}/graph", headers=headers(csrf), json={"nodes": nodes, "edges": edges, "cards": cards})
-    assert saved.status_code == 200, saved.text
-    body = saved.json()
-    assert len(body["nodes"]) == 3 and len(body["edges"]) == 2 and len(body["cards"]) == 3
-    assert body["edges"][0]["connection_id"] != body["edges"][1]["connection_id"]
-    for query, field in (("E2E_TEST_VENDOR_8472", "自定义字段内容"), ("商家名称", "自定义字段名称"), ("198.51.100.77", "自定义字段内容")):
-        result = get_json(client, f"/api/workspace/search?q={query}")
-        match = next(item for item in result["results"] if item["route_id"] == route["id"])
-        assert match["type"] == "card" and match["match_field"] == field
-    host_count = len(get_json(client, "/api/hosts"))
-    nodes_without_landing = [item for item in nodes if item["id"] != "node-landing"]
-    cleared = client.put(f"/api/workspace/routes/{route['id']}/graph", headers=headers(csrf), json={"nodes": nodes_without_landing, "edges": [], "cards": []})
-    assert cleared.status_code == 200, cleared.text
-    assert len(get_json(client, "/api/hosts")) == host_count
-    assert get_json(client, "/api/workspace/search?q=198.51.100.77")["results"] == []
-
-
-def test_workspace_json_round_trip_preserves_layout_and_cards(client: TestClient):
-    csrf = setup_admin(client)
-    routes = get_json(client, "/api/workspace/routes")
-    route = routes[0]
-    workspace = get_json(client, f"/api/workspace/routes/{route['id']}/graph")
-    workspace["cards"] = [{
-        "id": "round-trip-card", "anchor_type": "route", "title": "往返卡片", "color": "rose",
-        "description": "完整保留", "fields": [{"id": "round-field", "name": "端口", "type": "port", "value": 18080}],
-        "position_x": None, "position_y": None, "sort_order": 0,
-    }]
-    payload = {"nodes": [{key: value for key, value in item.items() if key in {"id", "endpoint_id", "x", "y", "label_override", "display"}} for item in workspace["nodes"]], "edges": [{key: value for key, value in item.items() if key in {"id", "source_node_id", "target_node_id", "connection_id", "panel_id", "forward_type", "description", "verification_status", "label", "style"}} for item in workspace["edges"]], "cards": workspace["cards"]}
-    assert client.put(f"/api/workspace/routes/{route['id']}/graph", headers=headers(csrf), json=payload).status_code == 200
-    exported = get_json(client, "/api/backup/export")
-    assert exported["format"] == "lineatlas.v2"
-    assert any(item["id"] == "round-trip-card" for item in exported["info_cards"])
-    imported = client.post("/api/backup/import", headers=headers(csrf), json={"data": exported, "mode": "replace"})
-    assert imported.status_code == 200, imported.text
-    restored = get_json(client, f"/api/workspace/routes/{route['id']}/graph")
-    assert next(item for item in restored["cards"] if item["id"] == "round-trip-card")["fields"][0]["value"] == 18080
+        assert migrated.exec_driver_sql("SELECT MAX(version) FROM schema_migrations").scalar_one() == 2

@@ -1,7 +1,7 @@
 import uuid
 from datetime import datetime, timezone
 
-from sqlalchemy import Boolean, DateTime, Float, ForeignKey, Integer, String, Text, UniqueConstraint
+from sqlalchemy import Boolean, DateTime, ForeignKey, Integer, String, Text, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from .database import Base
@@ -83,16 +83,11 @@ class Route(Base, TimestampMixin):
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=uid)
     name: Mapped[str] = mapped_column(String(180), unique=True, index=True)
     notes: Mapped[str] = mapped_column(Text, default="")
-    tags: Mapped[str] = mapped_column(Text, default="[]")
     status: Mapped[str] = mapped_column(String(24), default="active")
     is_demo: Mapped[bool] = mapped_column(Boolean, default=False, index=True)
     segments: Mapped[list["RouteConnection"]] = relationship(
         back_populates="route", cascade="all, delete-orphan", order_by="RouteConnection.position"
     )
-    canvas_nodes: Mapped[list["RouteCanvasNode"]] = relationship(back_populates="route", cascade="all, delete-orphan")
-    canvas_edges: Mapped[list["RouteCanvasEdge"]] = relationship(back_populates="route", cascade="all, delete-orphan")
-    cards: Mapped[list["InfoCard"]] = relationship(back_populates="route", cascade="all, delete-orphan")
-    people: Mapped[list["RoutePerson"]] = relationship(back_populates="route", cascade="all, delete-orphan")
 
 
 class RouteConnection(Base):
@@ -107,67 +102,6 @@ class RouteConnection(Base):
     position: Mapped[int] = mapped_column(Integer)
     route: Mapped[Route] = relationship(back_populates="segments")
     connection: Mapped[Connection] = relationship()
-
-
-class RoutePerson(Base, TimestampMixin):
-    __tablename__ = "route_people"
-    __table_args__ = (UniqueConstraint("route_id", "person_id", name="uq_route_person"),)
-    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=uid)
-    route_id: Mapped[str] = mapped_column(ForeignKey("routes.id", ondelete="CASCADE"), index=True)
-    person_id: Mapped[str] = mapped_column(ForeignKey("persons.id", ondelete="RESTRICT"), index=True)
-    notes: Mapped[str] = mapped_column(Text, default="")
-    route: Mapped[Route] = relationship(back_populates="people")
-    person: Mapped["Person"] = relationship()
-
-
-class RouteCanvasNode(Base, TimestampMixin):
-    __tablename__ = "route_canvas_nodes"
-    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=uid)
-    route_id: Mapped[str] = mapped_column(ForeignKey("routes.id", ondelete="CASCADE"), index=True)
-    endpoint_id: Mapped[str] = mapped_column(ForeignKey("endpoints.id", ondelete="RESTRICT"), index=True)
-    x: Mapped[float] = mapped_column(Float, default=0)
-    y: Mapped[float] = mapped_column(Float, default=0)
-    label_override: Mapped[str] = mapped_column(String(180), default="")
-    display_json: Mapped[str] = mapped_column(Text, default="{}")
-    route: Mapped[Route] = relationship(back_populates="canvas_nodes")
-    endpoint: Mapped[Endpoint] = relationship()
-
-
-class RouteCanvasEdge(Base, TimestampMixin):
-    __tablename__ = "route_canvas_edges"
-    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=uid)
-    route_id: Mapped[str] = mapped_column(ForeignKey("routes.id", ondelete="CASCADE"), index=True)
-    source_node_id: Mapped[str] = mapped_column(ForeignKey("route_canvas_nodes.id", ondelete="CASCADE"), index=True)
-    target_node_id: Mapped[str] = mapped_column(ForeignKey("route_canvas_nodes.id", ondelete="CASCADE"), index=True)
-    connection_id: Mapped[str] = mapped_column(ForeignKey("connections.id", ondelete="RESTRICT"), index=True)
-    label: Mapped[str] = mapped_column(String(180), default="")
-    style_json: Mapped[str] = mapped_column(Text, default="{}")
-    route: Mapped[Route] = relationship(back_populates="canvas_edges")
-    source_node: Mapped[RouteCanvasNode] = relationship(foreign_keys=[source_node_id])
-    target_node: Mapped[RouteCanvasNode] = relationship(foreign_keys=[target_node_id])
-    connection: Mapped[Connection] = relationship()
-
-
-class InfoCard(Base, TimestampMixin):
-    __tablename__ = "info_cards"
-    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=uid)
-    route_id: Mapped[str] = mapped_column(ForeignKey("routes.id", ondelete="CASCADE"), index=True)
-    anchor_type: Mapped[str] = mapped_column(String(24), default="route", index=True)
-    node_id: Mapped[str | None] = mapped_column(ForeignKey("route_canvas_nodes.id", ondelete="CASCADE"), nullable=True, index=True)
-    edge_id: Mapped[str | None] = mapped_column(ForeignKey("route_canvas_edges.id", ondelete="CASCADE"), nullable=True, index=True)
-    endpoint_id: Mapped[str | None] = mapped_column(ForeignKey("endpoints.id", ondelete="CASCADE"), nullable=True, index=True)
-    title: Mapped[str] = mapped_column(String(180))
-    color: Mapped[str] = mapped_column(String(24), default="blue")
-    description: Mapped[str] = mapped_column(Text, default="")
-    fields_json: Mapped[str] = mapped_column(Text, default="[]")
-    position_x: Mapped[float | None] = mapped_column(Float, nullable=True)
-    position_y: Mapped[float | None] = mapped_column(Float, nullable=True)
-    sort_order: Mapped[int] = mapped_column(Integer, default=0)
-    is_demo: Mapped[bool] = mapped_column(Boolean, default=False, index=True)
-    route: Mapped[Route] = relationship(back_populates="cards")
-    node: Mapped[RouteCanvasNode | None] = relationship(foreign_keys=[node_id])
-    edge: Mapped[RouteCanvasEdge | None] = relationship(foreign_keys=[edge_id])
-    endpoint: Mapped[Endpoint | None] = relationship(foreign_keys=[endpoint_id])
 
 
 class Person(Base, TimestampMixin):
