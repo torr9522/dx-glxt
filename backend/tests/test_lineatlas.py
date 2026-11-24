@@ -1,4 +1,5 @@
 import os
+import sqlite3
 import shutil
 from pathlib import Path
 
@@ -10,11 +11,12 @@ os.environ["LINEATLAS_COOKIE_SECURE"] = "false"
 
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import select
+from sqlalchemy import create_engine, func, select
 
 from backend.app.database import Base, SessionLocal, engine
 from backend.app.main import app
-from backend.app.models import Endpoint, Host
+from backend.app.migrations import run_migrations
+from backend.app.models import Assignment, Connection, Endpoint, Host, Route
 
 
 @pytest.fixture()
@@ -201,3 +203,156 @@ def test_path_search_has_explicit_limits(client: TestClient):
     assert result["paths"]
     assert result["max_paths"] == 80
     assert result["max_depth"] == 12
+
+
+def test_assignment_notes_search_is_classified_and_locates_target(client: TestClient):
+    csrf = setup_admin(client)
+    assignments = get_json(client, "/api/assignments")
+    target = assignments[0]
+    marker = "E2E_TEST_ASSIGNMENT_ONLY_8472"
+    response = client.put(
+        f"/api/assignments/{target['id']}",
+        headers=headers(csrf),
+        json={
+            "person_id": target["person_id"],
+            "endpoint_id": target["endpoint_id"],
+            "route_id": target["route_id"],
+            "notes": marker,
+        },
+    )
+    assert response.status_code == 200, response.text
+    result = get_json(client, f"/api/search?q={marker}")
+    match = next(item for item in result["matches"] if item["type"] == "assignment")
+    assert match["id"] == target["id"]
+    assert "分配备注" in match["detail"]
+    assert target["person_name"] in match["label"]
+    context = next(item for item in result["contexts"] if item["focus"]["id"] == target["endpoint_id"])
+    located = next(item for item in context["assignments"] if item["id"] == target["id"])
+    assert located["direct"] is True
+    assert located["route"]["id"] == target["route_id"]
+    assert not any(item["type"] == "person" for item in result["matches"])
+
+
+def test_partial_port_search_prefers_exact_and_keeps_hosts_separate(client: TestClient):
+    setup_admin(client)
+    partial = get_json(client, "/api/search?q=180")
+    labels = [item["label"] for item in partial["matches"] if item["type"] == "endpoint"]
+    assert "[DEMO] 示例入口 A:18080" in labels
+    assert "[DEMO] 示例落地 A:18080" in labels
+    exact = get_json(client, "/api/search?q=18080")
+    exact_labels = [item["label"] for item in exact["matches"] if item["type"] == "endpoint"]
+    assert exact_labels[:2] == ["[DEMO] 示例入口 A:18080", "[DEMO] 示例落地 A:18080"]
+
+
+def test_optional_ix_endpoint_and_landing_split_mode_rules(client: TestClient):
+    csrf = setup_admin(client, load_demo=False)
+    ix = client.post("/api/hosts", headers=headers(csrf), json={"name": "E2E_TEST_IX", "role": "ix"}).json()
+    landing = client.post("/api/hosts", headers=headers(csrf), json={"name": "E2E_TEST_LANDING", "role": "landing"}).json()
+    entry = client.post("/api/hosts", headers=headers(csrf), json={"name": "E2E_TEST_ENTRY", "role": "entry"}).json()
+    no_port = client.post("/api/endpoints", headers=headers(csrf), json={"host_id": ix["id"], "port": None, "protocol": None, "purpose": "可选内部端口"})
+    assert no_port.status_code == 201, no_port.text
+    assert no_port.json()["port"] is None and no_port.json()["protocol"] is None
+    rejected = client.post("/api/endpoints", headers=headers(csrf), json={"host_id": entry["id"], "port": None, "protocol": None})
+    assert rejected.status_code == 422
+    split = client.post("/api/endpoints", headers=headers(csrf), json={"host_id": landing["id"], "port": 443, "protocol": None, "split_mode": "ai"})
+    assert split.status_code == 201, split.text
+    assert split.json()["split_mode"] == "ai"
+    bad_split = client.post("/api/endpoints", headers=headers(csrf), json={"host_id": entry["id"], "port": 443, "protocol": "tcp", "split_mode": "full_proxy"})
+    assert bad_split.status_code == 422
+    search = get_json(client, "/api/search?q=E2E_TEST_IX")
+    assert any(item["focus"]["id"] == no_port.json()["id"] for item in search["contexts"])
+
+
+def test_nullable_endpoint_and_split_mode_backup_round_trip(client: TestClient):
+    csrf = setup_admin(client, load_demo=False)
+    host = client.post("/api/hosts", headers=headers(csrf), json={"name": "E2E_TEST_BACKUP_IX", "role": "ix"}).json()
+    endpoint = client.post("/api/endpoints", headers=headers(csrf), json={"host_id": host["id"], "port": None, "protocol": None, "notes": "optional"}).json()
+    exported = get_json(client, "/api/backup/export")
+    saved = next(item for item in exported["endpoints"] if item["id"] == endpoint["id"])
+    assert saved["port"] is None and saved["protocol"] is None and saved["split_mode"] is None
+    imported = client.post("/api/backup/import", headers=headers(csrf), json={"data": exported, "mode": "replace"})
+    assert imported.status_code == 200, imported.text
+    restored = next(item for item in get_json(client, "/api/endpoints") if item["id"] == endpoint["id"])
+    assert restored["port"] is None and restored["protocol"] is None
+
+
+def test_route_wizard_with_optional_ix_and_without_ix(client: TestClient):
+    csrf = setup_admin(client, load_demo=False)
+    payload = {
+        "name": "E2E_TEST_WIZARD_IX",
+        "entry": {"host_name": "E2E_TEST_W_ENTRY", "port": 10001, "protocol": "tcp"},
+        "ix": {"host_name": "E2E_TEST_W_IX", "port": None, "protocol": None},
+        "landing": {"host_name": "E2E_TEST_W_LANDING", "port": 20001, "protocol": "tcp_udp"},
+        "exit": {"host_name": "E2E_TEST_W_EXIT", "port": 30001, "protocol": "tcp"},
+        "split_mode": "full_proxy",
+    }
+    response = client.post("/api/wizard/routes", headers=headers(csrf), json=payload)
+    assert response.status_code == 201, response.text
+    assert len(response.json()["route"]["connection_ids"]) == 3
+    ix = next(item for item in get_json(client, "/api/endpoints") if item["host_name"] == "E2E_TEST_W_IX")
+    assert ix["port"] is None and ix["protocol"] is None
+    landing = next(item for item in get_json(client, "/api/endpoints") if item["host_name"] == "E2E_TEST_W_LANDING")
+    assert landing["split_mode"] == "full_proxy"
+
+    without_ix = {**payload, "name": "E2E_TEST_WIZARD_DIRECT", "ix": None, "exit": None}
+    without_ix["entry"] = {"host_name": "E2E_TEST_W_ENTRY_2", "port": 11001, "protocol": None}
+    without_ix["landing"] = {"host_name": "E2E_TEST_W_LANDING_2", "port": 21001, "protocol": None}
+    response = client.post("/api/wizard/routes", headers=headers(csrf), json=without_ix)
+    assert response.status_code == 201, response.text
+    assert len(response.json()["route"]["connection_ids"]) == 1
+
+
+def test_route_wizard_rolls_back_all_new_records_on_failure(client: TestClient):
+    csrf = setup_admin(client, load_demo=False)
+    before = get_json(client, "/api/stats")
+    payload = {
+        "name": "E2E_TEST_WIZARD_ROLLBACK",
+        "entry": {"host_name": "E2E_TEST_ROLLBACK_ENTRY", "port": 12345},
+        "landing": {"host_name": "E2E_TEST_ROLLBACK_LANDING", "port": 22345},
+        "person_id": "missing-person-id",
+    }
+    response = client.post("/api/wizard/routes", headers=headers(csrf), json=payload)
+    assert response.status_code == 422
+    assert get_json(client, "/api/stats") == before
+
+
+def test_schema_v2_migration_preserves_old_endpoint_rows(tmp_path: Path):
+    database = tmp_path / "legacy.sqlite3"
+    connection = sqlite3.connect(database)
+    connection.executescript(
+        """
+        PRAGMA foreign_keys=ON;
+        CREATE TABLE hosts (id VARCHAR(36) PRIMARY KEY);
+        CREATE TABLE panels (id VARCHAR(36) PRIMARY KEY);
+        CREATE TABLE endpoints (
+          id VARCHAR(36) NOT NULL PRIMARY KEY,
+          host_id VARCHAR(36) NOT NULL,
+          port INTEGER NOT NULL,
+          protocol VARCHAR(16) NOT NULL,
+          purpose VARCHAR(160) NOT NULL DEFAULT '',
+          service_name VARCHAR(160) NOT NULL DEFAULT '',
+          panel_id VARCHAR(36), notes TEXT NOT NULL DEFAULT '',
+          status VARCHAR(24) NOT NULL DEFAULT 'active',
+          is_demo BOOLEAN NOT NULL DEFAULT 0,
+          created_at DATETIME NOT NULL, updated_at DATETIME NOT NULL,
+          UNIQUE(host_id, port, protocol),
+          FOREIGN KEY(host_id) REFERENCES hosts(id),
+          FOREIGN KEY(panel_id) REFERENCES panels(id)
+        );
+        INSERT INTO hosts(id) VALUES ('host-1');
+        INSERT INTO endpoints VALUES ('endpoint-1','host-1',18080,'tcp_udp','entry','svc',NULL,'note','active',0,'2026-01-01','2026-01-01');
+        """
+    )
+    connection.commit()
+    connection.close()
+    migration_engine = create_engine(f"sqlite:///{database}")
+    run_migrations(migration_engine)
+    with migration_engine.connect() as migrated:
+        columns = {row[1]: row for row in migrated.exec_driver_sql("PRAGMA table_info(endpoints)").all()}
+        assert columns["port"][3] == 0
+        assert columns["protocol"][3] == 0
+        assert "split_mode" in columns
+        assert migrated.exec_driver_sql("SELECT COUNT(*) FROM endpoints").scalar_one() == 1
+        assert migrated.exec_driver_sql("PRAGMA integrity_check").scalar_one() == "ok"
+        assert migrated.exec_driver_sql("PRAGMA foreign_key_check").all() == []
+        assert migrated.exec_driver_sql("SELECT MAX(version) FROM schema_migrations").scalar_one() == 2

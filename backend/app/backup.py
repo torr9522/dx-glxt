@@ -35,7 +35,7 @@ def export_data(db: Session) -> dict[str, Any]:
         "exported_at": datetime.now(timezone.utc).isoformat(),
         "panels": [{**common(x), "name": x.name, "software": x.software, "ownership": x.ownership} for x in panels],
         "hosts": [{**common(x), "name": x.name, "address": x.address, "region": x.region, "provider": x.provider, "aliases": x.aliases, "role": x.role} for x in hosts],
-        "endpoints": [{**common(x), "host_id": x.host_id, "port": x.port, "protocol": x.protocol, "purpose": x.purpose, "service_name": x.service_name, "panel_id": x.panel_id, "status": x.status} for x in endpoints],
+        "endpoints": [{**common(x), "host_id": x.host_id, "port": x.port, "protocol": x.protocol, "purpose": x.purpose, "service_name": x.service_name, "panel_id": x.panel_id, "status": x.status, "split_mode": x.split_mode} for x in endpoints],
         "connections": [{"id": x.id, "upstream_endpoint_id": x.upstream_endpoint_id, "downstream_endpoint_id": x.downstream_endpoint_id, "panel_id": x.panel_id, "forward_type": x.forward_type, "description": x.description, "verification_status": x.verification_status, "is_demo": x.is_demo} for x in connections],
         "routes": [{**common(x), "name": x.name, "status": x.status, "connection_ids": [s.connection_id for s in sorted(x.segments, key=lambda s: s.position)]} for x in routes],
         "persons": [{**common(x), "name": x.name} for x in persons],
@@ -66,7 +66,7 @@ def _add_current(db: Session, payload: dict[str, Any]) -> dict[str, Any]:
         db.add(Host(**{key: item.get(key) for key in ("id", "name", "address", "region", "provider", "aliases", "role", "notes", "is_demo") if key in item}))
     db.flush()
     for item in payload.get("endpoints", []):
-        db.add(Endpoint(**{key: item.get(key) for key in ("id", "host_id", "port", "protocol", "purpose", "service_name", "panel_id", "notes", "status", "is_demo") if key in item}))
+        db.add(Endpoint(**{key: item.get(key) for key in ("id", "host_id", "port", "protocol", "purpose", "service_name", "panel_id", "notes", "status", "split_mode", "is_demo") if key in item}))
     db.flush()
     for item in payload.get("connections", []):
         db.add(Connection(**{key: item.get(key) for key in ("id", "upstream_endpoint_id", "downstream_endpoint_id", "panel_id", "forward_type", "description", "verification_status", "is_demo") if key in item}))
@@ -114,13 +114,13 @@ def _add_legacy(db: Session, payload: dict[str, Any]) -> dict[str, Any]:
 
     def endpoint_for(node_id: str, raw_port: Any, panel: Panel | None, purpose: str) -> Endpoint:
         try:
-            port = int(raw_port)
+            port = int(raw_port) if raw_port not in (None, "") else None
         except (TypeError, ValueError):
-            port = 1
-            warnings.append(f"资产 {node_id} 存在空或非法端口，使用占位端口 1，请人工核实。")
+            port = None
+            warnings.append(f"资产 {node_id} 存在非法端口，已按未填写端口迁移，请人工核实。")
         key = (node_id, port)
         if key not in endpoint_map:
-            endpoint_map[key] = Endpoint(host_id=host_map[node_id].id, port=port, protocol="tcp_udp", purpose=purpose, panel_id=panel.id if panel else None, notes="从原型迁移", status="active")
+            endpoint_map[key] = Endpoint(host_id=host_map[node_id].id, port=port, protocol="tcp_udp" if port is not None else None, purpose=purpose, panel_id=panel.id if panel else None, notes="从原型迁移", status="active")
             db.add(endpoint_map[key])
             db.flush()
         return endpoint_map[key]

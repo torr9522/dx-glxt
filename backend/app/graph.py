@@ -21,6 +21,7 @@ def endpoint_dict(endpoint: Endpoint) -> dict:
         "purpose": endpoint.purpose,
         "service_name": endpoint.service_name,
         "status": endpoint.status,
+        "split_mode": endpoint.split_mode,
         "notes": endpoint.notes,
         "is_demo": endpoint.is_demo,
         "host": {

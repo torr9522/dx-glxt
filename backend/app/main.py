@@ -27,20 +27,22 @@ from .auth import (
 from .backup import BACKUP_DIR, create_snapshot, export_data, import_data
 from .database import Base, SessionLocal, engine
 from .graph import possible_paths, search_relationships
+from .migrations import run_migrations
 from .models import Assignment, Connection, Endpoint, Host, LoginSession, Panel, Person, Route, RouteConnection, User
-from .schemas import AssignmentInput, ConnectionInput, Credentials, EndpointInput, HostInput, ImportPayload, PanelInput, PersonInput, RouteInput, SetupInput
+from .schemas import AssignmentInput, ConnectionInput, Credentials, EndpointInput, HostInput, ImportPayload, PanelInput, PersonInput, RouteInput, RouteWizardInput, SetupInput, WizardNodeInput
 from .seed import load_demo_data
 
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
+    run_migrations(engine)
     Base.metadata.create_all(engine)
     with SessionLocal() as db:
         cleanup_sessions(db)
     yield
 
 
-app = FastAPI(title="LineAtlas API", version="1.0.0", docs_url=None, redoc_url=None, lifespan=lifespan)
+app = FastAPI(title="DX-GLXT API", version="1.1.0", docs_url=None, redoc_url=None, lifespan=lifespan)
 
 
 @app.middleware("http")
@@ -61,7 +63,7 @@ def auth_payload(session: LoginSession) -> dict[str, Any]:
 
 @app.get("/api/health")
 def health():
-    return {"status": "ok", "version": "1.0.0"}
+    return {"status": "ok", "version": "1.1.0"}
 
 
 @app.get("/api/auth/status")
@@ -123,14 +125,19 @@ def endpoint_json(item: Endpoint) -> dict:
     return {
         "id": item.id, "host_id": item.host_id, "host_name": item.host.name, "port": item.port, "protocol": item.protocol,
         "purpose": item.purpose, "service_name": item.service_name, "panel_id": item.panel_id,
-        "panel_name": item.panel.name if item.panel else None, "notes": item.notes, "status": item.status, "is_demo": item.is_demo,
+        "panel_name": item.panel.name if item.panel else None, "notes": item.notes, "status": item.status,
+        "split_mode": item.split_mode, "is_demo": item.is_demo,
     }
+
+
+def endpoint_label(item: Endpoint) -> str:
+    return f"{item.host.name}{f':{item.port}' if item.port is not None else ''}"
 
 
 def connection_json(item: Connection) -> dict:
     return {
         "id": item.id, "upstream_endpoint_id": item.upstream_endpoint_id, "downstream_endpoint_id": item.downstream_endpoint_id,
-        "upstream_label": f"{item.upstream.host.name}:{item.upstream.port}", "downstream_label": f"{item.downstream.host.name}:{item.downstream.port}",
+        "upstream_label": endpoint_label(item.upstream), "downstream_label": endpoint_label(item.downstream),
         "panel_id": item.panel_id, "panel_name": item.panel.name if item.panel else None, "forward_type": item.forward_type,
         "description": item.description, "verification_status": item.verification_status, "is_demo": item.is_demo,
     }
@@ -141,7 +148,7 @@ def route_json(item: Route) -> dict:
     return {
         "id": item.id, "name": item.name, "notes": item.notes, "status": item.status, "is_demo": item.is_demo,
         "connection_ids": [segment.connection_id for segment in segments],
-        "connection_labels": [f"{segment.connection.upstream.host.name}:{segment.connection.upstream.port} → {segment.connection.downstream.host.name}:{segment.connection.downstream.port}" for segment in segments],
+        "connection_labels": [f"{endpoint_label(segment.connection.upstream)} → {endpoint_label(segment.connection.downstream)}" for segment in segments],
     }
 
 
@@ -152,7 +159,7 @@ def person_json(item: Person) -> dict:
 def assignment_json(item: Assignment) -> dict:
     return {
         "id": item.id, "person_id": item.person_id, "person_name": item.person.name, "endpoint_id": item.endpoint_id,
-        "endpoint_label": f"{item.endpoint.host.name}:{item.endpoint.port}", "route_id": item.route_id,
+        "endpoint_label": endpoint_label(item.endpoint), "route_id": item.route_id,
         "route_name": item.route.name if item.route else None, "notes": item.notes, "is_demo": item.is_demo,
     }
 
@@ -173,6 +180,15 @@ def stats(_session: LoginSession = Depends(get_current_session), db: Session = D
 @app.get("/api/search")
 def search(q: str = Query(min_length=1, max_length=160), _session: LoginSession = Depends(get_current_session), db: Session = Depends(get_db)):
     return search_relationships(db, q)
+
+
+@app.get("/api/contexts/{endpoint_id}")
+def endpoint_context(endpoint_id: str, _session: LoginSession = Depends(get_current_session), db: Session = Depends(get_db)):
+    from .graph import _context_for_endpoint, _load_graph
+    endpoint_by_id, outgoing, incoming = _load_graph(db)
+    if endpoint_id not in endpoint_by_id:
+        raise HTTPException(status_code=404, detail="端口不存在")
+    return _context_for_endpoint(db, endpoint_id, endpoint_by_id, outgoing, incoming)
 
 
 @app.get("/api/paths")
@@ -247,7 +263,7 @@ def list_endpoints(_session: LoginSession = Depends(get_current_session), db: Se
 
 @app.post("/api/endpoints", status_code=201)
 def create_endpoint(payload: EndpointInput, _session: LoginSession = Depends(require_csrf), db: Session = Depends(get_db)):
-    validate_refs(db, (Host, payload.host_id), (Panel, payload.panel_id))
+    validate_endpoint_payload(db, payload)
     item = Endpoint(**payload.model_dump())
     db.add(item)
     commit_or_conflict(db, "该服务器上已存在相同端口和协议")
@@ -256,7 +272,7 @@ def create_endpoint(payload: EndpointInput, _session: LoginSession = Depends(req
 
 @app.put("/api/endpoints/{item_id}")
 def update_endpoint(item_id: str, payload: EndpointInput, _session: LoginSession = Depends(require_csrf), db: Session = Depends(get_db)):
-    validate_refs(db, (Host, payload.host_id), (Panel, payload.panel_id))
+    validate_endpoint_payload(db, payload)
     item = get_or_404(db, Endpoint, item_id)
     apply_values(item, payload.model_dump())
     commit_or_conflict(db, "该服务器上已存在相同端口和协议")
@@ -400,6 +416,95 @@ def delete_assignment(item_id: str, _session: LoginSession = Depends(require_csr
     return delete_item(db, get_or_404(db, Assignment, item_id))
 
 
+@app.post("/api/wizard/routes", status_code=201)
+def create_route_from_wizard(payload: RouteWizardInput, _session: LoginSession = Depends(require_csrf), db: Session = Depends(get_db)):
+    validate_refs(db, (Panel, payload.panel_id), (Person, payload.person_id))
+    if db.scalar(select(Route).where(Route.name == payload.name)):
+        raise HTTPException(status_code=409, detail="线路名称已存在")
+
+    created: dict[str, list[str]] = {"hosts": [], "endpoints": [], "connections": []}
+
+    def resolve_node(spec: WizardNodeInput, role: str, required: bool = True) -> Endpoint | None:
+        if spec.endpoint_id:
+            endpoint = db.get(Endpoint, spec.endpoint_id)
+            if not endpoint:
+                raise HTTPException(status_code=422, detail="向导引用的端口不存在")
+            return endpoint
+        name = (spec.host_name or "").strip()
+        if not name:
+            if required:
+                raise HTTPException(status_code=422, detail="必需节点未选择资产或填写名称")
+            return None
+        if role != "ix" and spec.port is None:
+            raise HTTPException(status_code=422, detail=f"{name} 必须填写端口")
+        host = db.scalar(select(Host).where(Host.name == name))
+        if not host:
+            host = Host(name=name, address=spec.address.strip(), role=role)
+            db.add(host)
+            db.flush()
+            created["hosts"].append(host.id)
+        query = select(Endpoint).where(Endpoint.host_id == host.id)
+        query = query.where(Endpoint.port == spec.port) if spec.port is not None else query.where(Endpoint.port.is_(None))
+        query = query.where(Endpoint.protocol == spec.protocol) if spec.protocol else query.where(Endpoint.protocol.is_(None))
+        endpoint = db.scalar(query)
+        if not endpoint:
+            endpoint = Endpoint(
+                host_id=host.id,
+                port=spec.port,
+                protocol=spec.protocol,
+                purpose=spec.purpose.strip(),
+                panel_id=payload.panel_id,
+                status="active",
+            )
+            db.add(endpoint)
+            db.flush()
+            created["endpoints"].append(endpoint.id)
+        return endpoint
+
+    try:
+        entry = resolve_node(payload.entry, "entry")
+        ix = resolve_node(payload.ix, "ix", required=False) if payload.ix else None
+        landing = resolve_node(payload.landing, "landing")
+        exit_endpoint = resolve_node(payload.exit, "exit", required=False) if payload.exit else None
+        landing.split_mode = payload.split_mode
+        chain = [item for item in (entry, ix, landing, exit_endpoint) if item is not None]
+        connections: list[Connection] = []
+        for upstream, downstream in zip(chain, chain[1:]):
+            connection = db.scalar(select(Connection).where(
+                Connection.upstream_endpoint_id == upstream.id,
+                Connection.downstream_endpoint_id == downstream.id,
+            ))
+            if not connection:
+                connection = Connection(
+                    upstream_endpoint_id=upstream.id,
+                    downstream_endpoint_id=downstream.id,
+                    panel_id=payload.panel_id,
+                    forward_type="port_forward",
+                    verification_status="pending",
+                )
+                db.add(connection)
+                db.flush()
+                created["connections"].append(connection.id)
+            connections.append(connection)
+        route = Route(name=payload.name, notes=payload.notes, status="active")
+        db.add(route)
+        db.flush()
+        for position, connection in enumerate(connections):
+            db.add(RouteConnection(route_id=route.id, connection_id=connection.id, position=position))
+        assignment = None
+        if payload.person_id:
+            assignment = Assignment(person_id=payload.person_id, endpoint_id=landing.id, route_id=route.id)
+            db.add(assignment)
+        db.commit()
+        return {"route": route_json(load_route(db, route.id)), "assignment_id": assignment.id if assignment else None, "created": created}
+    except HTTPException:
+        db.rollback()
+        raise
+    except IntegrityError as error:
+        db.rollback()
+        raise HTTPException(status_code=409, detail="向导保存失败：名称或关系已存在") from error
+
+
 @app.get("/api/backup/export")
 def backup_export(_session: LoginSession = Depends(get_current_session), db: Session = Depends(get_db)):
     return export_data(db)
@@ -478,6 +583,15 @@ def validate_refs(db: Session, *refs) -> None:
     for model, item_id in refs:
         if item_id and not db.get(model, item_id):
             raise HTTPException(status_code=422, detail=f"引用的 {model.__name__} 不存在")
+
+
+def validate_endpoint_payload(db: Session, payload: EndpointInput) -> None:
+    validate_refs(db, (Host, payload.host_id), (Panel, payload.panel_id))
+    host = db.get(Host, payload.host_id)
+    if host.role != "ix" and payload.port is None:
+        raise HTTPException(status_code=422, detail="非 IX 端口必须填写端口号")
+    if payload.split_mode and host.role != "landing":
+        raise HTTPException(status_code=422, detail="分流模式只能设置在落地端口")
 
 
 def load_endpoint(db: Session, item_id: str) -> Endpoint:

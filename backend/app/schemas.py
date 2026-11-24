@@ -26,13 +26,35 @@ class HostInput(BaseModel):
 
 class EndpointInput(BaseModel):
     host_id: str
-    port: int = Field(ge=1, le=65535)
-    protocol: Literal["tcp", "udp", "tcp_udp"] = "tcp_udp"
+    port: int | None = Field(default=None, ge=1, le=65535)
+    protocol: Literal["tcp", "udp", "tcp_udp"] | None = None
     purpose: str = Field(default="", max_length=160)
     service_name: str = Field(default="", max_length=160)
     panel_id: str | None = None
     notes: str = ""
     status: Literal["active", "inactive", "planned"] = "active"
+    split_mode: Literal["ai", "full_proxy"] | None = None
+
+
+class WizardNodeInput(BaseModel):
+    endpoint_id: str | None = None
+    host_name: str | None = Field(default=None, max_length=160)
+    address: str = Field(default="", max_length=255)
+    port: int | None = Field(default=None, ge=1, le=65535)
+    protocol: Literal["tcp", "udp", "tcp_udp"] | None = None
+    purpose: str = Field(default="", max_length=160)
+
+
+class RouteWizardInput(BaseModel):
+    name: str = Field(min_length=1, max_length=180)
+    entry: WizardNodeInput
+    ix: WizardNodeInput | None = None
+    landing: WizardNodeInput
+    exit: WizardNodeInput | None = None
+    panel_id: str | None = None
+    person_id: str | None = None
+    split_mode: Literal["ai", "full_proxy"] | None = None
+    notes: str = ""
 
 
 class ConnectionInput(BaseModel):
