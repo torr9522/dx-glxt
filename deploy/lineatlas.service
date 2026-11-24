@@ -1,0 +1,27 @@
+[Unit]
+Description=LineAtlas private relationship database
+After=network.target
+
+[Service]
+Type=simple
+User=lineatlas
+Group=lineatlas
+WorkingDirectory=/opt/lineatlas/app/backend
+EnvironmentFile=/etc/lineatlas.env
+ExecStart=/opt/lineatlas/venv/bin/uvicorn app.main:app --host 127.0.0.1 --port 8765 --workers 1 --proxy-headers --forwarded-allow-ips=127.0.0.1
+Restart=on-failure
+RestartSec=3
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/var/lib/lineatlas
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+LockPersonality=true
+MemoryDenyWriteExecute=true
+
+[Install]
+WantedBy=multi-user.target

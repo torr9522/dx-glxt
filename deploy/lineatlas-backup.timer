@@ -1,0 +1,11 @@
+[Unit]
+Description=Daily LineAtlas database backup
+
+[Timer]
+OnCalendar=*-*-* 03:20:00
+Persistent=true
+RandomizedDelaySec=10m
+Unit=lineatlas-backup.service
+
+[Install]
+WantedBy=timers.target

@@ -1,0 +1,65 @@
+# Secrets and environment-specific configuration
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+id_rsa*
+id_ed25519*
+
+# Runtime data and backups
+*.db
+*.db-*
+*.sqlite
+*.sqlite3
+*.sqlite3-*
+*.wal
+*.shm
+data/
+backups/
+
+# Dependencies and generated output
+.venv/
+venv/
+node_modules/
+frontend/dist/
+frontend/test-results/
+frontend/playwright-report/
+dist/
+build/
+*.tsbuildinfo
+frontend/src/**/*.js
+frontend/vite.config.js
+frontend/vite.config.d.ts
+
+# Python and test caches
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+coverage/
+.coverage
+
+# Raw audit evidence and binary captures
+evidence/
+*.log
+*.png
+*.jpg
+*.jpeg
+*.webp
+*.webm
+*.mp4
+*.zip
+*.trace
+
+# Editor and operating-system files
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.swp
+*.tmp
+*~

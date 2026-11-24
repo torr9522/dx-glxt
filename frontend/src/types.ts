@@ -1,0 +1,32 @@
+export interface AuthState {
+  setup_required: boolean
+  authenticated: boolean
+  username?: string
+  csrf_token?: string
+}
+
+export interface Panel { id: string; name: string; software: string; ownership: string; notes: string; is_demo: boolean }
+export interface Host { id: string; name: string; address: string; region: string; provider: string; aliases: string; role: string; notes: string; is_demo: boolean }
+export interface Endpoint { id: string; host_id?: string; host_name?: string; port: number; protocol: string; purpose: string; service_name: string; panel_id?: string | null; panel_name?: string | null; notes: string; status: string; is_demo: boolean; host?: { id: string; name: string; address: string; region: string; role: string }; panel?: { id: string; name: string; software?: string } | null }
+export interface Connection { id: string; upstream_endpoint_id: string; downstream_endpoint_id: string; upstream_label?: string; downstream_label?: string; panel_id?: string | null; panel_name?: string | null; panel?: { id: string; name: string } | null; forward_type: string; description: string; verification_status: string; is_demo: boolean }
+export interface Route { id: string; name: string; notes: string; status: string; connection_ids: string[]; connection_labels: string[]; is_demo: boolean }
+export interface Person { id: string; name: string; notes: string; is_demo: boolean }
+export interface Assignment { id: string; person_id: string; person_name: string; endpoint_id: string; endpoint_label: string; route_id?: string | null; route_name?: string | null; notes: string; is_demo: boolean }
+
+export interface TreeEdge { connection: Connection; node: TreeNode }
+export interface TreeNode { endpoint: Endpoint; shared: boolean; cycle: boolean; depth_limited: boolean; children: TreeEdge[] }
+export interface SearchContext {
+  focus: Endpoint
+  upstream: TreeNode
+  downstream: TreeNode
+  assignments: Array<{ id: string; person: { id: string; name: string }; endpoint_id: string; route?: { id: string; name: string } | null; notes: string }>
+  graph: { nodes: Endpoint[]; edges: Connection[] }
+  limits: { max_depth: number; max_paths: number; upstream_truncated: boolean; downstream_truncated: boolean; graph_truncated: boolean }
+}
+export interface SearchResult {
+  query: string
+  matches: Array<{ type: string; id: string; label: string; detail: string }>
+  contexts: SearchContext[]
+  truncated: boolean
+  max_contexts: number
+}

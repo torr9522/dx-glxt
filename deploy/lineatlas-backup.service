@@ -1,0 +1,15 @@
+[Unit]
+Description=Create LineAtlas SQLite backup
+After=lineatlas.service
+
+[Service]
+Type=oneshot
+User=lineatlas
+Group=lineatlas
+EnvironmentFile=/etc/lineatlas.env
+ExecStart=/opt/lineatlas/venv/bin/python /opt/lineatlas/app/deploy/sqlite_backup.py
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/var/lib/lineatlas

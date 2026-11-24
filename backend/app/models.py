@@ -1,0 +1,142 @@
+import uuid
+from datetime import datetime, timezone
+
+from sqlalchemy import Boolean, DateTime, ForeignKey, Integer, String, Text, UniqueConstraint
+from sqlalchemy.orm import Mapped, mapped_column, relationship
+
+from .database import Base
+
+
+def uid() -> str:
+    return str(uuid.uuid4())
+
+
+def now_utc() -> datetime:
+    return datetime.now(timezone.utc)
+
+
+class TimestampMixin:
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_utc)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_utc, onupdate=now_utc)
+
+
+class Panel(Base, TimestampMixin):
+    __tablename__ = "panels"
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=uid)
+    name: Mapped[str] = mapped_column(String(120), unique=True, index=True)
+    software: Mapped[str] = mapped_column(String(120), default="")
+    ownership: Mapped[str] = mapped_column(String(24), default="owned")
+    notes: Mapped[str] = mapped_column(Text, default="")
+    is_demo: Mapped[bool] = mapped_column(Boolean, default=False, index=True)
+
+
+class Host(Base, TimestampMixin):
+    __tablename__ = "hosts"
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=uid)
+    name: Mapped[str] = mapped_column(String(160), unique=True, index=True)
+    address: Mapped[str] = mapped_column(String(255), default="", index=True)
+    region: Mapped[str] = mapped_column(String(120), default="")
+    provider: Mapped[str] = mapped_column(String(120), default="")
+    aliases: Mapped[str] = mapped_column(Text, default="")
+    role: Mapped[str] = mapped_column(String(24), default="other", index=True)
+    notes: Mapped[str] = mapped_column(Text, default="")
+    is_demo: Mapped[bool] = mapped_column(Boolean, default=False, index=True)
+    endpoints: Mapped[list["Endpoint"]] = relationship(back_populates="host")
+
+
+class Endpoint(Base, TimestampMixin):
+    __tablename__ = "endpoints"
+    __table_args__ = (UniqueConstraint("host_id", "port", "protocol", name="uq_endpoint_host_port_protocol"),)
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=uid)
+    host_id: Mapped[str] = mapped_column(ForeignKey("hosts.id", ondelete="RESTRICT"), index=True)
+    port: Mapped[int] = mapped_column(Integer, index=True)
+    protocol: Mapped[str] = mapped_column(String(16), default="tcp_udp")
+    purpose: Mapped[str] = mapped_column(String(160), default="")
+    service_name: Mapped[str] = mapped_column(String(160), default="")
+    panel_id: Mapped[str | None] = mapped_column(ForeignKey("panels.id", ondelete="RESTRICT"), nullable=True, index=True)
+    notes: Mapped[str] = mapped_column(Text, default="")
+    status: Mapped[str] = mapped_column(String(24), default="active", index=True)
+    is_demo: Mapped[bool] = mapped_column(Boolean, default=False, index=True)
+    host: Mapped[Host] = relationship(back_populates="endpoints")
+    panel: Mapped[Panel | None] = relationship()
+
+
+class Connection(Base, TimestampMixin):
+    __tablename__ = "connections"
+    __table_args__ = (UniqueConstraint("upstream_endpoint_id", "downstream_endpoint_id", name="uq_connection_pair"),)
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=uid)
+    upstream_endpoint_id: Mapped[str] = mapped_column(ForeignKey("endpoints.id", ondelete="RESTRICT"), index=True)
+    downstream_endpoint_id: Mapped[str] = mapped_column(ForeignKey("endpoints.id", ondelete="RESTRICT"), index=True)
+    panel_id: Mapped[str | None] = mapped_column(ForeignKey("panels.id", ondelete="RESTRICT"), nullable=True, index=True)
+    forward_type: Mapped[str] = mapped_column(String(80), default="port_forward")
+    description: Mapped[str] = mapped_column(Text, default="")
+    verification_status: Mapped[str] = mapped_column(String(24), default="pending", index=True)
+    is_demo: Mapped[bool] = mapped_column(Boolean, default=False, index=True)
+    upstream: Mapped[Endpoint] = relationship(foreign_keys=[upstream_endpoint_id])
+    downstream: Mapped[Endpoint] = relationship(foreign_keys=[downstream_endpoint_id])
+    panel: Mapped[Panel | None] = relationship()
+
+
+class Route(Base, TimestampMixin):
+    __tablename__ = "routes"
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=uid)
+    name: Mapped[str] = mapped_column(String(180), unique=True, index=True)
+    notes: Mapped[str] = mapped_column(Text, default="")
+    status: Mapped[str] = mapped_column(String(24), default="active")
+    is_demo: Mapped[bool] = mapped_column(Boolean, default=False, index=True)
+    segments: Mapped[list["RouteConnection"]] = relationship(
+        back_populates="route", cascade="all, delete-orphan", order_by="RouteConnection.position"
+    )
+
+
+class RouteConnection(Base):
+    __tablename__ = "route_connections"
+    __table_args__ = (
+        UniqueConstraint("route_id", "position", name="uq_route_position"),
+        UniqueConstraint("route_id", "connection_id", name="uq_route_connection"),
+    )
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=uid)
+    route_id: Mapped[str] = mapped_column(ForeignKey("routes.id", ondelete="CASCADE"), index=True)
+    connection_id: Mapped[str] = mapped_column(ForeignKey("connections.id", ondelete="RESTRICT"), index=True)
+    position: Mapped[int] = mapped_column(Integer)
+    route: Mapped[Route] = relationship(back_populates="segments")
+    connection: Mapped[Connection] = relationship()
+
+
+class Person(Base, TimestampMixin):
+    __tablename__ = "persons"
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=uid)
+    name: Mapped[str] = mapped_column(String(120), unique=True, index=True)
+    notes: Mapped[str] = mapped_column(Text, default="")
+    is_demo: Mapped[bool] = mapped_column(Boolean, default=False, index=True)
+
+
+class Assignment(Base, TimestampMixin):
+    __tablename__ = "assignments"
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=uid)
+    person_id: Mapped[str] = mapped_column(ForeignKey("persons.id", ondelete="RESTRICT"), index=True)
+    endpoint_id: Mapped[str] = mapped_column(ForeignKey("endpoints.id", ondelete="RESTRICT"), index=True)
+    route_id: Mapped[str | None] = mapped_column(ForeignKey("routes.id", ondelete="RESTRICT"), nullable=True, index=True)
+    notes: Mapped[str] = mapped_column(Text, default="")
+    is_demo: Mapped[bool] = mapped_column(Boolean, default=False, index=True)
+    person: Mapped[Person] = relationship()
+    endpoint: Mapped[Endpoint] = relationship()
+    route: Mapped[Route | None] = relationship()
+
+
+class User(Base, TimestampMixin):
+    __tablename__ = "users"
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=uid)
+    username: Mapped[str] = mapped_column(String(80), unique=True, index=True)
+    password_hash: Mapped[str] = mapped_column(String(255))
+
+
+class LoginSession(Base):
+    __tablename__ = "login_sessions"
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=uid)
+    user_id: Mapped[str] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    token_hash: Mapped[str] = mapped_column(String(64), unique=True, index=True)
+    csrf_token: Mapped[str] = mapped_column(String(64))
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_utc)
+    user: Mapped[User] = relationship()

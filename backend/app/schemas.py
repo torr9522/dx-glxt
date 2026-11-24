@@ -1,0 +1,84 @@
+from typing import Any, Literal
+
+from pydantic import BaseModel, ConfigDict, Field, field_validator
+
+
+class ORMModel(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+
+class PanelInput(BaseModel):
+    name: str = Field(min_length=1, max_length=120)
+    software: str = Field(default="", max_length=120)
+    ownership: Literal["owned", "shared", "third_party"] = "owned"
+    notes: str = ""
+
+
+class HostInput(BaseModel):
+    name: str = Field(min_length=1, max_length=160)
+    address: str = Field(default="", max_length=255)
+    region: str = Field(default="", max_length=120)
+    provider: str = Field(default="", max_length=120)
+    aliases: str = ""
+    role: Literal["entry", "ix", "landing", "exit", "other"] = "other"
+    notes: str = ""
+
+
+class EndpointInput(BaseModel):
+    host_id: str
+    port: int = Field(ge=1, le=65535)
+    protocol: Literal["tcp", "udp", "tcp_udp"] = "tcp_udp"
+    purpose: str = Field(default="", max_length=160)
+    service_name: str = Field(default="", max_length=160)
+    panel_id: str | None = None
+    notes: str = ""
+    status: Literal["active", "inactive", "planned"] = "active"
+
+
+class ConnectionInput(BaseModel):
+    upstream_endpoint_id: str
+    downstream_endpoint_id: str
+    panel_id: str | None = None
+    forward_type: str = Field(default="port_forward", max_length=80)
+    description: str = ""
+    verification_status: Literal["verified", "pending", "inactive"] = "pending"
+
+    @field_validator("downstream_endpoint_id")
+    @classmethod
+    def endpoint_id_required(cls, value: str) -> str:
+        if not value:
+            raise ValueError("下游端口不能为空")
+        return value
+
+
+class RouteInput(BaseModel):
+    name: str = Field(min_length=1, max_length=180)
+    connection_ids: list[str] = Field(min_length=1, max_length=32)
+    notes: str = ""
+    status: Literal["active", "inactive"] = "active"
+
+
+class PersonInput(BaseModel):
+    name: str = Field(min_length=1, max_length=120)
+    notes: str = ""
+
+
+class AssignmentInput(BaseModel):
+    person_id: str
+    endpoint_id: str
+    route_id: str | None = None
+    notes: str = ""
+
+
+class Credentials(BaseModel):
+    username: str = Field(min_length=3, max_length=80, pattern=r"^[A-Za-z0-9_.-]+$")
+    password: str = Field(min_length=12, max_length=200)
+
+
+class SetupInput(Credentials):
+    load_demo: bool = False
+
+
+class ImportPayload(BaseModel):
+    data: dict[str, Any]
+    mode: Literal["replace", "merge"] = "replace"
