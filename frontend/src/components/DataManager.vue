@@ -1,10 +1,9 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { ArrowDown, ArrowUp, Cable, CircleUserRound, Edit3, GitFork, LoaderCircle, MonitorCog, Network, Plus, Route as RouteIcon, Search, Server, Sparkles, Trash2, TriangleAlert, X } from 'lucide-vue-next'
+import { ArrowDown, ArrowUp, Cable, CircleUserRound, Edit3, GitFork, LoaderCircle, MonitorCog, Network, Plus, Route as RouteIcon, Search, Server, Trash2, TriangleAlert, X } from 'lucide-vue-next'
 import { api, post, put, remove } from '../api'
 import type { Assignment, Connection, Endpoint, Host, Panel, Person, Route } from '../types'
-import RouteWizard from './RouteWizard.vue'
 
 type Kind = 'panels' | 'hosts' | 'endpoints' | 'connections' | 'routes' | 'persons' | 'assignments'
 const tabs: Array<{ key: Kind; label: string; icon: unknown }> = [
@@ -16,7 +15,7 @@ const route = useRoute(); const router = useRouter()
 const panels = ref<Panel[]>([]); const hosts = ref<Host[]>([]); const endpoints = ref<Endpoint[]>([]); const connections = ref<Connection[]>([]); const routes = ref<Route[]>([]); const persons = ref<Person[]>([]); const assignments = ref<Assignment[]>([])
 const modalOpen = ref(false); const editingId = ref(''); const error = ref(''); const saving = ref(false); const routeSegments = ref<string[]>([])
 const candidatePaths = ref<string[][]>([]); const pathMessage = ref('')
-const loading = ref(true); const loadError = ref(''); const reviewPending = ref(false); const wizardOpen = ref(false)
+const loading = ref(true); const loadError = ref(''); const reviewPending = ref(false)
 const form = reactive<Record<string, any>>({})
 
 const records = computed<any[]>(() => ({ panels: panels.value, hosts: hosts.value, endpoints: endpoints.value, connections: connections.value, routes: routes.value, persons: persons.value, assignments: assignments.value }[active.value]))
@@ -114,7 +113,6 @@ function applyRouteState() {
   if (focus) nextTick(() => document.querySelector(`[data-record-id="${CSS.escape(focus)}"]`)?.scrollIntoView({ block: 'center' }))
 }
 async function selectTab(kind: Kind) { active.value = kind; await router.replace({ name: 'manage', query: { kind } }) }
-async function wizardSaved() { wizardOpen.value = false; await refreshAll(); await selectTab('routes') }
 
 watch(() => route.query, applyRouteState, { deep: true })
 watch(form, () => { if (reviewPending.value) reviewPending.value = false })
@@ -123,7 +121,7 @@ onMounted(async () => { await refreshAll(); applyRouteState() })
 
 <template>
   <section>
-    <header class="view-header compact"><div><p class="kicker">DATA MANAGEMENT</p><h1>手工建立真实关系</h1><p>先建资产与端口，再登记明确的有向连接；共享服务器不会自动拼接线路。</p></div><div class="header-actions"><button class="button secondary" type="button" :disabled="loading || Boolean(loadError)" @click="wizardOpen = true"><Sparkles :size="16" /> 建立线路</button><button class="button primary" type="button" :disabled="loading || Boolean(loadError)" @click="openCreate"><Plus :size="16" /> 新增{{ activeLabel }}</button></div></header>
+    <header class="view-header compact"><div><p class="kicker">DATA MANAGEMENT</p><h1>手工建立真实关系</h1><p>辅助维护全局资产与底层关系；日常业务线路请在线路总览中新增和编辑。</p></div><div class="header-actions"><button class="button primary" type="button" :disabled="loading || Boolean(loadError)" @click="openCreate"><Plus :size="16" /> 新增{{ activeLabel }}</button></div></header>
     <div class="manager-layout">
       <nav class="manager-tabs">
         <button v-for="tab in tabs" :key="tab.key" type="button" :class="{ active: active === tab.key }" @click="selectTab(tab.key)"><component :is="tab.icon" :size="16" /><span>{{ tab.label }}</span><b>{{ loading ? '…' : ({ panels: panels.length, hosts: hosts.length, endpoints: endpoints.length, connections: connections.length, routes: routes.length, persons: persons.length, assignments: assignments.length } as Record<Kind, number>)[tab.key] }}</b></button>
@@ -189,6 +187,5 @@ onMounted(async () => { await refreshAll(); applyRouteState() })
         <footer><button class="button secondary" type="button" @click="closeModal">取消</button><button class="button primary" type="submit" :disabled="saving">{{ saving ? '保存中…' : reviewPending ? '确认并保存' : !editingId && ['connections', 'assignments'].includes(active) ? '检查关系' : '保存记录' }}</button></footer>
       </form>
     </div>
-    <RouteWizard v-if="wizardOpen" :endpoints="endpoints" :hosts="hosts" :panels="panels" :persons="persons" @close="wizardOpen = false" @saved="wizardSaved" />
   </section>
 </template>

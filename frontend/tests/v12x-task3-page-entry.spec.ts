@@ -1,0 +1,71 @@
+import { expect, test, type Page } from '@playwright/test'
+import { mkdirSync } from 'node:fs'
+
+const evidenceDir = process.env.DX_GLXT_EVIDENCE_DIR || '../evidence/v12x-task3'
+mkdirSync(evidenceDir, { recursive: true })
+
+async function authenticate(page: Page) {
+  await page.goto('/')
+  await page.waitForFunction(() => /创建首位管理员|登录私人线路库|线路总览/.test(document.body.innerText))
+  if (await page.getByRole('heading', { name: '登录私人线路库' }).isVisible().catch(() => false)) {
+    await page.getByLabel('用户名').fill('e2e_admin')
+    await page.locator('input[type="password"]').fill('E2E-only-password-8472')
+    await page.getByRole('button', { name: '安全登录' }).click()
+  }
+  await expect(page.getByRole('heading', { name: '线路总览' })).toBeVisible()
+}
+
+test.describe('v1.2.x task 3 page entry map', () => {
+  test('desktop traverses every page and compatibility redirect', async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name !== 'desktop-chromium', 'desktop-only')
+    await authenticate(page)
+
+    await page.getByRole('link', { name: '数据管理' }).click()
+    await expect(page).toHaveURL(/\/manage/)
+    await expect(page.getByRole('heading', { name: '手工建立真实关系' })).toBeVisible()
+    await expect(page.getByRole('button', { name: '建立线路' })).toHaveCount(0)
+    const categories = ['面板', '服务器', '端口', '转发关系', '完整线路', '使用者', '使用者分配']
+    const categoryButtons = page.locator('.manager-tabs button')
+    await expect(categoryButtons).toHaveCount(categories.length)
+    for (const [index, category] of categories.entries()) {
+      await categoryButtons.nth(index).click()
+      await expect(page.locator('.records-panel h2')).toContainText(`${category}管理`)
+    }
+    await page.locator('.records-panel').getByRole('button', { name: '新增', exact: true }).click()
+    await expect(page.getByRole('heading', { name: '新增使用者分配' })).toBeVisible()
+    await page.getByRole('button', { name: '关闭' }).click()
+    await expect(page.getByRole('heading', { name: '新增使用者分配' })).toHaveCount(0)
+    await page.screenshot({ path: `${evidenceDir}/task3-desktop-data-management.png`, fullPage: true })
+
+    await page.getByRole('link', { name: '备份恢复' }).click()
+    await expect(page).toHaveURL(/\/backup$/)
+    await expect(page.getByRole('heading', { name: '数据备份' })).toBeVisible()
+    await page.goBack()
+    await expect(page.getByRole('heading', { name: '手工建立真实关系' })).toBeVisible()
+    await page.getByRole('link', { name: '线路总览' }).click()
+    await expect(page).toHaveURL(/\/routes$/)
+
+    await page.goto('/search?q=示例交换点 B')
+    await expect(page).toHaveURL(/\/routes\?q=示例交换点 B/)
+    await expect(page.locator('.active-query')).toContainText('示例交换点 B')
+    await page.goto('/source-unknown-page')
+    await expect(page).toHaveURL(/\/routes$/)
+    await expect(page.getByRole('heading', { name: '线路总览' })).toBeVisible()
+  })
+
+  test('mobile navigation exposes the same three pages', async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name !== 'mobile-chromium', 'mobile-only')
+    await authenticate(page)
+    await page.locator('.mobile-nav').getByRole('link', { name: '管理' }).tap()
+    await expect(page.getByRole('heading', { name: '手工建立真实关系' })).toBeVisible()
+    await expect(page.getByRole('button', { name: '建立线路' })).toHaveCount(0)
+    await page.locator('.mobile-nav').getByRole('link', { name: '备份恢复' }).tap()
+    await expect(page.getByRole('heading', { name: '数据备份' })).toBeVisible()
+    await page.locator('.mobile-nav').getByRole('link', { name: '总览' }).tap()
+    await expect(page.getByRole('heading', { name: '线路总览' })).toBeVisible()
+    await page.waitForTimeout(300)
+    await page.screenshot({ path: `${evidenceDir}/task3-mobile-route-entry.png`, fullPage: true })
+    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
+    expect(overflow).toBeLessThanOrEqual(1)
+  })
+})
