@@ -1,12 +1,19 @@
 import { expect, test, type Page } from '@playwright/test'
+import { readFileSync } from 'node:fs'
 
 const evidenceDir = process.env.DX_GLXT_EVIDENCE_DIR || '../evidence'
-const username = 'e2e_admin'
-const password = 'E2E-only-password-8472'
+const username = process.env.DX_GLXT_TEST_USERNAME || 'e2e_admin'
+const password = process.env.DX_GLXT_TEST_PASSWORD_FILE
+  ? readFileSync(process.env.DX_GLXT_TEST_PASSWORD_FILE, 'utf8').trim()
+  : 'E2E-only-password-8472'
 
 async function authenticate(page: Page) {
   await page.goto('/')
   await expect(page.locator('body')).toContainText(/DX-GLXT|正在打开/)
+  await page.waitForFunction(() => {
+    const text = document.body.innerText
+    return text.includes('创建首位管理员') || text.includes('登录私人线路库') || text.includes('搜索一次，看清整条线路')
+  })
   const setup = page.getByRole('heading', { name: '创建首位管理员' })
   if (await setup.isVisible().catch(() => false)) {
     await page.getByLabel('用户名').fill(username)
@@ -33,7 +40,13 @@ test.describe.serial('DX-GLXT real UI regression', () => {
     test.skip(testInfo.project.name !== 'desktop-chromium', 'desktop-only workflow')
     await authenticate(page)
 
-    for (const query of ['18080', '示例交换点 B', '示例用户甲', '示例出口 A', '180', '不存在的关键词', '18080']) await search(page, query)
+    for (const query of ['18080', '示例交换点 B', '示例用户甲', '示例出口 A', '180', '不存在的关键词', '18080']) {
+      await search(page, query)
+      if (query === '示例用户甲') {
+        await expect(page.locator('.result-area')).toContainText('示例交换点 A → 示例出口 A')
+        await expect(page.locator('.result-area')).toContainText('示例交换点 B → ExampleCloud → 示例出口 A')
+      }
+    }
     await expect(page).toHaveURL(/\/search\?q=18080/)
     await expect(page.locator('.context-card')).toHaveCount(2)
     await page.screenshot({ path: `${evidenceDir}/desktop-search-18080.png`, fullPage: true })
