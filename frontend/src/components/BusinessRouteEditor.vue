@@ -1,10 +1,10 @@
 <script setup lang="ts">
-import { computed, onMounted, reactive, ref } from 'vue'
+import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { ArrowDown, ArrowUp, Link2, Plus, Trash2 } from 'lucide-vue-next'
 import { api, post, put } from '../api'
 import type { BusinessRoute, BusinessRoutePayload, BusinessRouteStepInput, Endpoint, Panel, Person } from '../types'
 
-const props = defineProps<{ route?: BusinessRoute | null }>()
+const props = withDefaults(defineProps<{ route?: BusinessRoute | null; previewRequired?: boolean }>(), { previewRequired: false })
 const emit = defineEmits<{ saved: [route: BusinessRoute]; cancel: [] }>()
 
 type EditorStep = BusinessRouteStepInput & { key: string }
@@ -21,6 +21,7 @@ const panels = ref<Panel[]>([])
 const saving = ref(false)
 const loadingAssets = ref(true)
 const error = ref('')
+const previewing = ref(false)
 const addRole = ref<BusinessRouteStepInput['role']>('ix')
 let keyIndex = 0
 
@@ -56,6 +57,10 @@ const form = reactive({
 })
 
 const pathPreview = computed(() => form.steps.map((step) => step.label.trim()).filter(Boolean).join(' → ') || '填写节点后显示线路概要')
+const peoplePreview = computed(() => [
+  ...people.value.filter((person) => form.person_ids.includes(person.id)).map((person) => person.name),
+  ...form.new_person_names.split(/[,，\n]/).map((value) => value.trim()).filter(Boolean),
+].join('、') || '未分配')
 
 function addStep() { form.steps.push(blankStep(addRole.value)) }
 function removeStep(index: number) { if (form.steps.length > 1) form.steps.splice(index, 1) }
@@ -103,6 +108,10 @@ async function save() {
   error.value = ''
   if (!form.name.trim()) { error.value = '请填写线路名称'; return }
   if (form.steps.some((step) => !step.label.trim() && !step.endpoint_id && !step.host_id)) { error.value = '每个线路步骤都需要名称或资产引用'; return }
+  if (!props.route && props.previewRequired && !previewing.value) {
+    previewing.value = true
+    return
+  }
   saving.value = true
   try {
     const saved = props.route
@@ -121,6 +130,7 @@ onMounted(async () => {
   } catch (caught) { error.value = caught instanceof Error ? caught.message : '资产选项加载失败' }
   finally { loadingAssets.value = false }
 })
+watch(form, () => { previewing.value = false }, { deep: true })
 </script>
 
 <template>
@@ -171,7 +181,8 @@ onMounted(async () => {
       </div>
     </section>
 
+    <section v-if="previewing" class="route-form-preview" aria-label="线路创建预览"><header><div><strong>保存前预览</strong><span>确认业务信息和步骤顺序</span></div></header><h3>{{ form.name }}</h3><p>{{ pathPreview }}</p><dl><div><dt>使用者</dt><dd>{{ peoplePreview }}</dd></div><div><dt>状态</dt><dd>{{ form.status === 'active' ? '使用中' : form.status === 'standby' ? '备用' : '停用' }}</dd></div><div v-if="form.expires_on"><dt>到期</dt><dd>{{ form.expires_on }}</dd></div><div v-if="form.split_mode"><dt>分流</dt><dd>{{ form.split_mode === 'ai' ? 'AI 分流' : '全流量分流（链式代理）' }}</dd></div></dl></section>
     <p v-if="error" class="form-error">{{ error }}</p>
-    <footer class="editor-actions"><button class="button secondary" type="button" :disabled="saving" @click="emit('cancel')">取消</button><button class="button primary" type="submit" :disabled="saving">{{ saving ? '正在保存…' : '保存线路' }}</button></footer>
+    <footer class="editor-actions"><button class="button secondary" type="button" :disabled="saving" @click="emit('cancel')">取消</button><button class="button primary" type="submit" :disabled="saving">{{ saving ? '正在保存…' : !route && previewRequired ? previewing ? '确认创建线路' : '预览线路' : '保存线路' }}</button></footer>
   </form>
 </template>

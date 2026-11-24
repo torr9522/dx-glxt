@@ -1,11 +1,12 @@
 <script setup lang="ts">
 import { computed, nextTick, onActivated, onDeactivated, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { AlertCircle, ListFilter, LoaderCircle, Plus, RotateCcw, Search, UserRound, Waypoints, X } from 'lucide-vue-next'
+import { AlertCircle, FileText, ListFilter, LoaderCircle, Network, Plus, RotateCcw, Search, UserRound, Waypoints, X } from 'lucide-vue-next'
 import { api, remove } from '../api'
 import type { BusinessRoute, BusinessRouteSearchResult } from '../types'
 import BusinessRouteEditor from './BusinessRouteEditor.vue'
 import BusinessRouteGraph from './BusinessRouteGraph.vue'
+import BusinessRouteGraphCreator from './BusinessRouteGraphCreator.vue'
 import BusinessRouteRecord from './BusinessRouteRecord.vue'
 
 const currentRoute = useRoute()
@@ -21,7 +22,7 @@ const statusFilter = ref('all')
 const sortBy = ref('updated_desc')
 const viewMode = ref<'routes' | 'people'>('routes')
 const editingId = ref<string | null>(null)
-const showNew = ref(false)
+const creationMode = ref<'choose' | 'form' | 'graph' | null>(null)
 const graphRoute = ref<BusinessRoute | null>(null)
 
 const expandedId = computed(() => typeof currentRoute.query.route === 'string' ? currentRoute.query.route : '')
@@ -57,7 +58,7 @@ function updateRoute(saved: BusinessRoute) {
   if (searchResult.value && searchIndex >= 0) searchResult.value.results[searchIndex].route = saved
   if (graphRoute.value?.id === saved.id) graphRoute.value = saved
   editingId.value = null
-  showNew.value = false
+  creationMode.value = null
   void openRoute(saved.id, true)
 }
 
@@ -122,7 +123,7 @@ onDeactivated(saveScroll)
   <section class="route-overview-page">
     <header class="view-header route-overview-header">
       <div><p class="kicker">DX-GLXT / BUSINESS ROUTES</p><h1>线路总览</h1><p>一行代表一条独立业务线路，路径相同也不会合并使用者和业务信息。</p></div>
-      <button class="button primary" type="button" @click="showNew = true"><Plus :size="16" />新建线路</button>
+      <button class="button primary" type="button" @click="creationMode = 'choose'"><Plus :size="16" />新建线路</button>
     </header>
 
     <form class="route-searchbar" role="search" @submit.prevent="submitSearch">
@@ -139,7 +140,7 @@ onDeactivated(saveScroll)
     <p v-if="error" class="form-error route-page-error"><AlertCircle :size="15" />{{ error }} <button type="button" @click="loadRoutes"><RotateCcw :size="13" />重试</button></p>
 
     <div v-if="loading" class="state-panel loading-state"><LoaderCircle :size="25" /><strong>正在读取线路库</strong><p>加载完成前不会显示空数据状态。</p></div>
-    <div v-else-if="!filteredRoutes.length" class="state-panel panel"><Waypoints :size="27" /><strong>{{ submitted ? '没有找到匹配线路' : '还没有业务线路' }}</strong><p>{{ submitted ? '换一个端口、名称、使用者或备注试试。' : '新建第一条线路，知道多少就先记录多少。' }}</p><button v-if="!submitted" class="button primary" type="button" @click="showNew = true"><Plus :size="15" />新建线路</button></div>
+    <div v-else-if="!filteredRoutes.length" class="state-panel panel"><Waypoints :size="27" /><strong>{{ submitted ? '没有找到匹配线路' : '还没有业务线路' }}</strong><p>{{ submitted ? '换一个端口、名称、使用者或备注试试。' : '新建第一条线路，知道多少就先记录多少。' }}</p><button v-if="!submitted" class="button primary" type="button" @click="creationMode = 'choose'"><Plus :size="15" />新建线路</button></div>
 
     <template v-else-if="viewMode === 'routes'">
       <div class="route-table-head"><span>线路名称</span><span>链路概要</span><span>分流出口</span><span>使用者</span><span>到期时间</span><span>状态</span></div>
@@ -155,7 +156,8 @@ onDeactivated(saveScroll)
       </section>
     </div>
 
-    <div v-if="showNew" class="modal-backdrop route-editor-backdrop" role="presentation" @click.self="showNew = false"><section class="route-editor-modal" role="dialog" aria-modal="true" aria-label="新建业务线路"><header><div><h2>新建业务线路</h2><p>只填写当前知道的信息，其他字段可以以后补充。</p></div><button class="icon-button" type="button" aria-label="关闭" @click="showNew = false"><X :size="18" /></button></header><BusinessRouteEditor @saved="updateRoute" @cancel="showNew = false" /></section></div>
+    <div v-if="creationMode === 'choose' || creationMode === 'form'" class="modal-backdrop route-editor-backdrop" role="presentation" @click.self="creationMode = null"><section :class="creationMode === 'choose' ? 'route-mode-modal' : 'route-editor-modal'" role="dialog" aria-modal="true" :aria-label="creationMode === 'choose' ? '选择新建线路方式' : '表单创建线路'"><header><div><h2>{{ creationMode === 'choose' ? '选择创建方式' : '表单创建线路' }}</h2><p>{{ creationMode === 'choose' ? '两种方式最终保存为同一份业务线路数据。' : '只填写当前知道的信息，保存前先预览。' }}</p></div><button class="icon-button" type="button" aria-label="关闭" @click="creationMode = null"><X :size="18" /></button></header><div v-if="creationMode === 'choose'" class="route-mode-options"><button type="button" @click="creationMode = 'form'"><span><FileText :size="24" /></span><strong>表单创建</strong><small>按字段填写，适合已经清楚整条线路的情况。</small></button><button type="button" @click="creationMode = 'graph'"><span><Network :size="24" /></span><strong>关系图创建</strong><small>逐个添加节点并明确建立相邻连接。</small></button></div><template v-else><button class="route-mode-back" type="button" @click="creationMode = 'choose'">返回方式选择</button><BusinessRouteEditor preview-required @saved="updateRoute" @cancel="creationMode = 'choose'" /></template></section></div>
+    <BusinessRouteGraphCreator v-if="creationMode === 'graph'" @saved="updateRoute" @cancel="creationMode = null" @back="creationMode = 'choose'" />
     <BusinessRouteGraph v-if="graphRoute" :route="graphRoute" @close="graphRoute = null" @edit="editingId = graphRoute?.id || null; graphRoute = null" @saved="updateRoute" />
   </section>
 </template>

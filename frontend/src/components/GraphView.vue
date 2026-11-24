@@ -2,7 +2,7 @@
 import { nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import cytoscape, { type Core } from 'cytoscape'
 import dagre from 'cytoscape-dagre'
-import { Focus, LocateFixed, Minus, Plus, Scan } from 'lucide-vue-next'
+import { Focus, LocateFixed, Minus, Plus, Scan, Workflow } from 'lucide-vue-next'
 import type { Connection, Endpoint } from '../types'
 
 cytoscape.use(dagre)
@@ -43,6 +43,13 @@ function zoomBy(factor: number) {
 function zoomIn() { zoomBy(1.25) }
 function zoomOut() { zoomBy(0.8) }
 function resetView() { fitAll() }
+function autoLayout() {
+  if (!cy) return
+  const mobile = window.matchMedia('(max-width: 700px)').matches
+  cy.stop(true, false)
+  cy.one('layoutstop', () => requestAnimationFrame(fitAll))
+  cy.layout({ name: 'dagre', rankDir: mobile ? 'TB' : 'LR', nodeSep: mobile ? 34 : 40, rankSep: mobile ? 62 : 80, padding: 30 } as cytoscape.LayoutOptions).run()
+}
 
 function renderGraph() {
   if (!container.value) return
@@ -89,7 +96,7 @@ onMounted(async () => {
 watch(() => [props.nodes, props.edges, props.focusId], renderGraph, { deep: true })
 onBeforeUnmount(() => { resizeObserver?.disconnect(); cy?.destroy() })
 
-defineExpose({ fitAll, centerNode, centerFocus, zoomIn, zoomOut, resetView })
+defineExpose({ fitAll, centerNode, centerFocus, zoomIn, zoomOut, resetView, autoLayout })
 </script>
 
 <template>
@@ -100,6 +107,7 @@ defineExpose({ fitAll, centerNode, centerFocus, zoomIn, zoomOut, resetView })
       <button type="button" title="放大" aria-label="放大" @click="zoomIn"><Plus :size="16" /></button>
       <button type="button" title="缩小" aria-label="缩小" @click="zoomOut"><Minus :size="16" /></button>
       <button type="button" title="重置视图" aria-label="重置视图" @click="resetView"><Focus :size="16" /></button>
+      <button type="button" title="自动布局" aria-label="自动布局" @click="autoLayout"><Workflow :size="16" /></button>
     </div>
     <div ref="container" class="graph-canvas" role="img" aria-label="端口关系图"></div>
   </div>
