@@ -88,3 +88,71 @@ test('login, relationship search, graph, CRUD, backup and responsive layout', as
   expect(overflow).toBeLessThanOrEqual(1)
   await page.screenshot({ path: `${screenshots}/mobile-search.png`, fullPage: true })
 })
+
+test('assignment notes are searchable through the real UI and cleaned through the UI', async ({ page }) => {
+  const personName = 'E2E_TEST_ASSIGNMENT_NOTE_USER'
+  const note = 'E2E_TEST_ASSIGNMENT_NOTE_8472'
+  await page.goto('/')
+  await page.waitForFunction(() => document.body.innerText.includes('登录私人线路库'))
+  await page.getByLabel('用户名').fill('admin')
+  await page.locator('.password-input input').fill(password)
+  await page.getByRole('button', { name: '安全登录' }).click()
+  await expect(page.getByRole('heading', { name: '搜索一次，看清整条线路' })).toBeVisible()
+
+  try {
+    await page.getByRole('link', { name: '数据管理', exact: true }).click()
+    await expect(page.locator('.loading-state')).toBeHidden()
+    await page.getByRole('button', { name: /^使用者\s*\d+$/ }).click()
+    await expect(page.getByRole('heading', { name: '使用者管理' })).toBeVisible()
+    const stalePersonRow = page.locator('.record-row').filter({ hasText: personName })
+    if (await stalePersonRow.count()) {
+      page.once('dialog', (dialog) => dialog.accept())
+      await stalePersonRow.getByRole('button', { name: '删除' }).click()
+      await expect(stalePersonRow).toHaveCount(0)
+    }
+    await page.locator('.view-header').getByRole('button', { name: '新增使用者' }).click()
+    await page.locator('.data-modal input').first().fill(personName)
+    await page.getByRole('button', { name: '保存记录' }).click()
+    await expect(page.locator('.record-row').filter({ hasText: personName })).toBeVisible()
+
+    await page.locator('.manager-tabs button').filter({ hasText: '使用者分配' }).click()
+    await page.locator('.view-header').getByRole('button', { name: '新增使用者分配' }).click()
+    await page.getByLabel('使用者 *').selectOption({ label: personName })
+    const endpointSelect = page.getByLabel('具体 Endpoint *')
+    const endpointValue = await endpointSelect.locator('option').filter({ hasText: '示例落地 A:18080' }).getAttribute('value')
+    await endpointSelect.selectOption(endpointValue || '')
+    await page.getByLabel('备注').fill(note)
+    await page.getByRole('button', { name: '检查关系' }).click()
+    await expect(page.locator('.relation-review')).toContainText(personName)
+    await expect(page.locator('.relation-review')).toContainText('示例落地 A:18080')
+    await page.getByRole('button', { name: '确认并保存' }).click()
+    await expect(page.locator('.record-row').filter({ hasText: note })).toBeVisible()
+
+    await page.getByRole('link', { name: '关系搜索' }).click()
+    await page.getByRole('searchbox', { name: '关系搜索' }).fill(note)
+    await page.getByRole('button', { name: '查询关系' }).click()
+    await expect(page.getByRole('heading', { name: new RegExp(note) })).toBeVisible()
+    await expect(page.locator('.match-strip')).toContainText('分配备注')
+    await expect(page.locator('.result-area')).toContainText(personName)
+    await expect(page.locator('.result-area')).toContainText('示例落地 A:18080')
+    await page.screenshot({ path: `${screenshots}/assignment-note-search.png`, fullPage: true })
+  } finally {
+    await page.getByRole('link', { name: '数据管理', exact: true }).click().catch(() => {})
+    await expect(page.locator('.loading-state')).toBeHidden().catch(() => {})
+    await page.locator('.manager-tabs button').filter({ hasText: '使用者分配' }).click().catch(() => {})
+    const assignmentRow = page.locator('.record-row').filter({ hasText: note })
+    if (await assignmentRow.count()) {
+      page.once('dialog', (dialog) => dialog.accept())
+      await assignmentRow.getByRole('button', { name: '删除' }).click()
+      await expect(assignmentRow).toHaveCount(0)
+    }
+    await page.getByRole('button', { name: /^使用者\s*\d+$/ }).click()
+    await expect(page.getByRole('heading', { name: '使用者管理' })).toBeVisible()
+    const personRow = page.locator('.record-row').filter({ hasText: personName })
+    if (await personRow.count()) {
+      page.once('dialog', (dialog) => dialog.accept())
+      await personRow.getByRole('button', { name: '删除' }).click()
+      await expect(personRow).toHaveCount(0)
+    }
+  }
+})
