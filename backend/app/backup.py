@@ -1,20 +1,20 @@
 import json
 import os
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 from pathlib import Path
 from typing import Any
 
 from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
-from .models import Assignment, Connection, Endpoint, Host, Panel, Person, Route, RouteConnection
+from .models import Assignment, Connection, Endpoint, Host, Panel, Person, Route, RouteConnection, RoutePerson, RouteStep
 
 
 BACKUP_DIR = Path(os.getenv("LINEATLAS_BACKUP_DIR", Path(__file__).resolve().parents[2] / "backups"))
 BACKUP_DIR.mkdir(parents=True, exist_ok=True)
 
 
-TABLES = [Panel, Host, Endpoint, Connection, Route, RouteConnection, Person, Assignment]
+TABLES = [Panel, Host, Endpoint, Connection, Route, RouteConnection, RouteStep, Person, RoutePerson, Assignment]
 
 
 def export_data(db: Session) -> dict[str, Any]:
@@ -26,6 +26,8 @@ def export_data(db: Session) -> dict[str, Any]:
     route_connections = db.scalars(select(RouteConnection)).all()
     persons = db.scalars(select(Person)).all()
     assignments = db.scalars(select(Assignment)).all()
+    route_steps = db.scalars(select(RouteStep)).all()
+    route_people = db.scalars(select(RoutePerson)).all()
 
     def common(item):
         return {"id": item.id, "notes": item.notes, "is_demo": item.is_demo}
@@ -37,8 +39,10 @@ def export_data(db: Session) -> dict[str, Any]:
         "hosts": [{**common(x), "name": x.name, "address": x.address, "region": x.region, "provider": x.provider, "aliases": x.aliases, "role": x.role} for x in hosts],
         "endpoints": [{**common(x), "host_id": x.host_id, "port": x.port, "protocol": x.protocol, "purpose": x.purpose, "service_name": x.service_name, "panel_id": x.panel_id, "status": x.status, "split_mode": x.split_mode} for x in endpoints],
         "connections": [{"id": x.id, "upstream_endpoint_id": x.upstream_endpoint_id, "downstream_endpoint_id": x.downstream_endpoint_id, "panel_id": x.panel_id, "forward_type": x.forward_type, "description": x.description, "verification_status": x.verification_status, "is_demo": x.is_demo} for x in connections],
-        "routes": [{**common(x), "name": x.name, "status": x.status, "connection_ids": [s.connection_id for s in sorted(x.segments, key=lambda s: s.position)]} for x in routes],
+        "routes": [{**common(x), "name": x.name, "status": x.status, "expires_on": x.expires_on.isoformat() if x.expires_on else None, "tags": x.tags, "source": x.source, "split_mode": x.split_mode, "extra_data": x.extra_data, "connection_ids": [s.connection_id for s in sorted(x.segments, key=lambda s: s.position)]} for x in routes],
+        "route_steps": [{"id": x.id, "route_id": x.route_id, "position": x.position, "role": x.role, "label": x.label, "host_id": x.host_id, "endpoint_id": x.endpoint_id, "address": x.address, "domain": x.domain, "port": x.port, "protocol": x.protocol, "panel_id": x.panel_id, "aliases": x.aliases, "notes": x.notes} for x in route_steps],
         "persons": [{**common(x), "name": x.name} for x in persons],
+        "route_people": [{"id": x.id, "route_id": x.route_id, "person_id": x.person_id, "notes": x.notes} for x in route_people],
         "assignments": [{"id": x.id, "person_id": x.person_id, "endpoint_id": x.endpoint_id, "route_id": x.route_id, "notes": x.notes, "is_demo": x.is_demo} for x in assignments],
     }
 
@@ -74,14 +78,42 @@ def _add_current(db: Session, payload: dict[str, Any]) -> dict[str, Any]:
         db.add(Person(**{key: item.get(key) for key in ("id", "name", "notes", "is_demo") if key in item}))
     db.flush()
     for item in payload.get("routes", []):
-        route = Route(**{key: item.get(key) for key in ("id", "name", "notes", "status", "is_demo") if key in item})
+        values = {key: item.get(key) for key in ("id", "name", "notes", "status", "expires_on", "tags", "source", "split_mode", "extra_data", "is_demo") if key in item}
+        if isinstance(values.get("expires_on"), str):
+            values["expires_on"] = date.fromisoformat(values["expires_on"])
+        route = Route(**values)
         db.add(route)
         db.flush()
         for position, connection_id in enumerate(item.get("connection_ids", [])):
             db.add(RouteConnection(route_id=route.id, connection_id=connection_id, position=position))
     db.flush()
+    for item in payload.get("route_steps", []):
+        db.add(RouteStep(**{key: item.get(key) for key in ("id", "route_id", "position", "role", "label", "host_id", "endpoint_id", "address", "domain", "port", "protocol", "panel_id", "aliases", "notes") if key in item}))
+    for item in payload.get("route_people", []):
+        db.add(RoutePerson(**{key: item.get(key) for key in ("id", "route_id", "person_id", "notes") if key in item}))
     for item in payload.get("assignments", []):
         db.add(Assignment(**{key: item.get(key) for key in ("id", "person_id", "endpoint_id", "route_id", "notes", "is_demo") if key in item}))
+    db.flush()
+    if not payload.get("route_steps"):
+        for route in db.scalars(select(Route)).all():
+            segments = sorted(route.segments, key=lambda value: value.position)
+            if not segments:
+                continue
+            nodes = [segments[0].connection.upstream, *(segment.connection.downstream for segment in segments)]
+            for position, endpoint in enumerate(nodes):
+                db.add(RouteStep(
+                    route_id=route.id, position=position, role=endpoint.host.role, label=endpoint.host.name,
+                    host_id=endpoint.host_id, endpoint_id=endpoint.id, address=endpoint.host.address,
+                    port=endpoint.port, protocol=endpoint.protocol, panel_id=endpoint.panel_id,
+                    aliases=endpoint.host.aliases, notes=endpoint.notes,
+                ))
+    if not payload.get("route_people"):
+        seen: set[tuple[str, str]] = set()
+        for assignment in db.scalars(select(Assignment).where(Assignment.route_id.is_not(None))).all():
+            key = (assignment.route_id, assignment.person_id)
+            if key not in seen:
+                db.add(RoutePerson(route_id=assignment.route_id, person_id=assignment.person_id, notes=assignment.notes))
+                seen.add(key)
     return {"format": "lineatlas.v1", "warnings": warnings}
 
 

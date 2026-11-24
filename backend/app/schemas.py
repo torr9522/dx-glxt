@@ -1,3 +1,4 @@
+from datetime import date
 from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
@@ -78,6 +79,53 @@ class RouteInput(BaseModel):
     connection_ids: list[str] = Field(min_length=1, max_length=32)
     notes: str = ""
     status: Literal["active", "inactive"] = "active"
+
+
+class RouteStepInput(BaseModel):
+    role: Literal["entry", "ix", "landing", "exit", "other"] = "other"
+    label: str = Field(default="", max_length=180)
+    host_id: str | None = None
+    endpoint_id: str | None = None
+    address: str = Field(default="", max_length=255)
+    domain: str = Field(default="", max_length=255)
+    port: int | None = Field(default=None, ge=1, le=65535)
+    protocol: Literal["tcp", "udp", "tcp_udp"] | None = None
+    panel_id: str | None = None
+    aliases: str = ""
+    notes: str = ""
+
+    @field_validator("label")
+    @classmethod
+    def label_required_without_asset(cls, value: str) -> str:
+        return value.strip()
+
+
+class BusinessRouteInput(BaseModel):
+    name: str = Field(min_length=1, max_length=180)
+    status: Literal["active", "standby", "inactive"] = "active"
+    expires_on: date | None = None
+    tags: list[str] = Field(default_factory=list, max_length=20)
+    source: str = Field(default="", max_length=180)
+    split_mode: Literal["ai", "full_proxy"] | None = None
+    notes: str = ""
+    extra: dict[str, str] = Field(default_factory=dict)
+    person_ids: list[str] = Field(default_factory=list, max_length=20)
+    new_person_names: list[str] = Field(default_factory=list, max_length=20)
+    steps: list[RouteStepInput] = Field(min_length=1, max_length=24)
+
+    @field_validator("tags", "new_person_names")
+    @classmethod
+    def normalize_string_list(cls, values: list[str]) -> list[str]:
+        return list(dict.fromkeys(value.strip() for value in values if value.strip()))
+
+    @field_validator("extra")
+    @classmethod
+    def normalize_extra(cls, value: dict[str, str]) -> dict[str, str]:
+        return {
+            key.strip(): str(content).strip()
+            for key, content in value.items()
+            if key.strip() and str(content).strip()
+        }
 
 
 class PersonInput(BaseModel):

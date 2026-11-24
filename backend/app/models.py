@@ -1,5 +1,5 @@
 import uuid
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 
 from sqlalchemy import Boolean, DateTime, ForeignKey, Integer, String, Text, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column, relationship
@@ -84,9 +84,20 @@ class Route(Base, TimestampMixin):
     name: Mapped[str] = mapped_column(String(180), unique=True, index=True)
     notes: Mapped[str] = mapped_column(Text, default="")
     status: Mapped[str] = mapped_column(String(24), default="active")
+    expires_on: Mapped[date | None] = mapped_column(nullable=True, default=None, index=True)
+    tags: Mapped[str] = mapped_column(Text, default="")
+    source: Mapped[str] = mapped_column(String(180), default="")
+    split_mode: Mapped[str | None] = mapped_column(String(24), nullable=True, default=None)
+    extra_data: Mapped[str] = mapped_column(Text, default="{}")
     is_demo: Mapped[bool] = mapped_column(Boolean, default=False, index=True)
     segments: Mapped[list["RouteConnection"]] = relationship(
         back_populates="route", cascade="all, delete-orphan", order_by="RouteConnection.position"
+    )
+    steps: Mapped[list["RouteStep"]] = relationship(
+        back_populates="route", cascade="all, delete-orphan", order_by="RouteStep.position"
+    )
+    route_people: Mapped[list["RoutePerson"]] = relationship(
+        back_populates="route", cascade="all, delete-orphan"
     )
 
 
@@ -102,6 +113,40 @@ class RouteConnection(Base):
     position: Mapped[int] = mapped_column(Integer)
     route: Mapped[Route] = relationship(back_populates="segments")
     connection: Mapped[Connection] = relationship()
+
+
+class RouteStep(Base, TimestampMixin):
+    __tablename__ = "route_steps"
+    __table_args__ = (UniqueConstraint("route_id", "position", name="uq_route_step_position"),)
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=uid)
+    route_id: Mapped[str] = mapped_column(ForeignKey("routes.id", ondelete="CASCADE"), index=True)
+    position: Mapped[int] = mapped_column(Integer)
+    role: Mapped[str] = mapped_column(String(24), default="other", index=True)
+    label: Mapped[str] = mapped_column(String(180), default="")
+    host_id: Mapped[str | None] = mapped_column(ForeignKey("hosts.id", ondelete="RESTRICT"), nullable=True, index=True)
+    endpoint_id: Mapped[str | None] = mapped_column(ForeignKey("endpoints.id", ondelete="RESTRICT"), nullable=True, index=True)
+    address: Mapped[str] = mapped_column(String(255), default="")
+    domain: Mapped[str] = mapped_column(String(255), default="")
+    port: Mapped[int | None] = mapped_column(Integer, nullable=True, default=None, index=True)
+    protocol: Mapped[str | None] = mapped_column(String(16), nullable=True, default=None)
+    panel_id: Mapped[str | None] = mapped_column(ForeignKey("panels.id", ondelete="RESTRICT"), nullable=True, index=True)
+    aliases: Mapped[str] = mapped_column(Text, default="")
+    notes: Mapped[str] = mapped_column(Text, default="")
+    route: Mapped[Route] = relationship(back_populates="steps")
+    host: Mapped[Host | None] = relationship()
+    endpoint: Mapped[Endpoint | None] = relationship()
+    panel: Mapped[Panel | None] = relationship()
+
+
+class RoutePerson(Base):
+    __tablename__ = "route_people"
+    __table_args__ = (UniqueConstraint("route_id", "person_id", name="uq_route_person"),)
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=uid)
+    route_id: Mapped[str] = mapped_column(ForeignKey("routes.id", ondelete="CASCADE"), index=True)
+    person_id: Mapped[str] = mapped_column(ForeignKey("persons.id", ondelete="RESTRICT"), index=True)
+    notes: Mapped[str] = mapped_column(Text, default="")
+    route: Mapped[Route] = relationship(back_populates="route_people")
+    person: Mapped["Person"] = relationship()
 
 
 class Person(Base, TimestampMixin):

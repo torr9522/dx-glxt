@@ -1,0 +1,272 @@
+import json
+from typing import Any
+
+from fastapi import APIRouter, Depends, HTTPException, Query
+from sqlalchemy import func, select
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm import Session, joinedload, selectinload
+
+from .auth import get_current_session, get_db, require_csrf
+from .models import Assignment, Endpoint, Host, LoginSession, Panel, Person, Route, RoutePerson, RouteStep
+from .schemas import BusinessRouteInput, RouteStepInput
+
+
+router = APIRouter(prefix="/api/business-routes", tags=["business-routes"])
+
+ROLE_LABELS = {"entry": "前置", "ix": "IX", "landing": "落地", "exit": "分流出口", "other": "节点"}
+
+
+def _route_query():
+    return select(Route).options(
+        selectinload(Route.steps).joinedload(RouteStep.host),
+        selectinload(Route.steps).joinedload(RouteStep.endpoint).joinedload(Endpoint.host),
+        selectinload(Route.steps).joinedload(RouteStep.panel),
+        selectinload(Route.route_people).joinedload(RoutePerson.person),
+        selectinload(Route.segments),
+    )
+
+
+def _decode_json(raw: str, fallback: Any) -> Any:
+    try:
+        value = json.loads(raw or "")
+        return value if isinstance(value, type(fallback)) else fallback
+    except (TypeError, json.JSONDecodeError):
+        return fallback
+
+
+def step_json(step: RouteStep) -> dict[str, Any]:
+    host = step.host or (step.endpoint.host if step.endpoint else None)
+    panel = step.panel or (step.endpoint.panel if step.endpoint else None)
+    return {
+        "id": step.id,
+        "position": step.position,
+        "role": step.role,
+        "role_label": ROLE_LABELS.get(step.role, "节点"),
+        "label": step.label or (host.name if host else ""),
+        "host_id": step.host_id or (step.endpoint.host_id if step.endpoint else None),
+        "endpoint_id": step.endpoint_id,
+        "address": step.address or (host.address if host else ""),
+        "domain": step.domain,
+        "port": step.port if step.port is not None else (step.endpoint.port if step.endpoint else None),
+        "protocol": step.protocol or (step.endpoint.protocol if step.endpoint else None),
+        "panel_id": step.panel_id or (step.endpoint.panel_id if step.endpoint else None),
+        "panel_name": panel.name if panel else None,
+        "aliases": step.aliases or (host.aliases if host else ""),
+        "notes": step.notes,
+        "asset_linked": bool(step.host_id or step.endpoint_id),
+    }
+
+
+def business_route_json(item: Route) -> dict[str, Any]:
+    steps = [step_json(step) for step in sorted(item.steps, key=lambda value: value.position)]
+    people = [
+        {"id": link.person.id, "name": link.person.name, "notes": link.notes}
+        for link in sorted(item.route_people, key=lambda value: value.person.name.casefold())
+    ]
+    return {
+        "id": item.id,
+        "name": item.name,
+        "status": item.status,
+        "expires_on": item.expires_on.isoformat() if item.expires_on else None,
+        "tags": [value for value in (part.strip() for part in item.tags.split(",")) if value],
+        "source": item.source,
+        "split_mode": item.split_mode,
+        "notes": item.notes,
+        "extra": _decode_json(item.extra_data, {}),
+        "steps": steps,
+        "people": people,
+        "path_summary": " → ".join(step["label"] for step in steps if step["label"]),
+        "is_demo": item.is_demo,
+        "created_at": item.created_at.isoformat() if item.created_at else None,
+        "updated_at": item.updated_at.isoformat() if item.updated_at else None,
+    }
+
+
+def load_route(db: Session, route_id: str) -> Route:
+    item = db.scalar(_route_query().where(Route.id == route_id))
+    if not item:
+        raise HTTPException(status_code=404, detail="线路不存在")
+    return item
+
+
+def _resolve_people(db: Session, payload: BusinessRouteInput) -> list[Person]:
+    people: list[Person] = []
+    seen: set[str] = set()
+    for person_id in payload.person_ids:
+        person = db.get(Person, person_id)
+        if not person:
+            raise HTTPException(status_code=422, detail="引用的使用者不存在")
+        if person.id not in seen:
+            people.append(person)
+            seen.add(person.id)
+    for name in payload.new_person_names:
+        person = db.scalar(select(Person).where(Person.name == name))
+        if not person:
+            person = Person(name=name)
+            db.add(person)
+            db.flush()
+        if person.id not in seen:
+            people.append(person)
+            seen.add(person.id)
+    return people
+
+
+def _validate_step(db: Session, spec: RouteStepInput) -> tuple[Host | None, Endpoint | None, Panel | None]:
+    endpoint = db.get(Endpoint, spec.endpoint_id) if spec.endpoint_id else None
+    host = db.get(Host, spec.host_id) if spec.host_id else None
+    panel = db.get(Panel, spec.panel_id) if spec.panel_id else None
+    if spec.endpoint_id and not endpoint:
+        raise HTTPException(status_code=422, detail="线路步骤引用的端口不存在")
+    if spec.host_id and not host:
+        raise HTTPException(status_code=422, detail="线路步骤引用的服务器不存在")
+    if spec.panel_id and not panel:
+        raise HTTPException(status_code=422, detail="线路步骤引用的面板不存在")
+    if endpoint and host and endpoint.host_id != host.id:
+        raise HTTPException(status_code=422, detail="线路步骤引用的服务器与端口不匹配")
+    if not spec.label and not host and not endpoint:
+        raise HTTPException(status_code=422, detail="每个线路步骤至少需要名称或资产引用")
+    return host, endpoint, panel
+
+
+def _apply_route(db: Session, item: Route, payload: BusinessRouteInput) -> None:
+    people = _resolve_people(db, payload)
+    validated_steps = [(spec, *_validate_step(db, spec)) for spec in payload.steps]
+    item.name = payload.name.strip()
+    item.status = payload.status
+    item.expires_on = payload.expires_on
+    item.tags = ",".join(payload.tags)
+    item.source = payload.source.strip()
+    item.split_mode = payload.split_mode
+    item.notes = payload.notes.strip()
+    item.extra_data = json.dumps(payload.extra, ensure_ascii=False, separators=(",", ":"))
+    item.steps.clear()
+    item.route_people.clear()
+    db.flush()
+    for position, (spec, host, endpoint, panel) in enumerate(validated_steps):
+        fallback_host = host or (endpoint.host if endpoint else None)
+        item.steps.append(RouteStep(
+            position=position,
+            role=spec.role,
+            label=spec.label or (fallback_host.name if fallback_host else ""),
+            host_id=host.id if host else None,
+            endpoint_id=endpoint.id if endpoint else None,
+            address=spec.address,
+            domain=spec.domain,
+            port=spec.port,
+            protocol=spec.protocol,
+            panel_id=panel.id if panel else None,
+            aliases=spec.aliases,
+            notes=spec.notes,
+        ))
+    for person in people:
+        item.route_people.append(RoutePerson(person_id=person.id))
+
+
+@router.get("")
+def list_business_routes(
+    _session: LoginSession = Depends(get_current_session), db: Session = Depends(get_db)
+):
+    items = db.scalars(_route_query().order_by(Route.updated_at.desc(), Route.name)).unique().all()
+    return [business_route_json(item) for item in items]
+
+
+@router.post("", status_code=201)
+def create_business_route(
+    payload: BusinessRouteInput,
+    _session: LoginSession = Depends(require_csrf),
+    db: Session = Depends(get_db),
+):
+    item = Route(name=payload.name.strip(), notes="", status=payload.status)
+    db.add(item)
+    try:
+        db.flush()
+        _apply_route(db, item, payload)
+        db.commit()
+    except HTTPException:
+        db.rollback()
+        raise
+    except IntegrityError as error:
+        db.rollback()
+        raise HTTPException(status_code=409, detail="线路名称已存在或引用关系重复") from error
+    return business_route_json(load_route(db, item.id))
+
+
+@router.put("/{route_id}")
+def update_business_route(
+    route_id: str,
+    payload: BusinessRouteInput,
+    _session: LoginSession = Depends(require_csrf),
+    db: Session = Depends(get_db),
+):
+    item = load_route(db, route_id)
+    try:
+        _apply_route(db, item, payload)
+        db.commit()
+    except HTTPException:
+        db.rollback()
+        raise
+    except IntegrityError as error:
+        db.rollback()
+        raise HTTPException(status_code=409, detail="线路名称已存在或引用关系重复") from error
+    return business_route_json(load_route(db, route_id))
+
+
+@router.delete("/{route_id}")
+def delete_business_route(
+    route_id: str,
+    _session: LoginSession = Depends(require_csrf),
+    db: Session = Depends(get_db),
+):
+    item = load_route(db, route_id)
+    assignment_count = db.scalar(
+        select(func.count()).select_from(Assignment).where(Assignment.route_id == route_id)
+    )
+    if assignment_count:
+        raise HTTPException(status_code=409, detail=f"仍被 {assignment_count} 条旧版使用者分配引用，请先在数据管理中处理")
+    db.delete(item)
+    db.commit()
+    return {"ok": True}
+
+
+@router.get("/search/all")
+def search_business_routes(
+    q: str = Query(min_length=1, max_length=160),
+    _session: LoginSession = Depends(get_current_session),
+    db: Session = Depends(get_db),
+):
+    needle = q.strip().casefold()
+    results = []
+    items = db.scalars(_route_query().order_by(Route.updated_at.desc())).unique().all()
+    for item in items:
+        route = business_route_json(item)
+        candidates: list[tuple[str, str, str | None]] = [
+            ("线路名称", route["name"], None),
+            ("状态", route["status"], None),
+            ("到期时间", route["expires_on"] or "", None),
+            ("标签", " ".join(route["tags"]), None),
+            ("来源", route["source"], None),
+            ("分流模式", {"ai": "AI 分流", "full_proxy": "全流量分流 链式代理"}.get(route["split_mode"], ""), None),
+            ("线路备注", route["notes"], None),
+        ]
+        candidates.extend((f"补充信息 · {key}", f"{key} {value}", None) for key, value in route["extra"].items())
+        candidates.extend(("使用者", person["name"], None) for person in route["people"])
+        for step in route["steps"]:
+            candidates.extend([
+                (f"{step['role_label']}名称", step["label"], step["id"]),
+                (f"{step['role_label']} IP/地址", step["address"], step["id"]),
+                (f"{step['role_label']}域名", step["domain"], step["id"]),
+                (f"{step['role_label']}端口", str(step["port"] or ""), step["id"]),
+                (f"{step['role_label']}协议", step["protocol"] or "", step["id"]),
+                (f"{step['role_label']}面板", step["panel_name"] or "", step["id"]),
+                (f"{step['role_label']}别名", step["aliases"], step["id"]),
+                (f"{step['role_label']}备注", step["notes"], step["id"]),
+            ])
+        hits = [
+            {"field": field, "value": value, "step_id": step_id}
+            for field, value, step_id in candidates
+            if value and needle in value.casefold()
+        ]
+        if hits:
+            results.append({"route": route, "hits": hits[:8]})
+    total = len(results)
+    return {"query": q.strip(), "results": results[:100], "total": total, "truncated": total > 100}

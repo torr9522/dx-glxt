@@ -16,7 +16,7 @@ from sqlalchemy import create_engine, func, select
 from backend.app.database import Base, SessionLocal, engine
 from backend.app.main import app
 from backend.app.migrations import run_migrations
-from backend.app.models import Assignment, Connection, Endpoint, Host, Route
+from backend.app.models import Assignment, Connection, Endpoint, Host, Route, RoutePerson, RouteStep
 
 
 @pytest.fixture()
@@ -355,4 +355,110 @@ def test_schema_v2_migration_preserves_old_endpoint_rows(tmp_path: Path):
         assert migrated.exec_driver_sql("SELECT COUNT(*) FROM endpoints").scalar_one() == 1
         assert migrated.exec_driver_sql("PRAGMA integrity_check").scalar_one() == "ok"
         assert migrated.exec_driver_sql("PRAGMA foreign_key_check").all() == []
-        assert migrated.exec_driver_sql("SELECT MAX(version) FROM schema_migrations").scalar_one() == 2
+        assert migrated.exec_driver_sql("SELECT MAX(version) FROM schema_migrations").scalar_one() == 3
+
+
+def business_payload(name: str, person: str, expiry: str, note: str = ""):
+    return {
+        "name": name,
+        "status": "active",
+        "expires_on": expiry,
+        "tags": ["E2E_TEST", "家宽"],
+        "source": "自有面板 A",
+        "split_mode": "ai",
+        "notes": note,
+        "extra": {"商家别名": "E2E_TEST_VENDOR", "业务域名": "line.example.test"},
+        "person_ids": [],
+        "new_person_names": [person],
+        "steps": [
+            {"role": "entry", "label": "示例入口", "address": "192.0.2.10", "port": 18080, "protocol": "tcp_udp"},
+            {"role": "ix", "label": "示例交换点 B", "domain": "qix.example.test", "port": None, "aliases": "前海中转"},
+            {"role": "landing", "label": "示例落地 E", "address": "198.51.100.20", "port": 443, "protocol": "tcp"},
+            {"role": "exit", "label": "示例出口 A", "address": "203.0.113.30", "port": 8443, "protocol": "tcp", "notes": "最终出口"},
+        ],
+    }
+
+
+def test_business_routes_keep_same_path_records_independent_and_searchable(client: TestClient):
+    csrf = setup_admin(client, load_demo=False)
+    first_payload = business_payload("E2E_TEST 示例用户甲香港线路", "E2E_TEST 示例用户甲", "2026-12-30", "示例用户甲专属备注")
+    second_payload = business_payload("E2E_TEST 示例用户乙香港线路", "E2E_TEST 示例用户乙", "2027-01-15", "示例用户乙专属备注")
+    first = client.post("/api/business-routes", headers=headers(csrf), json=first_payload)
+    second = client.post("/api/business-routes", headers=headers(csrf), json=second_payload)
+    assert first.status_code == 201, first.text
+    assert second.status_code == 201, second.text
+    assert first.json()["path_summary"] == second.json()["path_summary"]
+    assert first.json()["id"] != second.json()["id"]
+
+    updated_payload = {**first_payload, "expires_on": "2028-05-06", "notes": "仅修改示例用户甲"}
+    updated = client.put(f"/api/business-routes/{first.json()['id']}", headers=headers(csrf), json=updated_payload)
+    assert updated.status_code == 200, updated.text
+    routes = get_json(client, "/api/business-routes")
+    zhang = next(item for item in routes if item["id"] == first.json()["id"])
+    li = next(item for item in routes if item["id"] == second.json()["id"])
+    assert zhang["expires_on"] == "2028-05-06" and zhang["notes"] == "仅修改示例用户甲"
+    assert li["expires_on"] == "2027-01-15" and li["notes"] == "示例用户乙专属备注"
+
+    for query, field in (
+        ("示例用户甲", "使用者"),
+        ("180", "前置端口"),
+        ("示例交换点 B", "IX名称"),
+        ("203.0.113.30", "分流出口 IP/地址"),
+        ("line.example.test", "补充信息 · 业务域名"),
+        ("最终出口", "分流出口备注"),
+    ):
+        result = get_json(client, f"/api/business-routes/search/all?q={query}")
+        assert result["results"], query
+        assert any(hit["field"] == field for item in result["results"] for hit in item["hits"]), query
+
+
+def test_business_route_can_reference_shared_asset_without_copying_it(client: TestClient):
+    csrf = setup_admin(client)
+    endpoints = get_json(client, "/api/endpoints")
+    shared = next(item for item in endpoints if item["host_name"] == "[DEMO] 示例出口 A出口")
+    hosts_before = len(get_json(client, "/api/hosts"))
+    payload_a = business_payload("E2E_TEST 共享资产 A", "E2E_TEST 甲", "2027-02-01")
+    payload_b = business_payload("E2E_TEST 共享资产 B", "E2E_TEST 乙", "2027-03-01")
+    for payload in (payload_a, payload_b):
+        payload["steps"][-1] = {"role": "exit", "label": "示例出口 A业务别名", "endpoint_id": shared["id"]}
+        response = client.post("/api/business-routes", headers=headers(csrf), json=payload)
+        assert response.status_code == 201, response.text
+        assert response.json()["steps"][-1]["endpoint_id"] == shared["id"]
+    assert len(get_json(client, "/api/hosts")) == hosts_before
+    routes = get_json(client, "/api/business-routes")
+    linked = [item for item in routes if item["name"].startswith("E2E_TEST 共享资产")]
+    assert len(linked) == 2
+    assert {item["steps"][-1]["endpoint_id"] for item in linked} == {shared["id"]}
+
+
+def test_business_route_backup_round_trip_preserves_steps_people_and_optional_fields(client: TestClient):
+    csrf = setup_admin(client, load_demo=False)
+    payload = business_payload("E2E_TEST 往返线路", "E2E_TEST 往返用户", "2029-09-09", "备份备注")
+    created = client.post("/api/business-routes", headers=headers(csrf), json=payload)
+    assert created.status_code == 201, created.text
+    exported = get_json(client, "/api/backup/export")
+    assert exported["route_steps"] and exported["route_people"]
+    restored = client.post("/api/backup/import", headers=headers(csrf), json={"data": exported, "mode": "replace"})
+    assert restored.status_code == 200, restored.text
+    route = next(item for item in get_json(client, "/api/business-routes") if item["name"] == payload["name"])
+    assert route["expires_on"] == "2029-09-09"
+    assert route["people"][0]["name"] == "E2E_TEST 往返用户"
+    assert route["steps"][1]["port"] is None
+    assert route["extra"]["业务域名"] == "line.example.test"
+
+
+def test_schema_v3_migration_backfills_ordered_steps_and_people(tmp_path: Path):
+    source = Path("/root/lineatlas/evidence/restructure-v120-20261124T101406+0800/lineatlas-pre-v120-20261124T101406+0800.sqlite3")
+    if not source.is_file():
+        pytest.skip("production-copy migration fixture is unavailable")
+    database = tmp_path / "production-copy.sqlite3"
+    shutil.copy2(source, database)
+    migration_engine = create_engine(f"sqlite:///{database}")
+    run_migrations(migration_engine)
+    with migration_engine.connect() as migrated:
+        assert migrated.exec_driver_sql("SELECT MAX(version) FROM schema_migrations").scalar_one() == 3
+        route_count = migrated.exec_driver_sql("SELECT COUNT(*) FROM routes").scalar_one()
+        assert migrated.exec_driver_sql("SELECT COUNT(DISTINCT route_id) FROM route_steps").scalar_one() == route_count
+        assert migrated.exec_driver_sql("SELECT COUNT(*) FROM route_people").scalar_one() >= 1
+        assert migrated.exec_driver_sql("PRAGMA integrity_check").scalar_one() == "ok"
+        assert migrated.exec_driver_sql("PRAGMA foreign_key_check").all() == []

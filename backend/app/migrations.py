@@ -1,7 +1,9 @@
+import uuid
+
 from sqlalchemy import Engine
 
 
-SCHEMA_VERSION = 2
+SCHEMA_VERSION = 3
 
 
 def run_migrations(engine: Engine) -> None:
@@ -83,8 +85,115 @@ def run_migrations(engine: Engine) -> None:
             else:
                 cursor.execute("INSERT OR IGNORE INTO schema_migrations(version) VALUES (2)")
                 connection.commit()
-        elif current < SCHEMA_VERSION:
-            cursor.execute("INSERT OR IGNORE INTO schema_migrations(version) VALUES (?)", (SCHEMA_VERSION,))
+        if current < 3:
+            routes_exists = cursor.execute(
+                "SELECT 1 FROM sqlite_master WHERE type='table' AND name='routes'"
+            ).fetchone()
+            if routes_exists:
+                route_columns = {row[1] for row in cursor.execute("PRAGMA table_info(routes)").fetchall()}
+                for name, definition in (
+                    ("expires_on", "DATE"),
+                    ("tags", "TEXT NOT NULL DEFAULT ''"),
+                    ("source", "VARCHAR(180) NOT NULL DEFAULT ''"),
+                    ("split_mode", "VARCHAR(24)"),
+                    ("extra_data", "TEXT NOT NULL DEFAULT '{}'"),
+                ):
+                    if name not in route_columns:
+                        cursor.execute(f"ALTER TABLE routes ADD COLUMN {name} {definition}")
+                cursor.executescript(
+                    """
+                    CREATE INDEX IF NOT EXISTS ix_routes_expires_on ON routes (expires_on);
+                    CREATE TABLE IF NOT EXISTS route_steps (
+                        id VARCHAR(36) NOT NULL PRIMARY KEY,
+                        route_id VARCHAR(36) NOT NULL,
+                        position INTEGER NOT NULL,
+                        role VARCHAR(24) NOT NULL DEFAULT 'other',
+                        label VARCHAR(180) NOT NULL DEFAULT '',
+                        host_id VARCHAR(36),
+                        endpoint_id VARCHAR(36),
+                        address VARCHAR(255) NOT NULL DEFAULT '',
+                        domain VARCHAR(255) NOT NULL DEFAULT '',
+                        port INTEGER,
+                        protocol VARCHAR(16),
+                        panel_id VARCHAR(36),
+                        aliases TEXT NOT NULL DEFAULT '',
+                        notes TEXT NOT NULL DEFAULT '',
+                        created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                        updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                        CONSTRAINT uq_route_step_position UNIQUE (route_id, position),
+                        FOREIGN KEY(route_id) REFERENCES routes(id) ON DELETE CASCADE,
+                        FOREIGN KEY(host_id) REFERENCES hosts(id) ON DELETE RESTRICT,
+                        FOREIGN KEY(endpoint_id) REFERENCES endpoints(id) ON DELETE RESTRICT,
+                        FOREIGN KEY(panel_id) REFERENCES panels(id) ON DELETE RESTRICT
+                    );
+                    CREATE INDEX IF NOT EXISTS ix_route_steps_route_id ON route_steps (route_id);
+                    CREATE INDEX IF NOT EXISTS ix_route_steps_role ON route_steps (role);
+                    CREATE INDEX IF NOT EXISTS ix_route_steps_host_id ON route_steps (host_id);
+                    CREATE INDEX IF NOT EXISTS ix_route_steps_endpoint_id ON route_steps (endpoint_id);
+                    CREATE INDEX IF NOT EXISTS ix_route_steps_port ON route_steps (port);
+                    CREATE INDEX IF NOT EXISTS ix_route_steps_panel_id ON route_steps (panel_id);
+                    CREATE TABLE IF NOT EXISTS route_people (
+                        id VARCHAR(36) NOT NULL PRIMARY KEY,
+                        route_id VARCHAR(36) NOT NULL,
+                        person_id VARCHAR(36) NOT NULL,
+                        notes TEXT NOT NULL DEFAULT '',
+                        CONSTRAINT uq_route_person UNIQUE (route_id, person_id),
+                        FOREIGN KEY(route_id) REFERENCES routes(id) ON DELETE CASCADE,
+                        FOREIGN KEY(person_id) REFERENCES persons(id) ON DELETE RESTRICT
+                    );
+                    CREATE INDEX IF NOT EXISTS ix_route_people_route_id ON route_people (route_id);
+                    CREATE INDEX IF NOT EXISTS ix_route_people_person_id ON route_people (person_id);
+                    """
+                )
+                route_ids = [row[0] for row in cursor.execute("SELECT id FROM routes").fetchall()]
+                for route_id in route_ids:
+                    has_steps = cursor.execute(
+                        "SELECT 1 FROM route_steps WHERE route_id=? LIMIT 1", (route_id,)
+                    ).fetchone()
+                    if has_steps:
+                        continue
+                    segments = cursor.execute(
+                        """
+                        SELECT rc.position,
+                               ue.id, uh.id, uh.name, uh.role, uh.address, uh.aliases, ue.port, ue.protocol, ue.panel_id, ue.notes,
+                               de.id, dh.id, dh.name, dh.role, dh.address, dh.aliases, de.port, de.protocol, de.panel_id, de.notes
+                        FROM route_connections rc
+                        JOIN connections c ON c.id=rc.connection_id
+                        JOIN endpoints ue ON ue.id=c.upstream_endpoint_id
+                        JOIN hosts uh ON uh.id=ue.host_id
+                        JOIN endpoints de ON de.id=c.downstream_endpoint_id
+                        JOIN hosts dh ON dh.id=de.host_id
+                        WHERE rc.route_id=?
+                        ORDER BY rc.position
+                        """,
+                        (route_id,),
+                    ).fetchall()
+                    nodes = []
+                    if segments:
+                        first = segments[0]
+                        nodes.append(first[1:11])
+                        nodes.extend(segment[11:21] for segment in segments)
+                    for position, node in enumerate(nodes):
+                        endpoint_id, host_id, label, role, address, aliases, port, protocol, panel_id, notes = node
+                        cursor.execute(
+                            """
+                            INSERT INTO route_steps
+                            (id, route_id, position, role, label, host_id, endpoint_id, address, domain,
+                             port, protocol, panel_id, aliases, notes, created_at, updated_at)
+                            VALUES (?, ?, ?, ?, ?, ?, ?, ?, '', ?, ?, ?, ?, ?, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
+                            """,
+                            (str(uuid.uuid4()), route_id, position, role or "other", label or "", host_id,
+                             endpoint_id, address or "", port, protocol, panel_id, aliases or "", notes or ""),
+                        )
+                route_assignments = cursor.execute(
+                    "SELECT route_id, person_id, notes FROM assignments WHERE route_id IS NOT NULL"
+                ).fetchall()
+                for route_id, person_id, notes in route_assignments:
+                    cursor.execute(
+                        "INSERT OR IGNORE INTO route_people(id, route_id, person_id, notes) VALUES (?, ?, ?, ?)",
+                        (str(uuid.uuid4()), route_id, person_id, notes or ""),
+                    )
+            cursor.execute("INSERT OR IGNORE INTO schema_migrations(version) VALUES (3)")
             connection.commit()
     finally:
         connection.close()

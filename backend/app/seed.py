@@ -1,7 +1,7 @@
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from .models import Assignment, Connection, Endpoint, Host, Panel, Person, Route, RouteConnection
+from .models import Assignment, Connection, Endpoint, Host, Panel, Person, Route, RouteConnection, RoutePerson, RouteStep
 
 
 DEMO_PREFIX = "[DEMO] "
@@ -82,6 +82,22 @@ def load_demo_data(db: Session) -> dict[str, int]:
         db.flush()
         for index, edge in enumerate(edges):
             db.add(RouteConnection(route_id=item.id, connection_id=edge.id, position=index))
+        nodes = [edges[0].upstream, *(edge.downstream for edge in edges)]
+        for index, endpoint_obj in enumerate(nodes):
+            db.add(RouteStep(
+                route_id=item.id,
+                position=index,
+                role=endpoint_obj.host.role,
+                label=endpoint_obj.host.name,
+                host_id=endpoint_obj.host_id,
+                endpoint_id=endpoint_obj.id,
+                address=endpoint_obj.host.address,
+                port=endpoint_obj.port,
+                protocol=endpoint_obj.protocol,
+                panel_id=endpoint_obj.panel_id,
+                aliases=endpoint_obj.host.aliases,
+                notes=endpoint_obj.notes,
+            ))
         return item
 
     route_qh = route("示例交换点 A → 示例出口 A", [e_gz_qh, e_qh_hk, e_hk_home])
@@ -102,6 +118,13 @@ def load_demo_data(db: Session) -> dict[str, int]:
         Assignment(person_id=li.id, endpoint_id=hk_qh.id, route_id=route_qh.id, notes=DEMO_PREFIX + "共用示例落地 A", is_demo=True),
         Assignment(person_id=wang.id, endpoint_id=hk_qh.id, route_id=route_qh.id, notes=DEMO_PREFIX + "共用示例落地 A", is_demo=True),
         Assignment(person_id=wang.id, endpoint_id=hk_direct.id, route_id=route_direct.id, notes=DEMO_PREFIX + "直达线路", is_demo=True),
+    ])
+    db.add_all([
+        RoutePerson(route_id=route_qh.id, person_id=zhang.id, notes=DEMO_PREFIX + "主线路"),
+        RoutePerson(route_id=route_qix_hk.id, person_id=zhang.id, notes=DEMO_PREFIX + "备用线路"),
+        RoutePerson(route_id=route_qh.id, person_id=li.id, notes=DEMO_PREFIX + "共用示例落地 A"),
+        RoutePerson(route_id=route_qh.id, person_id=wang.id, notes=DEMO_PREFIX + "共用示例落地 A"),
+        RoutePerson(route_id=route_direct.id, person_id=wang.id, notes=DEMO_PREFIX + "直达线路"),
     ])
     db.commit()
     return demo_counts(db)

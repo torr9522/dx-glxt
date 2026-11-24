@@ -25,10 +25,11 @@ from .auth import (
     require_csrf,
 )
 from .backup import BACKUP_DIR, create_snapshot, export_data, import_data
+from .business_routes import router as business_routes_router
 from .database import Base, SessionLocal, engine
 from .graph import possible_paths, search_relationships
 from .migrations import run_migrations
-from .models import Assignment, Connection, Endpoint, Host, LoginSession, Panel, Person, Route, RouteConnection, User
+from .models import Assignment, Connection, Endpoint, Host, LoginSession, Panel, Person, Route, RouteConnection, RoutePerson, RouteStep, User
 from .schemas import AssignmentInput, ConnectionInput, Credentials, EndpointInput, HostInput, ImportPayload, PanelInput, PersonInput, RouteInput, RouteWizardInput, SetupInput, WizardNodeInput
 from .seed import load_demo_data
 
@@ -42,7 +43,8 @@ async def lifespan(_app: FastAPI):
     yield
 
 
-app = FastAPI(title="DX-GLXT API", version="1.1.0", docs_url=None, redoc_url=None, lifespan=lifespan)
+app = FastAPI(title="DX-GLXT API", version="1.2.0", docs_url=None, redoc_url=None, lifespan=lifespan)
+app.include_router(business_routes_router)
 
 
 @app.middleware("http")
@@ -63,7 +65,7 @@ def auth_payload(session: LoginSession) -> dict[str, Any]:
 
 @app.get("/api/health")
 def health():
-    return {"status": "ok", "version": "1.1.0"}
+    return {"status": "ok", "version": "1.2.0"}
 
 
 @app.get("/api/auth/status")
@@ -150,6 +152,28 @@ def route_json(item: Route) -> dict:
         "connection_ids": [segment.connection_id for segment in segments],
         "connection_labels": [f"{endpoint_label(segment.connection.upstream)} → {endpoint_label(segment.connection.downstream)}" for segment in segments],
     }
+
+
+def replace_route_steps(item: Route, connections: list[Connection]) -> None:
+    for step in list(item.steps):
+        item.steps.remove(step)
+    if not connections:
+        return
+    nodes = [connections[0].upstream, *(connection.downstream for connection in connections)]
+    for position, endpoint in enumerate(nodes):
+        item.steps.append(RouteStep(
+            position=position,
+            role=endpoint.host.role,
+            label=endpoint.host.name,
+            host_id=endpoint.host_id,
+            endpoint_id=endpoint.id,
+            address=endpoint.host.address,
+            port=endpoint.port,
+            protocol=endpoint.protocol,
+            panel_id=endpoint.panel_id,
+            aliases=endpoint.host.aliases,
+            notes=endpoint.notes,
+        ))
 
 
 def person_json(item: Person) -> dict:
@@ -332,6 +356,7 @@ def create_route(payload: RouteInput, _session: LoginSession = Depends(require_c
     db.flush()
     for position, connection in enumerate(connections):
         db.add(RouteConnection(route_id=item.id, connection_id=connection.id, position=position))
+    replace_route_steps(item, connections)
     commit_or_conflict(db, "线路名称或连接段重复")
     return route_json(load_route(db, item.id))
 
@@ -346,6 +371,7 @@ def update_route(item_id: str, payload: RouteInput, _session: LoginSession = Dep
     db.flush()
     for position, connection in enumerate(connections):
         db.add(RouteConnection(route_id=item.id, connection_id=connection.id, position=position))
+    replace_route_steps(item, connections)
     commit_or_conflict(db, "线路名称或连接段重复")
     return route_json(load_route(db, item.id))
 
@@ -495,6 +521,8 @@ def create_route_from_wizard(payload: RouteWizardInput, _session: LoginSession =
         if payload.person_id:
             assignment = Assignment(person_id=payload.person_id, endpoint_id=landing.id, route_id=route.id)
             db.add(assignment)
+            db.add(RoutePerson(route_id=route.id, person_id=payload.person_id))
+        replace_route_steps(route, connections)
         db.commit()
         return {"route": route_json(load_route(db, route.id)), "assignment_id": assignment.id if assignment else None, "created": created}
     except HTTPException:
