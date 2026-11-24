@@ -1,7 +1,7 @@
 from collections import defaultdict, deque
 from dataclasses import dataclass
 
-from sqlalchemy import or_, select
+from sqlalchemy import String, cast, or_, select
 from sqlalchemy.orm import Session, joinedload
 
 from .models import Assignment, Connection, Endpoint, Host, Panel, Person, Route, RouteConnection
@@ -149,6 +149,7 @@ def _context_for_endpoint(db: Session, endpoint_id: str, endpoint_by_id, outgoin
                 "endpoint_id": item.endpoint_id,
                 "route": {"id": item.route.id, "name": item.route.name} if item.route else None,
                 "notes": item.notes,
+                "direct": item.endpoint_id == endpoint_id,
             }
             for item in assignments
         ],
@@ -179,14 +180,17 @@ def search_relationships(db: Session, query: str) -> dict:
         Endpoint.purpose.ilike(like), Endpoint.service_name.ilike(like), Endpoint.notes.ilike(like),
         Host.name.ilike(like), Host.address.ilike(like), Host.aliases.ilike(like), Host.notes.ilike(like),
     ]
-    if query.isdigit() and 1 <= int(query) <= 65535:
-        endpoint_filters.append(Endpoint.port == int(query))
+    numeric_query = query.isdigit() and 1 <= int(query) <= 65535
+    if numeric_query:
+        endpoint_filters.append(cast(Endpoint.port, String).like(f"{query}%"))
     endpoint_matches = db.scalars(
         select(Endpoint).join(Host).where(or_(*endpoint_filters)).options(joinedload(Endpoint.host), joinedload(Endpoint.panel))
     ).unique().all()
+    endpoint_matches.sort(key=lambda item: (0 if numeric_query and item.port == int(query) else 1, item.host.name, item.port or 0))
     for endpoint in endpoint_matches:
         focus_ids.append(endpoint.id)
-        matches.append({"type": "endpoint", "id": endpoint.id, "label": f"{endpoint.host.name}:{endpoint.port}", "detail": endpoint.purpose or endpoint.service_name})
+        port_suffix = f":{endpoint.port}" if endpoint.port is not None else ""
+        matches.append({"type": "endpoint", "id": endpoint.id, "label": f"{endpoint.host.name}{port_suffix}", "detail": endpoint.purpose or endpoint.service_name})
 
     panels = db.scalars(select(Panel).where(or_(Panel.name.ilike(like), Panel.software.ilike(like), Panel.notes.ilike(like)))).all()
     for panel in panels:
@@ -212,6 +216,28 @@ def search_relationships(db: Session, query: str) -> dict:
         matches.append({"type": "person", "id": person.id, "label": person.name, "detail": person.notes})
         assignments = db.scalars(select(Assignment).where(Assignment.person_id == person.id)).all()
         focus_ids.extend(item.endpoint_id for item in assignments)
+
+    assignment_matches = db.scalars(
+        select(Assignment)
+        .where(Assignment.notes.ilike(like))
+        .options(
+            joinedload(Assignment.person),
+            joinedload(Assignment.route),
+            joinedload(Assignment.endpoint).joinedload(Endpoint.host),
+        )
+    ).unique().all()
+    for assignment in assignment_matches:
+        endpoint_label = assignment.endpoint.host.name
+        if assignment.endpoint.port is not None:
+            endpoint_label += f":{assignment.endpoint.port}"
+        route_detail = f" · {assignment.route.name}" if assignment.route else ""
+        matches.append({
+            "type": "assignment",
+            "id": assignment.id,
+            "label": f"{assignment.person.name} → {endpoint_label}",
+            "detail": f"分配备注：{assignment.notes}{route_detail}",
+        })
+        focus_ids.append(assignment.endpoint_id)
 
     connections = db.scalars(select(Connection).where(Connection.description.ilike(like))).all()
     for edge in connections:
