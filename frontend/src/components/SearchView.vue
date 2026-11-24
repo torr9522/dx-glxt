@@ -23,11 +23,20 @@ const expandedContexts = ref(new Set<string>())
 const suggestions = ['18080', '示例交换点 B', '示例出口 A', '示例用户甲', '自有面板 A']
 
 const endpointMatchIds = computed(() => new Set(result.value?.matches.filter((item) => item.type === 'endpoint').map((item) => item.id) || []))
+const directContextIds = computed(() => {
+  const ids = new Set(endpointMatchIds.value)
+  const personIds = new Set(result.value?.matches.filter((item) => item.type === 'person').map((item) => item.id) || [])
+  const assignmentIds = new Set(result.value?.matches.filter((item) => item.type === 'assignment').map((item) => item.id) || [])
+  for (const context of result.value?.contexts || []) {
+    if (context.assignments.some((item) => item.direct && (personIds.has(item.person.id) || assignmentIds.has(item.id)))) ids.add(context.focus.id)
+  }
+  return ids
+})
 const endpointMatchCount = computed(() => endpointMatchIds.value.size)
 const draftChanged = computed(() => draftQuery.value.trim() !== submittedQuery.value)
-const directContexts = computed(() => result.value?.contexts.filter((item) => endpointMatchIds.value.has(item.focus.id)) || [])
+const directContexts = computed(() => result.value?.contexts.filter((item) => directContextIds.value.has(item.focus.id)) || [])
 const relatedGroups = computed(() => {
-  const related = result.value?.contexts.filter((item) => !endpointMatchIds.value.has(item.focus.id)) || []
+  const related = result.value?.contexts.filter((item) => !directContextIds.value.has(item.focus.id)) || []
   return [
     { key: 'entry', label: '相关入口', items: related.filter((item) => item.focus.host?.role === 'entry') },
     { key: 'ix', label: '相关中转', items: related.filter((item) => item.focus.host?.role === 'ix') },
@@ -41,7 +50,7 @@ function endpointMeta(endpoint: Endpoint) { return [endpoint.host?.address, endp
 
 function restoreExpanded(query: string, contexts: SearchContext[]) {
   const stored = sessionStorage.getItem(`lineatlas:expanded:${query}`)
-  const ids = stored ? JSON.parse(stored) as string[] : contexts.filter((item) => endpointMatchIds.value.has(item.focus.id)).map((item) => item.focus.id)
+  const ids = stored ? JSON.parse(stored) as string[] : contexts.filter((item) => directContextIds.value.has(item.focus.id)).map((item) => item.focus.id)
   expandedContexts.value = new Set(ids)
 }
 function toggleContext(id: string) {
