@@ -55,6 +55,7 @@ function updateRoute(saved: BusinessRoute) {
   else routes.value.unshift(saved)
   const searchIndex = searchResult.value?.results.findIndex((item) => item.route.id === saved.id) ?? -1
   if (searchResult.value && searchIndex >= 0) searchResult.value.results[searchIndex].route = saved
+  if (graphRoute.value?.id === saved.id) graphRoute.value = saved
   editingId.value = null
   showNew.value = false
   void openRoute(saved.id, true)
@@ -155,6 +156,6 @@ onDeactivated(saveScroll)
     </div>
 
     <div v-if="showNew" class="modal-backdrop route-editor-backdrop" role="presentation" @click.self="showNew = false"><section class="route-editor-modal" role="dialog" aria-modal="true" aria-label="新建业务线路"><header><div><h2>新建业务线路</h2><p>只填写当前知道的信息，其他字段可以以后补充。</p></div><button class="icon-button" type="button" aria-label="关闭" @click="showNew = false"><X :size="18" /></button></header><BusinessRouteEditor @saved="updateRoute" @cancel="showNew = false" /></section></div>
-    <BusinessRouteGraph v-if="graphRoute" :route="graphRoute" @close="graphRoute = null" @edit="editingId = graphRoute?.id || null; graphRoute = null" />
+    <BusinessRouteGraph v-if="graphRoute" :route="graphRoute" @close="graphRoute = null" @edit="editingId = graphRoute?.id || null; graphRoute = null" @saved="updateRoute" />
   </section>
 </template>

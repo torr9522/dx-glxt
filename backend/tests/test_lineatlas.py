@@ -431,6 +431,44 @@ def test_business_route_can_reference_shared_asset_without_copying_it(client: Te
     assert {item["steps"][-1]["endpoint_id"] for item in linked} == {shared["id"]}
 
 
+def test_graph_node_snapshot_edit_does_not_mutate_shared_asset_or_other_route(client: TestClient):
+    csrf = setup_admin(client)
+    endpoints = get_json(client, "/api/endpoints")
+    shared = next(item for item in endpoints if item["host_name"] == "[DEMO] 示例出口 A出口")
+    original_endpoint = dict(shared)
+
+    first_payload = business_payload("E2E_TEST 图内编辑 A", "E2E_TEST 图内甲", "2028-02-01")
+    second_payload = business_payload("E2E_TEST 图内编辑 B", "E2E_TEST 图内乙", "2028-03-01")
+    first_payload["steps"][-1] = {"role": "exit", "label": "A 线路出口", "endpoint_id": shared["id"]}
+    second_payload["steps"][-1] = {"role": "exit", "label": "B 线路出口", "endpoint_id": shared["id"]}
+    first = client.post("/api/business-routes", headers=headers(csrf), json=first_payload)
+    second = client.post("/api/business-routes", headers=headers(csrf), json=second_payload)
+    assert first.status_code == 201, first.text
+    assert second.status_code == 201, second.text
+
+    first_payload["steps"][-1] = {
+        "role": "exit",
+        "label": "A 线路出口已修改",
+        "endpoint_id": shared["id"],
+        "address": "192.0.2.77",
+        "notes": "只属于 A 线路",
+    }
+    updated = client.put(
+        f"/api/business-routes/{first.json()['id']}",
+        headers=headers(csrf),
+        json=first_payload,
+    )
+    assert updated.status_code == 200, updated.text
+    assert updated.json()["steps"][-1]["address"] == "192.0.2.77"
+
+    routes = get_json(client, "/api/business-routes")
+    untouched = next(item for item in routes if item["id"] == second.json()["id"])
+    assert untouched["steps"][-1]["label"] == "B 线路出口"
+    assert untouched["steps"][-1]["address"] != "192.0.2.77"
+    endpoint_after = next(item for item in get_json(client, "/api/endpoints") if item["id"] == shared["id"])
+    assert endpoint_after == original_endpoint
+
+
 def test_business_route_backup_round_trip_preserves_steps_people_and_optional_fields(client: TestClient):
     csrf = setup_admin(client, load_demo=False)
     payload = business_payload("E2E_TEST 往返线路", "E2E_TEST 往返用户", "2029-09-09", "备份备注")
