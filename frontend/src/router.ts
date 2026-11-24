@@ -1,25 +1,21 @@
 import { createRouter, createWebHistory } from 'vue-router'
 import BackupView from './components/BackupView.vue'
 import DataManager from './components/DataManager.vue'
-import SearchView from './components/SearchView.vue'
-import { lastSearchQuery, searchScrollKey } from './navigationState'
+import RouteOverview from './components/RouteOverview.vue'
 
 export const router = createRouter({
   history: createWebHistory(),
   routes: [
-    { path: '/', redirect: () => ({ name: 'search', query: lastSearchQuery.value ? { q: lastSearchQuery.value } : {} }) },
-    { path: '/search', name: 'search', component: SearchView },
+    { path: '/', redirect: { name: 'routes' } },
+    { path: '/routes', name: 'routes', component: RouteOverview },
+    { path: '/search', redirect: (to) => ({ name: 'routes', query: to.query }) },
     { path: '/manage', name: 'manage', component: DataManager },
     { path: '/backup', name: 'backup', component: BackupView },
-    { path: '/:pathMatch(.*)*', redirect: { name: 'search' } },
+    { path: '/:pathMatch(.*)*', redirect: { name: 'routes' } },
   ],
   scrollBehavior(to, _from, savedPosition) {
     if (savedPosition) return savedPosition
-    if (to.name === 'search') {
-      const query = typeof to.query.q === 'string' ? to.query.q : ''
-      const stored = Number(sessionStorage.getItem(searchScrollKey(query)) || 0)
-      return { left: 0, top: stored }
-    }
+    if (to.name === 'routes') return { left: 0, top: Number(sessionStorage.getItem('dx-glxt:routes-scroll') || 0) }
     return { left: 0, top: 0 }
   },
 })

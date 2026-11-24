@@ -1,0 +1,135 @@
+import { expect, test, type Page } from '@playwright/test'
+import { mkdirSync } from 'node:fs'
+
+const evidenceDir = process.env.DX_GLXT_EVIDENCE_DIR || '../evidence/line-centric-v120'
+mkdirSync(evidenceDir, { recursive: true })
+
+async function authenticate(page: Page) {
+  await page.goto('/')
+  await page.waitForFunction(() => document.body.innerText.includes('创建首位管理员') || document.body.innerText.includes('登录私人线路库') || document.body.innerText.includes('线路总览'))
+  if (await page.getByRole('heading', { name: '创建首位管理员' }).isVisible().catch(() => false)) {
+    await page.getByLabel('用户名').fill('e2e_admin')
+    await page.locator('input[type="password"]').fill('E2E-only-password-8472')
+    await page.getByText('载入明确标记为 DEMO').click()
+    await page.getByRole('button', { name: '创建并进入' }).click()
+  } else if (await page.getByRole('heading', { name: '登录私人线路库' }).isVisible().catch(() => false)) {
+    await page.getByLabel('用户名').fill('e2e_admin')
+    await page.locator('input[type="password"]').fill('E2E-only-password-8472')
+    await page.getByRole('button', { name: '安全登录' }).click()
+  }
+  await expect(page.getByRole('heading', { name: '线路总览' })).toBeVisible()
+}
+
+async function createRoute(page: Page, suffix: string, person: string, expiry: string) {
+  await page.getByRole('button', { name: '新建线路' }).click()
+  const modal = page.locator('.route-editor-modal')
+  await expect(modal).toBeVisible()
+  await modal.getByLabel('线路名称 *').fill(`E2E_TEST ${suffix} 示例出口 A`)
+  await modal.getByLabel('到期时间').fill(expiry)
+  await modal.getByLabel('标签').fill('E2E_TEST, 家宽')
+  await modal.getByLabel('来源面板 / 来源').fill('E2E_TEST 自有面板')
+  await modal.getByLabel('分流模式').selectOption('ai')
+  await modal.getByLabel('线路备注').fill(`${person} 独立业务备注`)
+  await modal.getByLabel('快速新增使用者').fill(person)
+
+  const first = modal.locator('.step-editor-card').first()
+  await first.getByLabel('名称 *').fill('示例入口')
+  await first.getByLabel('IP / 地址').fill('192.0.2.10')
+  await first.getByRole('spinbutton', { name: '端口' }).fill('18080')
+  await first.getByLabel('协议').selectOption('tcp_udp')
+
+  for (const [role, name, address, port] of [
+    ['ix', '示例交换点 B', 'qix.example.test', ''],
+    ['landing', '示例落地 E', '198.51.100.20', '443'],
+    ['exit', '示例出口 A', '203.0.113.30', '8443'],
+  ] as const) {
+    await modal.locator('.add-step-control select').selectOption(role)
+    await modal.locator('.add-step-control').getByRole('button', { name: '添加' }).click()
+    const step = modal.locator('.step-editor-card').last()
+    await step.getByLabel('名称 *').fill(name)
+    if (role === 'ix') await step.getByLabel('域名').fill(address)
+    else await step.getByLabel('IP / 地址').fill(address)
+    if (port) await step.getByRole('spinbutton', { name: '端口' }).fill(port)
+    await step.getByLabel('别名').fill(role === 'ix' ? '前海中转' : `${name}别名`)
+  }
+  await modal.getByRole('button', { name: '添加字段' }).click()
+  await modal.locator('.extra-editor input').nth(0).fill('商家名称')
+  await modal.locator('.extra-editor input').nth(1).fill('E2E_TEST_VENDOR')
+  await modal.getByRole('button', { name: '保存线路' }).click()
+  await expect(page.locator('.business-route-record').filter({ hasText: `E2E_TEST ${suffix} 示例出口 A` })).toBeVisible()
+}
+
+test.describe.serial('DX-GLXT v1.2 line-centric real UI', () => {
+  test('desktop route overview, independent records, person view, search, edit and graph', async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name !== 'desktop-chromium', 'desktop-only')
+    await authenticate(page)
+    await expect(page.locator('.business-route-record')).toHaveCount(6)
+    await page.screenshot({ path: `${evidenceDir}/desktop-route-overview.png`, fullPage: true })
+
+    await createRoute(page, '示例用户甲', 'E2E_TEST 示例用户甲', '2026-12-30')
+    await createRoute(page, '示例用户乙', 'E2E_TEST 示例用户乙', '2027-01-15')
+    await expect(page.locator('.business-route-record')).toHaveCount(8)
+
+    await page.getByRole('button', { name: '按使用者' }).click()
+    await expect(page.locator('.person-route-group').filter({ hasText: 'E2E_TEST 示例用户甲' })).toContainText('E2E_TEST 示例用户甲 示例出口 A')
+    await expect(page.locator('.person-route-group').filter({ hasText: 'E2E_TEST 示例用户乙' })).toContainText('E2E_TEST 示例用户乙 示例出口 A')
+    await page.getByRole('button', { name: '按线路' }).click()
+
+    const searchbox = page.getByRole('searchbox', { name: '搜索业务线路' })
+    for (const query of ['E2E_TEST 示例用户甲', '18080', '180', '示例交换点 B', '示例出口 A', '203.0.113.30', 'E2E_TEST_VENDOR', '不存在的关键词']) {
+      await searchbox.fill(query)
+      await page.getByRole('button', { name: '搜索', exact: true }).click()
+      await expect(page.locator('.active-query')).toContainText(query)
+      if (query === '不存在的关键词') await expect(page.getByText('没有找到匹配线路')).toBeVisible()
+      else await expect(page.locator('.business-route-record').first()).toBeVisible()
+    }
+    await page.getByRole('button', { name: '返回全部线路' }).click()
+
+    const zhang = page.locator('.business-route-record').filter({ hasText: 'E2E_TEST 示例用户甲 示例出口 A' }).first()
+    if (!(await zhang.getAttribute('class'))?.includes('expanded')) await zhang.locator('.route-summary-row').click()
+    await expect(zhang.locator('.ordered-route-path')).toContainText('示例入口')
+    await expect(zhang.locator('.ordered-route-path')).toContainText('示例出口 A')
+    await zhang.getByRole('button', { name: '编辑', exact: true }).click()
+    await zhang.getByLabel('到期时间').fill('2028-05-06')
+    await zhang.getByLabel('线路备注').fill('E2E_TEST 示例用户甲已修改，不影响示例用户乙')
+    await zhang.getByRole('button', { name: '保存线路' }).click()
+    await expect(zhang).toContainText('2028-05-06')
+    const li = page.locator('.business-route-record').filter({ hasText: 'E2E_TEST 示例用户乙 示例出口 A' }).first()
+    await li.locator('.route-summary-row').click()
+    await expect(li).toContainText('2027-01-15')
+    await expect(li).not.toContainText('示例用户甲已修改')
+
+    await li.getByRole('button', { name: '关系图' }).click()
+    await expect(page.getByRole('dialog', { name: /关系图/ })).toBeVisible()
+    for (const name of ['适配全部节点', '回到当前焦点', '放大', '缩小', '重置视图']) await page.getByRole('button', { name }).click()
+    const canvas = page.getByRole('img', { name: '端口关系图' })
+    const box = await canvas.boundingBox()
+    if (box) await page.mouse.click(box.x + box.width * .75, box.y + box.height / 2)
+    await page.screenshot({ path: `${evidenceDir}/desktop-route-graph.png`, fullPage: false })
+    await page.getByRole('button', { name: '关闭关系图' }).click()
+    await page.screenshot({ path: `${evidenceDir}/desktop-route-expanded.png`, fullPage: true })
+  })
+
+  test('mobile route list, person projection, expansion and touch graph', async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name !== 'mobile-chromium', 'mobile-only')
+    await authenticate(page)
+    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
+    expect(overflow).toBeLessThanOrEqual(1)
+    await page.getByRole('button', { name: '按使用者' }).tap()
+    await expect(page.locator('.person-route-group').filter({ hasText: 'E2E_TEST 示例用户甲' })).toBeVisible()
+    await page.getByRole('button', { name: '按线路' }).tap()
+    const route = page.locator('.business-route-record').filter({ hasText: 'E2E_TEST 示例用户甲 示例出口 A' }).first()
+    await route.locator('.route-summary-row').tap()
+    await expect(route.locator('.ordered-route-path')).toBeVisible()
+    await route.getByRole('button', { name: '关系图' }).tap()
+    await expect(page.getByRole('dialog', { name: /关系图/ })).toBeVisible()
+    await page.getByRole('button', { name: '放大' }).tap()
+    await page.getByRole('button', { name: '回到当前焦点' }).tap()
+    await page.getByRole('button', { name: '适配全部节点' }).tap()
+    await page.screenshot({ path: `${evidenceDir}/mobile-route-graph.png`, fullPage: false })
+    await page.getByRole('button', { name: '关闭关系图' }).tap()
+    await page.screenshot({ path: `${evidenceDir}/mobile-route-overview.png`, fullPage: true })
+    const mobileOverflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
+    expect(mobileOverflow).toBeLessThanOrEqual(1)
+  })
+})

@@ -188,6 +188,17 @@ def assignment_json(item: Assignment) -> dict:
     }
 
 
+def ensure_route_person(db: Session, route_id: str | None, person_id: str, notes: str = "") -> None:
+    if not route_id:
+        return
+    existing = db.scalar(select(RoutePerson).where(
+        RoutePerson.route_id == route_id,
+        RoutePerson.person_id == person_id,
+    ))
+    if not existing:
+        db.add(RoutePerson(route_id=route_id, person_id=person_id, notes=notes))
+
+
 @app.get("/api/stats")
 def stats(_session: LoginSession = Depends(get_current_session), db: Session = Depends(get_db)):
     return {
@@ -424,6 +435,7 @@ def create_assignment(payload: AssignmentInput, _session: LoginSession = Depends
     validate_assignment(db, payload)
     item = Assignment(**payload.model_dump())
     db.add(item)
+    ensure_route_person(db, payload.route_id, payload.person_id, payload.notes)
     db.commit()
     return assignment_json(load_assignment(db, item.id))
 
@@ -433,6 +445,7 @@ def update_assignment(item_id: str, payload: AssignmentInput, _session: LoginSes
     validate_assignment(db, payload)
     item = get_or_404(db, Assignment, item_id)
     apply_values(item, payload.model_dump())
+    ensure_route_person(db, payload.route_id, payload.person_id, payload.notes)
     db.commit()
     return assignment_json(load_assignment(db, item.id))
 

@@ -19,11 +19,16 @@ function endpointLabel(node: Endpoint) {
   return node.port == null ? name : `${name}\n:${node.port}`
 }
 
-function fitAll() { cy?.fit(cy.elements(), 36) }
+function fitAll() {
+  if (!cy) return
+  cy.stop(true, false)
+  cy.fit(cy.elements(), 36)
+}
 function centerNode(id: string) {
   if (!cy) return
   const node = cy.getElementById(id)
   if (!node.length) return
+  cy.stop(true, false)
   cy.nodes().removeClass('selected')
   node.addClass('selected')
   cy.animate({ center: { eles: node }, duration: 220 })
@@ -31,6 +36,7 @@ function centerNode(id: string) {
 function centerFocus() { centerNode(props.focusId) }
 function zoomBy(factor: number) {
   if (!cy) return
+  cy.stop(true, false)
   const next = Math.min(cy.maxZoom(), Math.max(cy.minZoom(), cy.zoom() * factor))
   cy.animate({ zoom: { level: next, position: { x: cy.width() / 2, y: cy.height() / 2 } }, duration: 160 })
 }
@@ -40,6 +46,7 @@ function resetView() { fitAll() }
 
 function renderGraph() {
   if (!container.value) return
+  const mobile = window.matchMedia('(max-width: 700px)').matches
   cy?.destroy()
   cy = cytoscape({
     container: container.value,
@@ -53,7 +60,7 @@ function renderGraph() {
       { selector: 'node.selected', style: { 'border-color': '#1677ff', 'border-width': '6px', 'overlay-color': '#1677ff', 'overlay-opacity': .08, 'overlay-padding': '8px' } },
       { selector: 'edge', style: { width: '1.6px', 'line-color': '#aebbb5', 'target-arrow-color': '#71847b', 'target-arrow-shape': 'triangle', 'curve-style': 'bezier', label: 'data(label)', 'font-size': '8px', color: '#b06043', 'text-background-color': '#fff', 'text-background-opacity': 1, 'text-background-padding': '2px' } },
     ] as cytoscape.Stylesheet[],
-    layout: { name: 'dagre', rankDir: 'LR', nodeSep: 40, rankSep: 80, padding: 30 } as cytoscape.LayoutOptions,
+    layout: { name: 'dagre', rankDir: mobile ? 'TB' : 'LR', nodeSep: mobile ? 34 : 40, rankSep: mobile ? 62 : 80, padding: 30 } as cytoscape.LayoutOptions,
     minZoom: .35,
     maxZoom: 2,
     wheelSensitivity: .18,

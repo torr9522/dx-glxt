@@ -30,3 +30,78 @@ export interface SearchResult {
   truncated: boolean
   max_contexts: number
 }
+
+export interface BusinessRouteStep {
+  id: string
+  position: number
+  role: 'entry' | 'ix' | 'landing' | 'exit' | 'other'
+  role_label: string
+  label: string
+  host_id?: string | null
+  endpoint_id?: string | null
+  address: string
+  domain: string
+  port: number | null
+  protocol: 'tcp' | 'udp' | 'tcp_udp' | null
+  panel_id?: string | null
+  panel_name?: string | null
+  aliases: string
+  notes: string
+  asset_linked: boolean
+}
+
+export interface BusinessRoute {
+  id: string
+  name: string
+  status: 'active' | 'standby' | 'inactive'
+  expires_on: string | null
+  tags: string[]
+  source: string
+  split_mode: 'ai' | 'full_proxy' | null
+  notes: string
+  extra: Record<string, string>
+  steps: BusinessRouteStep[]
+  people: Array<{ id: string; name: string; notes: string }>
+  path_summary: string
+  is_demo: boolean
+  created_at: string | null
+  updated_at: string | null
+}
+
+export interface BusinessRouteStepInput {
+  role: BusinessRouteStep['role']
+  label: string
+  host_id?: string | null
+  endpoint_id?: string | null
+  address: string
+  domain: string
+  port: number | null
+  protocol: BusinessRouteStep['protocol']
+  panel_id?: string | null
+  aliases: string
+  notes: string
+}
+
+export interface BusinessRoutePayload {
+  name: string
+  status: BusinessRoute['status']
+  expires_on: string | null
+  tags: string[]
+  source: string
+  split_mode: BusinessRoute['split_mode']
+  notes: string
+  extra: Record<string, string>
+  person_ids: string[]
+  new_person_names: string[]
+  steps: BusinessRouteStepInput[]
+}
+
+export interface BusinessRouteSearchResult {
+  query: string
+  total: number
+  truncated: boolean
+  results: Array<{
+    route: BusinessRoute
+    hits: Array<{ field: string; value: string; step_id: string | null }>
+  }>
+}
