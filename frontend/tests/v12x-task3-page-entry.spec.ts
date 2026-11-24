@@ -1,15 +1,19 @@
 import { expect, test, type Page } from '@playwright/test'
-import { mkdirSync } from 'node:fs'
+import { mkdirSync, readFileSync } from 'node:fs'
 
 const evidenceDir = process.env.DX_GLXT_EVIDENCE_DIR || '../evidence/v12x-task3'
+const username = process.env.DX_GLXT_TEST_USERNAME || 'e2e_admin'
+const password = process.env.DX_GLXT_TEST_PASSWORD_FILE
+  ? readFileSync(process.env.DX_GLXT_TEST_PASSWORD_FILE, 'utf8').trim()
+  : 'E2E-only-password-8472'
 mkdirSync(evidenceDir, { recursive: true })
 
 async function authenticate(page: Page) {
   await page.goto('/')
   await page.waitForFunction(() => /创建首位管理员|登录私人线路库|线路总览/.test(document.body.innerText))
   if (await page.getByRole('heading', { name: '登录私人线路库' }).isVisible().catch(() => false)) {
-    await page.getByLabel('用户名').fill('e2e_admin')
-    await page.locator('input[type="password"]').fill('E2E-only-password-8472')
+    await page.getByLabel('用户名').fill(username)
+    await page.locator('input[type="password"]').fill(password)
     await page.getByRole('button', { name: '安全登录' }).click()
   }
   await expect(page.getByRole('heading', { name: '线路总览' })).toBeVisible()

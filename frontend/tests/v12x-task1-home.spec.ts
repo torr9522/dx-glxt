@@ -1,8 +1,10 @@
 import { expect, test, type Page } from '@playwright/test'
-import { mkdirSync } from 'node:fs'
+import { mkdirSync, readFileSync } from 'node:fs'
 
-const username = 'e2e_admin'
-const password = 'E2E-only-password-8472'
+const username = process.env.DX_GLXT_TEST_USERNAME || 'e2e_admin'
+const password = process.env.DX_GLXT_TEST_PASSWORD_FILE
+  ? readFileSync(process.env.DX_GLXT_TEST_PASSWORD_FILE, 'utf8').trim()
+  : 'E2E-only-password-8472'
 const evidenceDir = process.env.DX_GLXT_EVIDENCE_DIR || '../evidence/v12x-task1'
 mkdirSync(evidenceDir, { recursive: true })
 
