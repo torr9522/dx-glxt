@@ -16,8 +16,8 @@ const roleLabels: Record<string, string> = { entry: '前置', ix: 'IX', landing:
         <ChevronRight v-if="node.children.length" class="tree-chevron" :size="15" />
         <Link2 v-else :size="14" class="leaf-icon" />
         <span class="node-role">{{ roleLabels[node.endpoint.host?.role || 'other'] }}</span>
-        <strong>{{ node.endpoint.host?.name }}<b>:{{ node.endpoint.port }}</b></strong>
-        <span class="protocol">{{ node.endpoint.protocol.replace('_', '+').toUpperCase() }}</span>
+        <strong>{{ node.endpoint.host?.name }}<b v-if="node.endpoint.port != null">:{{ node.endpoint.port }}</b></strong>
+        <span v-if="node.endpoint.protocol" class="protocol">{{ node.endpoint.protocol.replace('_', '+').toUpperCase() }}</span>
         <span v-if="node.endpoint.is_demo" class="demo-badge">DEMO</span>
         <span v-if="node.shared" class="shared-badge"><Repeat2 :size="11" /> 复用</span>
         <span v-if="node.cycle" class="warning-badge"><TriangleAlert :size="11" /> 环路</span>

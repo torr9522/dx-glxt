@@ -1,15 +1,42 @@
 <script setup lang="ts">
-import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import cytoscape, { type Core } from 'cytoscape'
 import dagre from 'cytoscape-dagre'
+import { Focus, LocateFixed, Minus, Plus, Scan } from 'lucide-vue-next'
 import type { Connection, Endpoint } from '../types'
 
 cytoscape.use(dagre)
 const props = defineProps<{ nodes: Endpoint[]; edges: Connection[]; focusId: string }>()
+const emit = defineEmits<{ select: [endpoint: Endpoint] }>()
 const container = ref<HTMLElement | null>(null)
 let cy: Core | null = null
+let resizeObserver: ResizeObserver | null = null
 
 const roleColors: Record<string, string> = { entry: '#2e6751', ix: '#4d75a3', landing: '#9b6b3d', exit: '#8c5574', other: '#6e7772' }
+
+function endpointLabel(node: Endpoint) {
+  const name = node.host?.name || node.host_name || '未命名节点'
+  return node.port == null ? name : `${name}\n:${node.port}`
+}
+
+function fitAll() { cy?.fit(cy.elements(), 36) }
+function centerNode(id: string) {
+  if (!cy) return
+  const node = cy.getElementById(id)
+  if (!node.length) return
+  cy.nodes().removeClass('selected')
+  node.addClass('selected')
+  cy.animate({ center: { eles: node }, duration: 220 })
+}
+function centerFocus() { centerNode(props.focusId) }
+function zoomBy(factor: number) {
+  if (!cy) return
+  const next = Math.min(cy.maxZoom(), Math.max(cy.minZoom(), cy.zoom() * factor))
+  cy.animate({ zoom: { level: next, position: { x: cy.width() / 2, y: cy.height() / 2 } }, duration: 160 })
+}
+function zoomIn() { zoomBy(1.25) }
+function zoomOut() { zoomBy(0.8) }
+function resetView() { fitAll() }
 
 function renderGraph() {
   if (!container.value) return
@@ -17,23 +44,56 @@ function renderGraph() {
   cy = cytoscape({
     container: container.value,
     elements: [
-      ...props.nodes.map((node) => ({ data: { id: node.id, label: `${node.host?.name}\n:${node.port}`, color: roleColors[node.host?.role || 'other'], focus: node.id === props.focusId ? 'yes' : 'no' } })),
+      ...props.nodes.map((node) => ({ data: { id: node.id, label: endpointLabel(node), color: roleColors[node.host?.role || 'other'], focus: node.id === props.focusId ? 'yes' : 'no' } })),
       ...props.edges.map((edge) => ({ data: { id: edge.id, source: edge.upstream_endpoint_id, target: edge.downstream_endpoint_id, label: edge.verification_status === 'verified' ? '' : '待核实' } })),
     ],
     style: [
       { selector: 'node', style: { 'background-color': 'data(color)', label: 'data(label)', color: '#26332e', 'font-size': '10px', 'text-wrap': 'wrap', 'text-max-width': '100px', 'text-valign': 'bottom', 'text-margin-y': '7px', width: '28px', height: '28px', 'border-width': '3px', 'border-color': '#fff', 'shadow-blur': '10px', 'shadow-opacity': .12, 'shadow-color': '#15231e' } },
       { selector: 'node[focus = "yes"]', style: { width: '40px', height: '40px', 'border-color': '#b9d85e', 'border-width': '5px' } },
+      { selector: 'node.selected', style: { 'border-color': '#1677ff', 'border-width': '6px', 'overlay-color': '#1677ff', 'overlay-opacity': .08, 'overlay-padding': '8px' } },
       { selector: 'edge', style: { width: '1.6px', 'line-color': '#aebbb5', 'target-arrow-color': '#71847b', 'target-arrow-shape': 'triangle', 'curve-style': 'bezier', label: 'data(label)', 'font-size': '8px', color: '#b06043', 'text-background-color': '#fff', 'text-background-opacity': 1, 'text-background-padding': '2px' } },
     ] as cytoscape.Stylesheet[],
     layout: { name: 'dagre', rankDir: 'LR', nodeSep: 40, rankSep: 80, padding: 30 } as cytoscape.LayoutOptions,
     minZoom: .35,
     maxZoom: 2,
+    wheelSensitivity: .18,
   })
+  cy.on('tap', 'node', (event) => {
+    const id = event.target.id()
+    const endpoint = props.nodes.find((item) => item.id === id)
+    if (!endpoint) return
+    centerNode(id)
+    emit('select', endpoint)
+  })
+  cy.one('layoutstop', () => requestAnimationFrame(fitAll))
 }
 
-onMounted(renderGraph)
+onMounted(async () => {
+  renderGraph()
+  await nextTick()
+  if (container.value) {
+    resizeObserver = new ResizeObserver(() => {
+      cy?.resize()
+      fitAll()
+    })
+    resizeObserver.observe(container.value)
+  }
+})
 watch(() => [props.nodes, props.edges, props.focusId], renderGraph, { deep: true })
-onBeforeUnmount(() => cy?.destroy())
+onBeforeUnmount(() => { resizeObserver?.disconnect(); cy?.destroy() })
+
+defineExpose({ fitAll, centerNode, centerFocus, zoomIn, zoomOut, resetView })
 </script>
 
-<template><div ref="container" class="graph-canvas" role="img" aria-label="端口关系图"></div></template>
+<template>
+  <div class="graph-frame">
+    <div class="graph-toolbar" aria-label="关系图视图控制">
+      <button type="button" title="适配全部节点" aria-label="适配全部节点" @click="fitAll"><Scan :size="16" /></button>
+      <button type="button" title="回到当前焦点" aria-label="回到当前焦点" @click="centerFocus"><LocateFixed :size="16" /></button>
+      <button type="button" title="放大" aria-label="放大" @click="zoomIn"><Plus :size="16" /></button>
+      <button type="button" title="缩小" aria-label="缩小" @click="zoomOut"><Minus :size="16" /></button>
+      <button type="button" title="重置视图" aria-label="重置视图" @click="resetView"><Focus :size="16" /></button>
+    </div>
+    <div ref="container" class="graph-canvas" role="img" aria-label="端口关系图"></div>
+  </div>
+</template>
