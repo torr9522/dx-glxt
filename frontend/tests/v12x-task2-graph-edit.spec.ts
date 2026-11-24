@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Locator, type Page } from '@playwright/test'
 import { mkdirSync } from 'node:fs'
 
 const evidenceDir = process.env.DX_GLXT_EVIDENCE_DIR || '../evidence/v12x-task2'
@@ -24,6 +24,13 @@ async function openGraph(page: Page, routeText: string) {
   return dialog
 }
 
+async function graphPositions(dialog: Locator) {
+  return dialog.locator('.graph-canvas').evaluate((element) => {
+    const cy = (element as HTMLElement & { _cyreg?: { cy?: { nodes: () => ArrayLike<{ id: () => string; renderedPosition: () => { x: number; y: number } }> } } })._cyreg?.cy
+    return cy ? Array.from(cy.nodes()).map((node) => ({ id: node.id(), ...node.renderedPosition() })) : []
+  })
+}
+
 test.describe.serial('v1.2.x task 2 graph inline editor', () => {
   test('desktop edits route snapshots and relationships without leaving graph', async ({ page }, testInfo) => {
     test.skip(testInfo.project.name !== 'desktop-chromium', 'desktop-only')
@@ -33,11 +40,31 @@ test.describe.serial('v1.2.x task 2 graph inline editor', () => {
     await expect(inspector.getByRole('heading', { name: '[DEMO] 示例入口 A' })).toBeVisible()
     await expect(inspector).toContainText('只保存到当前线路')
 
+    const graphCanvas = dialog.locator('.graph-canvas')
+    const graphBox = await graphCanvas.boundingBox()
+    const initialPositions = await graphPositions(dialog)
+    const dragged = initialPositions.at(-1)
+    expect(graphBox).not.toBeNull()
+    expect(dragged).toBeTruthy()
+    if (graphBox && dragged) {
+      await page.mouse.move(graphBox.x + dragged.x, graphBox.y + dragged.y)
+      await page.mouse.down()
+      await page.mouse.move(graphBox.x + dragged.x + 45, graphBox.y + dragged.y + 55, { steps: 8 })
+      await page.mouse.up()
+    }
+    const draggedPositions = await graphPositions(dialog)
+    const moved = draggedPositions.find((item) => item.id === dragged?.id)
+    expect(Math.abs((moved?.x || 0) - (dragged?.x || 0)) + Math.abs((moved?.y || 0) - (dragged?.y || 0))).toBeGreaterThan(30)
+
     await inspector.getByRole('button', { name: '编辑节点' }).click()
     await inspector.getByLabel('IP / 地址').fill('192.0.2.77')
     await inspector.getByRole('button', { name: '保存节点' }).click()
     await expect(inspector).toContainText('192.0.2.77')
     await expect(dialog.getByRole('img', { name: '端口关系图' })).toBeVisible()
+    const savedPositions = await graphPositions(dialog)
+    const preserved = savedPositions.find((item) => item.id === dragged?.id)
+    expect(Math.abs((preserved?.x || 0) - (moved?.x || 0))).toBeLessThan(2)
+    expect(Math.abs((preserved?.y || 0) - (moved?.y || 0))).toBeLessThan(2)
 
     await inspector.getByRole('button', { name: /下游：.*示例交换点 B/ }).click()
     await expect(inspector.getByRole('heading', { name: '[DEMO] 示例交换点 B' })).toBeVisible()

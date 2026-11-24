@@ -51,6 +51,36 @@ function autoLayout() {
   cy.layout({ name: 'dagre', rankDir: mobile ? 'TB' : 'LR', nodeSep: mobile ? 34 : 40, rankSep: mobile ? 62 : 80, padding: 30 } as cytoscape.LayoutOptions).run()
 }
 
+function graphIdsMatch() {
+  if (!cy) return false
+  const nodeIds = new Set(props.nodes.map((node) => node.id))
+  const edgeIds = new Set(props.edges.map((edge) => edge.id))
+  const currentNodeIds = new Set(cy.nodes().map((node) => node.id()))
+  const currentEdgeIds = new Set(cy.edges().map((edge) => edge.id()))
+  return cy.nodes().length === nodeIds.size
+    && cy.edges().length === edgeIds.size
+    && [...currentNodeIds].every((id) => nodeIds.has(id))
+    && [...currentEdgeIds].every((id) => edgeIds.has(id))
+}
+
+function syncGraphData() {
+  if (!cy || !graphIdsMatch()) {
+    renderGraph()
+    return
+  }
+  cy.batch(() => {
+    for (const endpoint of props.nodes) {
+      const node = cy!.getElementById(endpoint.id)
+      node.data('label', endpointLabel(endpoint))
+      node.data('color', roleColors[endpoint.host?.role || 'other'])
+      node.data('focus', endpoint.id === props.focusId ? 'yes' : 'no')
+    }
+    for (const connection of props.edges) {
+      cy!.getElementById(connection.id).data('label', connection.verification_status === 'verified' ? '' : '待核实')
+    }
+  })
+}
+
 function renderGraph() {
   if (!container.value) return
   const mobile = window.matchMedia('(max-width: 700px)').matches
@@ -93,7 +123,11 @@ onMounted(async () => {
     resizeObserver.observe(container.value)
   }
 })
-watch(() => [props.nodes, props.edges, props.focusId], renderGraph, { deep: true })
+watch(() => [props.nodes, props.edges], syncGraphData, { deep: true })
+watch(() => props.focusId, (value) => {
+  syncGraphData()
+  centerNode(value)
+})
 onBeforeUnmount(() => { resizeObserver?.disconnect(); cy?.destroy() })
 
 defineExpose({ fitAll, centerNode, centerFocus, zoomIn, zoomOut, resetView, autoLayout })

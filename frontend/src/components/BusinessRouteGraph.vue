@@ -33,8 +33,8 @@ const selectedIndex = computed(() => selected.value ? localRoute.value.steps.fin
 const upstream = computed(() => selectedIndex.value > 0 ? localRoute.value.steps[selectedIndex.value - 1] : null)
 const downstream = computed(() => selectedIndex.value >= 0 && selectedIndex.value < localRoute.value.steps.length - 1 ? localRoute.value.steps[selectedIndex.value + 1] : null)
 
-const nodes = computed<Endpoint[]>(() => localRoute.value.steps.map((step) => ({
-  id: step.id,
+const nodes = computed<Endpoint[]>(() => localRoute.value.steps.map((step, index) => ({
+  id: `route-graph-step-${index}`,
   host_id: step.host_id || undefined,
   host_name: step.label,
   port: step.port,
@@ -49,10 +49,10 @@ const nodes = computed<Endpoint[]>(() => localRoute.value.steps.map((step) => ({
   is_demo: localRoute.value.is_demo,
   host: { id: step.host_id || step.id, name: step.label, address: step.address || step.domain, region: '', role: step.role },
 })))
-const edges = computed<Connection[]>(() => localRoute.value.steps.slice(0, -1).map((step, index) => ({
-  id: `${localRoute.value.id}-edge-${index}`,
-  upstream_endpoint_id: step.id,
-  downstream_endpoint_id: localRoute.value.steps[index + 1].id,
+const edges = computed<Connection[]>(() => localRoute.value.steps.slice(0, -1).map((_step, index) => ({
+  id: `route-graph-edge-${index}`,
+  upstream_endpoint_id: `route-graph-step-${index}`,
+  downstream_endpoint_id: `route-graph-step-${index + 1}`,
   forward_type: 'route_step',
   description: '',
   verification_status: 'verified',
@@ -91,7 +91,8 @@ function selectStep(step: BusinessRouteStep | null) {
 }
 
 function selectNode(endpoint: Endpoint) {
-  selectStep(localRoute.value.steps.find((step) => step.id === endpoint.id) || null)
+  const index = Number(endpoint.id.replace('route-graph-step-', ''))
+  selectStep(Number.isInteger(index) ? localRoute.value.steps[index] || null : null)
 }
 
 function beginEdit() {
@@ -210,7 +211,7 @@ onUnmounted(() => window.removeEventListener('keydown', onKey))
     <section class="route-graph-modal" role="dialog" aria-modal="true" :aria-label="`${localRoute.name} 关系图`">
       <header><div><span><Network :size="17" /></span><div><h2>{{ localRoute.name }}</h2><p>{{ localRoute.path_summary }}</p></div></div><div><button class="button secondary small" type="button" @click="emit('edit')"><Edit3 :size="14" />编辑整条线路</button><button class="icon-button" type="button" title="关闭关系图" aria-label="关闭关系图" @click="emit('close')"><X :size="18" /></button></div></header>
       <div class="route-graph-workspace">
-        <GraphView v-if="nodes.length" :nodes="nodes" :edges="edges" :focus-id="selected?.id || nodes[0].id" @select="selectNode" />
+        <GraphView v-if="nodes.length" :nodes="nodes" :edges="edges" :focus-id="`route-graph-step-${Math.max(selectedIndex, 0)}`" @select="selectNode" />
         <div v-else class="empty-state"><strong>这条线路还没有步骤</strong></div>
         <aside class="route-graph-inspector">
           <template v-if="selected && !editing">
