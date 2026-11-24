@@ -6,7 +6,7 @@ import type { AuthState } from '../types'
 
 const props = defineProps<{ setupRequired: boolean }>()
 const emit = defineEmits<{ authenticated: [state: AuthState] }>()
-const username = ref('admin')
+const username = ref('')
 const password = ref('')
 const loadDemo = ref(false)
 const showPassword = ref(false)
@@ -35,7 +35,7 @@ async function submit() {
 <template>
   <main class="auth-page">
     <section class="auth-brand">
-      <div class="brand-lockup"><span class="brand-mark"><Network :size="22" /></span><strong>LineAtlas</strong></div>
+      <div class="brand-lockup"><span class="brand-mark"><Network :size="22" /></span><strong>DX-GLXT</strong></div>
       <div class="auth-copy">
         <p class="kicker">PRIVATE NETWORK RECORDS</p>
         <h1>从一个端口，<br />看清整条线路。</h1>
@@ -48,7 +48,7 @@ async function submit() {
     </section>
     <section class="auth-form-wrap">
       <form class="auth-form" @submit.prevent="submit">
-        <div class="mobile-brand"><span class="brand-mark"><Network :size="20" /></span><strong>LineAtlas</strong></div>
+        <div class="mobile-brand"><span class="brand-mark"><Network :size="20" /></span><strong>DX-GLXT</strong></div>
         <span class="auth-icon"><LockKeyhole :size="22" /></span>
         <h2>{{ setupRequired ? '创建首位管理员' : '登录私人线路库' }}</h2>
         <p>{{ setupRequired ? '首次运行只允许创建一个管理员账户。' : '使用管理员账户继续。' }}</p>

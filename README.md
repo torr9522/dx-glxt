@@ -1,6 +1,8 @@
-# LineAtlas v1.0
+# DX-GLXT v1.1
 
-LineAtlas 是私人线路关系记录与查询系统。它只保存手工录入的数据，不连接转发面板、代理核心或外部节点 API。
+DX-GLXT 是私人线路关系记录与查询系统，历史名称为 LineAtlas。它只保存手工录入的数据，不连接转发面板、代理核心或外部节点 API。
+
+运行层为兼容现有部署继续保留 `lineatlas` 目录、环境变量、systemd 服务名称和 `lineatlas.v1` JSON 格式；这些兼容标识不代表产品品牌。
 
 ## 架构
 

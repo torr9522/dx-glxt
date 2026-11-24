@@ -11,7 +11,7 @@ from .seed import load_demo_data
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="LineAtlas administrator bootstrap")
+    parser = argparse.ArgumentParser(description="DX-GLXT administrator bootstrap")
     parser.add_argument("--username", default="admin")
     parser.add_argument("--password-file")
     parser.add_argument("--load-demo", action="store_true")

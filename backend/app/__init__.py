@@ -1,1 +1,1 @@
-"""LineAtlas backend package."""
+"""DX-GLXT backend package (LineAtlas runtime compatibility)."""

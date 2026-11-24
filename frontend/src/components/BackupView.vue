@@ -20,7 +20,7 @@ async function exportJson() {
   try {
     const data = await api('/api/backup/export')
     const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' })
-    const link = document.createElement('a'); link.href = URL.createObjectURL(blob); link.download = `LineAtlas-${new Date().toISOString().slice(0, 10)}.json`; link.click(); URL.revokeObjectURL(link.href)
+    const link = document.createElement('a'); link.href = URL.createObjectURL(blob); link.download = `DX-GLXT-${new Date().toISOString().slice(0, 10)}.json`; link.click(); URL.revokeObjectURL(link.href)
   } catch (reason) { error.value = reason instanceof Error ? reason.message : '导出失败' }
 }
 
@@ -52,7 +52,7 @@ onMounted(refresh)
     <div class="backup-actions">
       <button class="action-tile" type="button" @click="createBackup"><span><Archive :size="20" /></span><strong>创建服务器快照</strong><small>保存在独立备份目录</small></button>
       <button class="action-tile" type="button" @click="exportJson"><span><Download :size="20" /></span><strong>导出 JSON</strong><small>下载到当前设备</small></button>
-      <label class="action-tile"><span><Upload :size="20" /></span><strong>导入 JSON</strong><small>兼容 LineAtlas 与原型格式</small><input ref="fileInput" type="file" accept="application/json,.json" @change="importJson" /></label>
+      <label class="action-tile"><span><Upload :size="20" /></span><strong>导入 JSON</strong><small>兼容历史 LineAtlas 与原型格式</small><input ref="fileInput" type="file" accept="application/json,.json" @change="importJson" /></label>
     </div>
     <article class="panel backup-list">
       <header><div><History :size="18" /><h2>服务器备份记录</h2></div><span>{{ backups.length }} 份</span></header>
