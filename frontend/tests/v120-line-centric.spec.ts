@@ -60,6 +60,7 @@ async function createRoute(page: Page, suffix: string, person: string, expiry: s
 }
 
 test.describe.serial('DX-GLXT v1.2 line-centric real UI', () => {
+  test.setTimeout(90_000)
   test('desktop route overview, independent records, person view, search, edit and graph', async ({ page }, testInfo) => {
     test.skip(testInfo.project.name !== 'desktop-chromium', 'desktop-only')
     await authenticate(page)
@@ -108,6 +109,43 @@ test.describe.serial('DX-GLXT v1.2 line-centric real UI', () => {
     await page.screenshot({ path: `${evidenceDir}/desktop-route-graph.png`, fullPage: false })
     await page.getByRole('button', { name: '关闭关系图' }).click()
     await page.screenshot({ path: `${evidenceDir}/desktop-route-expanded.png`, fullPage: true })
+
+    await searchbox.fill('示例交换点 B')
+    await page.getByRole('button', { name: '搜索', exact: true }).click()
+    await expect(page).toHaveURL(/\/routes\?q=示例交换点 B/)
+    await page.reload()
+    await expect(page.locator('.active-query')).toContainText('示例交换点 B')
+    await page.getByRole('link', { name: '数据管理' }).click()
+    await page.goBack()
+    await expect(page).toHaveURL(/\/routes\?q=示例交换点 B/)
+    await expect(page.locator('.active-query')).toContainText('示例交换点 B')
+    await page.goForward()
+    await expect(page).toHaveURL(/\/manage/)
+    await page.getByRole('link', { name: '线路总览' }).click()
+    await page.getByRole('button', { name: '返回全部线路' }).click()
+
+    const protectedDemo = page.locator('.business-route-record').filter({ hasText: '[DEMO] 示例交换点 A → 示例出口 A' }).first()
+    await protectedDemo.locator('.route-summary-row').click()
+    page.once('dialog', (dialog) => dialog.accept())
+    await protectedDemo.getByRole('button', { name: '删除' }).click()
+    await expect(page.locator('.route-page-error')).toContainText('旧版使用者分配引用')
+    await expect(protectedDemo).toBeVisible()
+
+    for (const name of ['E2E_TEST 示例用户甲 示例出口 A', 'E2E_TEST 示例用户乙 示例出口 A']) {
+      const record = page.locator('.business-route-record').filter({ hasText: name }).first()
+      if (!(await record.getAttribute('class'))?.includes('expanded')) await record.locator('.route-summary-row').click()
+      page.once('dialog', (dialog) => dialog.accept())
+      await record.getByRole('button', { name: '删除' }).click()
+      await expect(page.locator('.business-route-record').filter({ hasText: name })).toHaveCount(0)
+    }
+    await page.getByRole('link', { name: '数据管理' }).click()
+    await page.getByRole('button', { name: /^使用者\s*\d+$/ }).click()
+    for (const person of ['E2E_TEST 示例用户甲', 'E2E_TEST 示例用户乙']) {
+      const row = page.locator('.record-row').filter({ hasText: person })
+      page.once('dialog', (dialog) => dialog.accept())
+      await row.getByRole('button', { name: '删除' }).click()
+      await expect(row).toHaveCount(0)
+    }
   })
 
   test('mobile route list, person projection, expansion and touch graph', async ({ page }, testInfo) => {
@@ -116,9 +154,9 @@ test.describe.serial('DX-GLXT v1.2 line-centric real UI', () => {
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
     expect(overflow).toBeLessThanOrEqual(1)
     await page.getByRole('button', { name: '按使用者' }).tap()
-    await expect(page.locator('.person-route-group').filter({ hasText: 'E2E_TEST 示例用户甲' })).toBeVisible()
+    await expect(page.getByRole('heading', { name: '[DEMO] 示例用户甲', exact: true })).toBeVisible()
     await page.getByRole('button', { name: '按线路' }).tap()
-    const route = page.locator('.business-route-record').filter({ hasText: 'E2E_TEST 示例用户甲 示例出口 A' }).first()
+    const route = page.locator('.business-route-record').filter({ hasText: '[DEMO] 示例交换点 A → 示例出口 A' }).first()
     await route.locator('.route-summary-row').tap()
     await expect(route.locator('.ordered-route-path')).toBeVisible()
     await route.getByRole('button', { name: '关系图' }).tap()
