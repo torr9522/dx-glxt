@@ -80,6 +80,64 @@ class RouteInput(BaseModel):
     status: Literal["active", "inactive"] = "active"
 
 
+class RouteSummaryInput(BaseModel):
+    name: str = Field(min_length=1, max_length=180)
+    notes: str = ""
+    tags: list[str] = Field(default_factory=list, max_length=40)
+    status: Literal["active", "standby", "inactive"] = "active"
+    person_ids: list[str] = Field(default_factory=list, max_length=100)
+
+
+class CanvasNodeInput(BaseModel):
+    id: str = Field(min_length=1, max_length=80)
+    endpoint_id: str
+    x: float
+    y: float
+    label_override: str = Field(default="", max_length=180)
+    display: dict[str, Any] = Field(default_factory=dict)
+
+
+class CanvasEdgeInput(BaseModel):
+    id: str = Field(min_length=1, max_length=80)
+    source_node_id: str
+    target_node_id: str
+    connection_id: str | None = None
+    panel_id: str | None = None
+    forward_type: str = Field(default="port_forward", max_length=80)
+    description: str = ""
+    verification_status: Literal["verified", "pending", "inactive"] = "pending"
+    label: str = Field(default="", max_length=180)
+    style: dict[str, Any] = Field(default_factory=dict)
+
+
+class InfoCardFieldInput(BaseModel):
+    id: str = Field(min_length=1, max_length=80)
+    name: str = Field(min_length=1, max_length=120)
+    type: Literal["text", "textarea", "number", "date", "address", "port", "url", "boolean"] = "text"
+    value: str | int | float | bool | None = None
+
+
+class InfoCardInput(BaseModel):
+    id: str = Field(min_length=1, max_length=80)
+    anchor_type: Literal["route", "node", "edge", "endpoint", "free"] = "route"
+    node_id: str | None = None
+    edge_id: str | None = None
+    endpoint_id: str | None = None
+    title: str = Field(min_length=1, max_length=180)
+    color: Literal["blue", "green", "amber", "rose", "gray"] = "blue"
+    description: str = ""
+    fields: list[InfoCardFieldInput] = Field(default_factory=list, max_length=200)
+    position_x: float | None = None
+    position_y: float | None = None
+    sort_order: int = 0
+
+
+class RouteWorkspaceInput(BaseModel):
+    nodes: list[CanvasNodeInput] = Field(default_factory=list, max_length=500)
+    edges: list[CanvasEdgeInput] = Field(default_factory=list, max_length=1000)
+    cards: list[InfoCardInput] = Field(default_factory=list, max_length=1000)
+
+
 class PersonInput(BaseModel):
     name: str = Field(min_length=1, max_length=120)
     notes: str = ""

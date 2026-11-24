@@ -1,7 +1,7 @@
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from .models import Assignment, Connection, Endpoint, Host, Panel, Person, Route, RouteConnection
+from .models import Assignment, Connection, Endpoint, Host, Panel, Person, Route, RouteCanvasEdge, RouteCanvasNode, RouteConnection, RoutePerson
 
 
 DEMO_PREFIX = "[DEMO] "
@@ -80,8 +80,18 @@ def load_demo_data(db: Session) -> dict[str, int]:
         item = Route(name=DEMO_PREFIX + name, notes=DEMO_PREFIX + "人工确认线路", is_demo=True)
         db.add(item)
         db.flush()
+        node_by_endpoint = {}
         for index, edge in enumerate(edges):
             db.add(RouteConnection(route_id=item.id, connection_id=edge.id, position=index))
+            for endpoint_id, x in ((edge.upstream_endpoint_id, 100 + index * 220), (edge.downstream_endpoint_id, 300 + index * 220)):
+                if endpoint_id not in node_by_endpoint:
+                    node_by_endpoint[endpoint_id] = RouteCanvasNode(route_id=item.id, endpoint_id=endpoint_id, x=x, y=160)
+                    db.add(node_by_endpoint[endpoint_id])
+            db.flush()
+            db.add(RouteCanvasEdge(
+                route_id=item.id, source_node_id=node_by_endpoint[edge.upstream_endpoint_id].id,
+                target_node_id=node_by_endpoint[edge.downstream_endpoint_id].id, connection_id=edge.id,
+            ))
         return item
 
     route_qh = route("示例交换点 A → 示例出口 A", [e_gz_qh, e_qh_hk, e_hk_home])
@@ -102,6 +112,11 @@ def load_demo_data(db: Session) -> dict[str, int]:
         Assignment(person_id=li.id, endpoint_id=hk_qh.id, route_id=route_qh.id, notes=DEMO_PREFIX + "共用示例落地 A", is_demo=True),
         Assignment(person_id=wang.id, endpoint_id=hk_qh.id, route_id=route_qh.id, notes=DEMO_PREFIX + "共用示例落地 A", is_demo=True),
         Assignment(person_id=wang.id, endpoint_id=hk_direct.id, route_id=route_direct.id, notes=DEMO_PREFIX + "直达线路", is_demo=True),
+    ])
+    db.add_all([
+        RoutePerson(route_id=route_qh.id, person_id=zhang.id), RoutePerson(route_id=route_qh.id, person_id=li.id),
+        RoutePerson(route_id=route_qh.id, person_id=wang.id), RoutePerson(route_id=route_qix_hk.id, person_id=zhang.id),
+        RoutePerson(route_id=route_direct.id, person_id=wang.id),
     ])
     db.commit()
     return demo_counts(db)

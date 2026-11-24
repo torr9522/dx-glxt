@@ -31,6 +31,7 @@ from .migrations import run_migrations
 from .models import Assignment, Connection, Endpoint, Host, LoginSession, Panel, Person, Route, RouteConnection, User
 from .schemas import AssignmentInput, ConnectionInput, Credentials, EndpointInput, HostInput, ImportPayload, PanelInput, PersonInput, RouteInput, RouteWizardInput, SetupInput, WizardNodeInput
 from .seed import load_demo_data
+from .workspace import router as workspace_router
 
 
 @asynccontextmanager
@@ -43,6 +44,7 @@ async def lifespan(_app: FastAPI):
 
 
 app = FastAPI(title="DX-GLXT API", version="1.1.0", docs_url=None, redoc_url=None, lifespan=lifespan)
+app.include_router(workspace_router)
 
 
 @app.middleware("http")
