@@ -137,6 +137,20 @@ test.describe('v1.2.4 task 03 hidden IP identity hints', () => {
     if (!(await record.getAttribute('class'))?.includes('expanded')) await record.locator('.route-summary-row').click()
     await record.getByRole('button', { name: '关系图' }).click()
     const graph = page.getByRole('dialog', { name: `${routeName} 关系图` })
+    const canvas = graph.getByRole('img', { name: '端口关系图' })
+    const mappedNode = await canvas.evaluate((element, targetIp) => {
+      const cy = (element as HTMLElement & { _cyreg?: { cy?: any } })._cyreg?.cy
+      const node = cy?.nodes().filter((item: any) => String(item.data('label')).includes(targetIp))[0]
+      return node ? { label: String(node.data('label')), position: node.renderedPosition() } : null
+    }, mappedIp)
+    expect(mappedNode?.label).toContain('ⓘ')
+    expect(mappedNode?.label).not.toContain('example server alpha')
+    if (mobile) await canvas.tap({ position: mappedNode!.position })
+    else await canvas.hover({ position: mappedNode!.position })
+    await expect(graph.locator('.graph-ip-identity-tooltip')).toContainText('example server alpha')
+    if (mobile) await graph.getByRole('heading', { name: routeName }).tap()
+    else await graph.getByRole('button', { name: '编辑整条线路' }).hover()
+    await expect(graph.locator('.graph-ip-identity-tooltip')).toHaveCount(0)
     const inspectorHint = graph.getByRole('button', { name: `查看 IP 身份：${mappedIp}` })
     await expect(inspectorHint).toBeVisible()
     await revealHint(page, inspectorHint, mobile)

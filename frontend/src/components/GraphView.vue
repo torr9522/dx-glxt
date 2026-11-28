@@ -17,7 +17,6 @@ const canvasIdentity = computed(() => canvasHint.value
   : null)
 let cy: Core | null = null
 let resizeObserver: ResizeObserver | null = null
-let tapHintTimer: number | null = null
 
 const roleColors: Record<string, string> = { entry: '#2e6751', ix: '#4d75a3', landing: '#9b6b3d', exit: '#8c5574', other: '#6e7772' }
 
@@ -42,6 +41,10 @@ function showCanvasHint(endpoint: Endpoint, left: number, top: number) {
   }
 }
 function hideCanvasHint() { canvasHint.value = null }
+function onDocumentPointerDown(event: PointerEvent) {
+  if (!canvasHint.value || container.value?.contains(event.target as Node)) return
+  hideCanvasHint()
+}
 
 function fitAll() {
   if (!cy) return
@@ -133,13 +136,12 @@ function renderGraph() {
     const id = event.target.id()
     const endpoint = props.nodes.find((item) => item.id === id)
     if (!endpoint) return
-    centerNode(id)
+    cy?.stop(true, false)
+    cy?.nodes().removeClass('selected')
+    event.target.addClass('selected')
     emit('select', endpoint)
-    if (tapHintTimer !== null) window.clearTimeout(tapHintTimer)
-    tapHintTimer = window.setTimeout(() => {
-      const position = cy?.getElementById(id).renderedPosition()
-      if (position) showCanvasHint(endpoint, position.x, position.y)
-    }, 240)
+    const position = event.target.renderedPosition()
+    showCanvasHint(endpoint, position.x, position.y)
   })
   cy.on('mouseover', 'node', (event) => {
     if (!window.matchMedia('(hover: hover)').matches) return
@@ -156,6 +158,7 @@ function renderGraph() {
 }
 
 onMounted(async () => {
+  document.addEventListener('pointerdown', onDocumentPointerDown)
   renderGraph()
   void loadIpIdentities().catch(() => undefined)
   await nextTick()
@@ -174,7 +177,7 @@ watch(() => props.focusId, (value) => {
   centerNode(value)
 })
 onBeforeUnmount(() => {
-  if (tapHintTimer !== null) window.clearTimeout(tapHintTimer)
+  document.removeEventListener('pointerdown', onDocumentPointerDown)
   resizeObserver?.disconnect()
   cy?.destroy()
 })
@@ -192,7 +195,7 @@ defineExpose({ fitAll, centerNode, centerFocus, zoomIn, zoomOut, resetView, auto
       <button type="button" title="重置视图" aria-label="重置视图" @click="resetView"><Focus :size="16" /></button>
       <button type="button" title="自动布局" aria-label="自动布局" @click="autoLayout"><Workflow :size="16" /></button>
     </div>
-    <div ref="container" class="graph-canvas" role="img" aria-label="端口关系图"></div>
+    <div ref="container" class="graph-canvas" role="img" aria-label="端口关系图" @mouseleave="hideCanvasHint"></div>
     <div v-if="canvasHint && canvasIdentity" class="graph-ip-identity-tooltip" role="tooltip" :style="{ left: `${canvasHint.left}px`, top: `${canvasHint.top}px` }">
       <span>服务器名称</span><strong>{{ canvasIdentity.server_name }}</strong><span>IP</span><b>{{ canvasIdentity.ip_address }}</b>
     </div>
