@@ -3,6 +3,7 @@ import { computed, nextTick, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ArrowDown, ArrowUp, Cable, CircleUserRound, Edit3, GitFork, LoaderCircle, MonitorCog, Network, Plus, Route as RouteIcon, ScanSearch, Search, Server, Trash2, TriangleAlert, X } from 'lucide-vue-next'
 import { api, post, put, remove } from '../api'
+import { replaceIpIdentities } from '../ipIdentities'
 import type { Assignment, Connection, Endpoint, Host, IpIdentity, Panel, Person, Route } from '../types'
 
 type Kind = 'panels' | 'hosts' | 'ip-identities' | 'endpoints' | 'connections' | 'routes' | 'persons' | 'assignments'
@@ -30,6 +31,7 @@ async function refreshAll() {
     [panels.value, hosts.value, ipIdentities.value, endpoints.value, connections.value, routes.value, persons.value, assignments.value] = await Promise.all([
       api<Panel[]>('/api/panels'), api<Host[]>('/api/hosts'), api<IpIdentity[]>('/api/ip-identities'), api<Endpoint[]>('/api/endpoints'), api<Connection[]>('/api/connections'), api<Route[]>('/api/routes'), api<Person[]>('/api/persons'), api<Assignment[]>('/api/assignments'),
     ])
+    replaceIpIdentities(ipIdentities.value)
   } catch (reason) { loadError.value = reason instanceof Error ? reason.message : '数据加载失败' }
   finally { loading.value = false }
 }

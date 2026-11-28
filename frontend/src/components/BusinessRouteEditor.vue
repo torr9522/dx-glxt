@@ -3,12 +3,13 @@ import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { ArrowDown, ArrowUp, Plus, Trash2 } from 'lucide-vue-next'
 import { api, post, put } from '../api'
 import type { BusinessRoute, BusinessRoutePayload, BusinessRouteSplitOutputInput, BusinessRouteStepInput, Panel, Person } from '../types'
+import IpIdentityHint from './IpIdentityHint.vue'
 
 const props = withDefaults(defineProps<{ route?: BusinessRoute | null; previewRequired?: boolean }>(), { previewRequired: false })
 const emit = defineEmits<{ saved: [route: BusinessRoute]; cancel: [] }>()
 
-type EditorStep = BusinessRouteStepInput & { key: string }
-type EditorOutput = BusinessRouteSplitOutputInput & { key: string }
+type EditorStep = BusinessRouteStepInput & { key: string; normalized_ip: string | null; original_address: string }
+type EditorOutput = BusinessRouteSplitOutputInput & { key: string; normalized_ip: string | null; original_address: string }
 const roles = [
   { value: 'entry', label: '前置' },
   { value: 'ix', label: 'IX' },
@@ -24,12 +25,12 @@ const addRole = ref<BusinessRouteStepInput['role']>('ix')
 let keyIndex = 0
 
 function blankStep(role: BusinessRouteStepInput['role'] = 'entry'): EditorStep {
-  return { key: `step-${++keyIndex}`, role, label: '', host_id: null, endpoint_id: null, address: '', domain: '', port: null, protocol_type: '', transport: null, panel_id: null, panel_name: '', aliases: '', notes: '' }
+  return { key: `step-${++keyIndex}`, role, label: '', host_id: null, endpoint_id: null, address: '', normalized_ip: null, original_address: '', domain: '', port: null, protocol_type: '', transport: null, panel_id: null, panel_name: '', aliases: '', notes: '' }
 }
 
 function blankOutput(): EditorOutput {
   const landings = form?.steps?.map((step, index) => step.role === 'landing' ? index : -1).filter((index) => index >= 0) || []
-  return { key: `output-${++keyIndex}`, landing_position: landings.length === 1 ? landings[0] : null, label: '', host_id: null, endpoint_id: null, address: '', domain: '', port: null, protocol_type: '', transport: null, panel_id: null, panel_name: '', aliases: '', notes: '' }
+  return { key: `output-${++keyIndex}`, landing_position: landings.length === 1 ? landings[0] : null, label: '', host_id: null, endpoint_id: null, address: '', normalized_ip: null, original_address: '', domain: '', port: null, protocol_type: '', transport: null, panel_id: null, panel_name: '', aliases: '', notes: '' }
 }
 
 const form = reactive({
@@ -49,6 +50,8 @@ const form = reactive({
     host_id: step.host_id || null,
     endpoint_id: step.endpoint_id || null,
     address: step.address,
+    normalized_ip: step.normalized_ip,
+    original_address: step.address,
     domain: step.domain,
     port: step.port,
     protocol_type: step.protocol_type,
@@ -65,6 +68,8 @@ const form = reactive({
     host_id: output.host_id || null,
     endpoint_id: output.endpoint_id || null,
     address: output.address,
+    normalized_ip: output.normalized_ip,
+    original_address: output.address,
     domain: output.domain,
     port: output.port,
     protocol_type: output.protocol_type,
@@ -118,12 +123,12 @@ function payload(): BusinessRoutePayload {
     extra: Object.fromEntries(form.extra.map((item) => [item.name.trim(), item.value.trim()]).filter(([name, value]) => name && value)),
     person_ids: form.person_ids,
     new_person_names: form.new_person_names.split(/[,，\n]/).map((value) => value.trim()).filter(Boolean),
-    steps: form.steps.map(({ key: _key, ...step }) => ({
+    steps: form.steps.map(({ key: _key, normalized_ip: _normalizedIp, original_address: _originalAddress, ...step }) => ({
       ...step,
       label: step.label.trim(),
       port: typeof step.port === 'number' && Number.isFinite(step.port) ? step.port : null,
     })),
-    split_outputs: form.split_outputs.map(({ key: _key, ...output }) => ({
+    split_outputs: form.split_outputs.map(({ key: _key, normalized_ip: _normalizedIp, original_address: _originalAddress, ...output }) => ({
       ...output,
       label: output.label.trim(),
       port: typeof output.port === 'number' && Number.isFinite(output.port) ? output.port : null,
@@ -189,7 +194,7 @@ watch(form, () => { previewing.value = false }, { deep: true })
         <div class="step-editor-head"><b>{{ index + 1 }}</b><select v-model="step.role"><option v-for="role in roles" :key="role.value" :value="role.value">{{ role.label }}</option></select><div><button type="button" :disabled="index === 0" title="上移" @click="moveStep(index, -1)"><ArrowUp :size="14" /></button><button type="button" :disabled="index === form.steps.length - 1" title="下移" @click="moveStep(index, 1)"><ArrowDown :size="14" /></button><button type="button" :disabled="form.steps.length === 1" title="删除步骤" @click="removeStep(index)"><Trash2 :size="14" /></button></div></div>
         <div class="form-grid step-fields">
           <label><span>名称 *</span><input v-model="step.label" placeholder="服务器、IX 或出口名称" /></label>
-          <label><span>IP / 地址</span><input v-model="step.address" placeholder="可选" /></label>
+          <div class="ip-editor-field"><label><span>IP / 地址</span><input v-model="step.address" placeholder="可选" /></label><IpIdentityHint :address="step.address" :normalized-ip="step.address === step.original_address ? step.normalized_ip : null" /></div>
           <label><span>域名</span><input v-model="step.domain" placeholder="可选" /></label>
           <label><span>端口</span><input v-model.number="step.port" type="number" min="1" max="65535" placeholder="IX 内部端口可留空" /></label>
           <label><span>协议 / 转发类型</span><input v-model="step.protocol_type" placeholder="可自由填写，例如 Shadowsocks" /></label>
@@ -210,7 +215,7 @@ watch(form, () => { previewing.value = false }, { deep: true })
         <label v-if="form.steps.filter((step) => step.role === 'landing').length" class="asset-select"><span>归属落地入口</span><select v-model.number="output.landing_position"><option :value="null">未指定</option><option v-for="(step, stepIndex) in form.steps" v-show="step.role === 'landing'" :key="step.key" :value="stepIndex">{{ step.label || `落地节点 ${stepIndex + 1}` }}</option></select></label>
         <div class="form-grid step-fields">
           <label><span>出口名称 *</span><input v-model="output.label" placeholder="例如：示例出口 A" /></label>
-          <label><span>IP / 地址</span><input v-model="output.address" placeholder="可选" /></label>
+          <div class="ip-editor-field"><label><span>IP / 地址</span><input v-model="output.address" placeholder="可选" /></label><IpIdentityHint :address="output.address" :normalized-ip="output.address === output.original_address ? output.normalized_ip : null" /></div>
           <label><span>域名</span><input v-model="output.domain" placeholder="可选" /></label>
           <label><span>端口</span><input v-model.number="output.port" type="number" min="1" max="65535" placeholder="可选" /></label>
           <label><span>协议 / 转发类型</span><input v-model="output.protocol_type" placeholder="可自由填写，例如 SOCKS5" /></label>

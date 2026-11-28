@@ -1,16 +1,23 @@
 <script setup lang="ts">
-import { nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import cytoscape, { type Core } from 'cytoscape'
 import dagre from 'cytoscape-dagre'
 import { Focus, LocateFixed, Minus, Plus, Scan, Workflow } from 'lucide-vue-next'
 import type { Connection, Endpoint } from '../types'
+import { useIpIdentities } from '../ipIdentities'
 
 cytoscape.use(dagre)
 const props = defineProps<{ nodes: Endpoint[]; edges: Connection[]; focusId: string }>()
 const emit = defineEmits<{ select: [endpoint: Endpoint] }>()
+const { identities, identityFor, loadIpIdentities } = useIpIdentities()
 const container = ref<HTMLElement | null>(null)
+const canvasHint = ref<{ endpoint: Endpoint; left: number; top: number } | null>(null)
+const canvasIdentity = computed(() => canvasHint.value
+  ? identityFor(canvasHint.value.endpoint.host?.address || '', canvasHint.value.endpoint.normalized_ip)
+  : null)
 let cy: Core | null = null
 let resizeObserver: ResizeObserver | null = null
+let tapHintTimer: number | null = null
 
 const roleColors: Record<string, string> = { entry: '#2e6751', ix: '#4d75a3', landing: '#9b6b3d', exit: '#8c5574', other: '#6e7772' }
 
@@ -18,11 +25,23 @@ function endpointLabel(node: Endpoint) {
   const name = (node.host?.name || node.host_name || '').trim()
   const address = (node.host?.address || '').trim()
   const addressWithPort = address ? `${address}${node.port == null ? '' : `:${node.port}`}` : ''
-  if (name && addressWithPort) return `${name}\n${addressWithPort}`
+  const identityMark = identityFor(address, node.normalized_ip) ? '  ⓘ' : ''
+  if (name && addressWithPort) return `${name}\n${addressWithPort}${identityMark}`
   if (name) return name
-  if (addressWithPort) return addressWithPort
+  if (addressWithPort) return `${addressWithPort}${identityMark}`
   return '未命名节点'
 }
+
+function showCanvasHint(endpoint: Endpoint, left: number, top: number) {
+  if (!identityFor(endpoint.host?.address || '', endpoint.normalized_ip)) return
+  const width = container.value?.clientWidth || 0
+  canvasHint.value = {
+    endpoint,
+    left: Math.min(Math.max(left, 118), Math.max(118, width - 118)),
+    top: top + 34,
+  }
+}
+function hideCanvasHint() { canvasHint.value = null }
 
 function fitAll() {
   if (!cy) return
@@ -116,12 +135,29 @@ function renderGraph() {
     if (!endpoint) return
     centerNode(id)
     emit('select', endpoint)
+    if (tapHintTimer !== null) window.clearTimeout(tapHintTimer)
+    tapHintTimer = window.setTimeout(() => {
+      const position = cy?.getElementById(id).renderedPosition()
+      if (position) showCanvasHint(endpoint, position.x, position.y)
+    }, 240)
   })
+  cy.on('mouseover', 'node', (event) => {
+    if (!window.matchMedia('(hover: hover)').matches) return
+    const endpoint = props.nodes.find((item) => item.id === event.target.id())
+    const position = event.target.renderedPosition()
+    if (endpoint) showCanvasHint(endpoint, position.x, position.y)
+  })
+  cy.on('mouseout', 'node', () => {
+    if (window.matchMedia('(hover: hover)').matches) hideCanvasHint()
+  })
+  cy.on('tap', (event) => { if (event.target === cy) hideCanvasHint() })
+  cy.on('pan zoom', hideCanvasHint)
   cy.one('layoutstop', () => requestAnimationFrame(fitAll))
 }
 
 onMounted(async () => {
   renderGraph()
+  void loadIpIdentities().catch(() => undefined)
   await nextTick()
   if (container.value) {
     resizeObserver = new ResizeObserver(() => {
@@ -132,11 +168,16 @@ onMounted(async () => {
   }
 })
 watch(() => [props.nodes, props.edges], syncGraphData, { deep: true })
+watch(identities, syncGraphData, { deep: true })
 watch(() => props.focusId, (value) => {
   syncGraphData()
   centerNode(value)
 })
-onBeforeUnmount(() => { resizeObserver?.disconnect(); cy?.destroy() })
+onBeforeUnmount(() => {
+  if (tapHintTimer !== null) window.clearTimeout(tapHintTimer)
+  resizeObserver?.disconnect()
+  cy?.destroy()
+})
 
 defineExpose({ fitAll, centerNode, centerFocus, zoomIn, zoomOut, resetView, autoLayout })
 </script>
@@ -152,5 +193,8 @@ defineExpose({ fitAll, centerNode, centerFocus, zoomIn, zoomOut, resetView, auto
       <button type="button" title="自动布局" aria-label="自动布局" @click="autoLayout"><Workflow :size="16" /></button>
     </div>
     <div ref="container" class="graph-canvas" role="img" aria-label="端口关系图"></div>
+    <div v-if="canvasHint && canvasIdentity" class="graph-ip-identity-tooltip" role="tooltip" :style="{ left: `${canvasHint.left}px`, top: `${canvasHint.top}px` }">
+      <span>服务器名称</span><strong>{{ canvasIdentity.server_name }}</strong><span>IP</span><b>{{ canvasIdentity.ip_address }}</b>
+    </div>
   </div>
 </template>

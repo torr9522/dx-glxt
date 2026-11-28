@@ -3,6 +3,7 @@ import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import { Check, Edit3, Network, X } from 'lucide-vue-next'
 import { api, put } from '../api'
 import type { BusinessRoute, BusinessRoutePayload, BusinessRouteSplitOutput, BusinessRouteSplitOutputInput, BusinessRouteStep, BusinessRouteStepInput, Connection, Endpoint, Panel } from '../types'
+import IpIdentityHint from './IpIdentityHint.vue'
 import GraphView from './GraphView.vue'
 
 const props = defineProps<{ route: BusinessRoute }>()
@@ -45,14 +46,14 @@ const hasUnsavedChange = computed(() => editingField.value !== null && draftValu
 const nodes = computed<Endpoint[]>(() => [
   ...localRoute.value.steps.map((step, index) => ({
     id: `route-graph-step-${index}`, host_id: step.host_id || undefined, host_name: step.label,
-    port: step.port, protocol: step.transport, purpose: step.role_label, service_name: '',
+    normalized_ip: step.normalized_ip, port: step.port, protocol: step.transport, purpose: step.role_label, service_name: '',
     panel_id: step.panel_id, panel_name: step.panel_name, notes: step.notes, status: 'active',
     split_mode: null, is_demo: localRoute.value.is_demo,
     host: { id: step.host_id || step.id, name: step.label, address: step.address || step.domain, region: '', role: step.role },
   })),
   ...localRoute.value.split_outputs.map((output, index) => ({
     id: `route-graph-output-${index}`, host_id: output.host_id || undefined, host_name: output.label,
-    port: output.port, protocol: output.transport, purpose: '分流出口', service_name: '',
+    normalized_ip: output.normalized_ip, port: output.port, protocol: output.transport, purpose: '分流出口', service_name: '',
     panel_id: output.panel_id, panel_name: output.panel_name, notes: output.notes, status: 'active',
     split_mode: localRoute.value.split_mode, is_demo: localRoute.value.is_demo,
     host: { id: output.host_id || output.id, name: output.label, address: output.address || output.domain, region: '', role: 'exit' },
@@ -277,7 +278,7 @@ onUnmounted(() => window.removeEventListener('keydown', onKey))
             <h3><button type="button" title="点击修改名称" @click="beginFieldEdit('label')">{{ selected.label }}</button></h3>
             <dl>
               <div v-if="editingField === 'label'" class="inline-field-row inline-name-editor"><dt>名称</dt><dd class="inline-field-editor"><input ref="editorControl" v-model="draftValue" aria-label="名称" maxlength="180" @keydown.enter.prevent="saveField" /><span><button type="button" :disabled="saving" @click="cancelFieldEdit"><X :size="13" />取消</button><button type="button" :disabled="saving" @click="saveField"><Check :size="13" />保存</button></span></dd></div>
-              <div><dt>IP / 地址</dt><dd v-if="editingField === 'address'" class="inline-field-editor"><input ref="editorControl" v-model="draftValue" aria-label="IP / 地址" maxlength="255" @keydown.enter.prevent="saveField" /><span><button type="button" :disabled="saving" @click="cancelFieldEdit"><X :size="13" />取消</button><button type="button" :disabled="saving" @click="saveField"><Check :size="13" />保存</button></span></dd><dd v-else><button class="editable-field-value" type="button" @click="beginFieldEdit('address')">{{ selected.address || '未记录' }}</button></dd></div>
+              <div><dt>IP / 地址</dt><dd v-if="editingField === 'address'" class="inline-field-editor"><input ref="editorControl" v-model="draftValue" aria-label="IP / 地址" maxlength="255" @keydown.enter.prevent="saveField" /><span><button type="button" :disabled="saving" @click="cancelFieldEdit"><X :size="13" />取消</button><button type="button" :disabled="saving" @click="saveField"><Check :size="13" />保存</button></span></dd><dd v-else class="ip-editable-value"><button class="editable-field-value" type="button" @click="beginFieldEdit('address')">{{ selected.address || '未记录' }}</button><IpIdentityHint v-if="selected.address" :address="selected.address" :normalized-ip="selected.normalized_ip" /></dd></div>
               <div><dt>域名</dt><dd v-if="editingField === 'domain'" class="inline-field-editor"><input ref="editorControl" v-model="draftValue" aria-label="域名" maxlength="255" @keydown.enter.prevent="saveField" /><span><button type="button" :disabled="saving" @click="cancelFieldEdit"><X :size="13" />取消</button><button type="button" :disabled="saving" @click="saveField"><Check :size="13" />保存</button></span></dd><dd v-else><button class="editable-field-value" type="button" @click="beginFieldEdit('domain')">{{ selected.domain || '未记录' }}</button></dd></div>
               <div><dt>端口</dt><dd v-if="editingField === 'port'" class="inline-field-editor"><input ref="editorControl" v-model="draftValue" aria-label="端口" inputmode="numeric" pattern="[0-9]*" @keydown.enter.prevent="saveField" /><span><button type="button" :disabled="saving" @click="cancelFieldEdit"><X :size="13" />取消</button><button type="button" :disabled="saving" @click="saveField"><Check :size="13" />保存</button></span></dd><dd v-else><button class="editable-field-value" type="button" @click="beginFieldEdit('port')">{{ selected.port ?? '未记录' }}</button></dd></div>
               <div><dt>协议 / 转发类型</dt><dd v-if="editingField === 'protocol_type'" class="inline-field-editor"><input ref="editorControl" v-model="draftValue" aria-label="协议 / 转发类型" maxlength="160" @keydown.enter.prevent="saveField" /><span><button type="button" :disabled="saving" @click="cancelFieldEdit"><X :size="13" />取消</button><button type="button" :disabled="saving" @click="saveField"><Check :size="13" />保存</button></span></dd><dd v-else><button class="editable-field-value" type="button" @click="beginFieldEdit('protocol_type')">{{ selected.protocol_type || '未记录' }}</button></dd></div>

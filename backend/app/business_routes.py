@@ -1,4 +1,5 @@
 import json
+from ipaddress import ip_address
 from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException, Query
@@ -7,7 +8,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, joinedload, selectinload
 
 from .auth import get_current_session, get_db, require_csrf
-from .models import Assignment, Endpoint, Host, LoginSession, Panel, Person, Route, RoutePerson, RouteSplitOutput, RouteStep
+from .models import Assignment, Endpoint, Host, IpIdentity, LoginSession, Panel, Person, Route, RoutePerson, RouteSplitOutput, RouteStep
 from .route_order import next_route_sort_order
 from .schemas import BusinessRouteInput, RouteSplitOutputInput, RouteStepInput
 
@@ -23,6 +24,13 @@ def transport_label(value: str | None) -> str | None:
 
 def legacy_transport(value: str | None) -> str | None:
     return {"TCP": "tcp", "TCP+UDP": "tcp_udp"}.get(value, value)
+
+
+def normalized_ip(value: str) -> str | None:
+    try:
+        return str(ip_address(value.strip()))
+    except ValueError:
+        return None
 
 
 def _route_query():
@@ -49,6 +57,7 @@ def _decode_json(raw: str, fallback: Any) -> Any:
 def step_json(step: RouteStep) -> dict[str, Any]:
     host = step.host or (step.endpoint.host if step.endpoint else None)
     panel = step.panel or (step.endpoint.panel if step.endpoint else None)
+    address = step.address or (host.address if host else "")
     return {
         "id": step.id,
         "position": step.position,
@@ -57,7 +66,8 @@ def step_json(step: RouteStep) -> dict[str, Any]:
         "label": step.label or (host.name if host else ""),
         "host_id": step.host_id or (step.endpoint.host_id if step.endpoint else None),
         "endpoint_id": step.endpoint_id,
-        "address": step.address or (host.address if host else ""),
+        "address": address,
+        "normalized_ip": normalized_ip(address),
         "domain": step.domain,
         "port": step.port if step.port is not None else (step.endpoint.port if step.endpoint else None),
         "protocol_type": step.protocol_type,
@@ -73,6 +83,7 @@ def step_json(step: RouteStep) -> dict[str, Any]:
 def split_output_json(output: RouteSplitOutput) -> dict[str, Any]:
     host = output.host or (output.endpoint.host if output.endpoint else None)
     panel = output.panel or (output.endpoint.panel if output.endpoint else None)
+    address = output.address or (host.address if host else "")
     return {
         "id": output.id,
         "position": output.position,
@@ -80,7 +91,8 @@ def split_output_json(output: RouteSplitOutput) -> dict[str, Any]:
         "label": output.label or (host.name if host else ""),
         "host_id": output.host_id or (output.endpoint.host_id if output.endpoint else None),
         "endpoint_id": output.endpoint_id,
-        "address": output.address or (host.address if host else ""),
+        "address": address,
+        "normalized_ip": normalized_ip(address),
         "domain": output.domain,
         "port": output.port if output.port is not None else (output.endpoint.port if output.endpoint else None),
         "protocol_type": output.protocol_type,
@@ -308,6 +320,10 @@ def search_business_routes(
 ):
     needle = q.strip().casefold()
     results = []
+    identity_by_ip = {
+        item.ip_address: item
+        for item in db.scalars(select(IpIdentity)).all()
+    }
     items = db.scalars(_route_query().order_by(Route.sort_order, Route.id)).unique().all()
     for item in items:
         route = business_route_json(item)
@@ -322,6 +338,7 @@ def search_business_routes(
         ]
         candidates.extend((f"补充信息 · {key}", f"{key} {value}", None) for key, value in route["extra"].items())
         candidates.extend(("使用者", person["name"], None) for person in route["people"])
+        identity_hits: list[dict[str, str | None]] = []
         for step in route["steps"]:
             candidates.extend([
                 (f"{step['role_label']}名称", step["label"], step["id"]),
@@ -334,6 +351,13 @@ def search_business_routes(
                 (f"{step['role_label']}别名", step["aliases"], step["id"]),
                 (f"{step['role_label']}备注", step["notes"], step["id"]),
             ])
+            identity = identity_by_ip.get(step["normalized_ip"] or "")
+            if identity and needle in identity.server_name.casefold():
+                identity_hits.append({
+                    "field": f"{step['role_label']} IP 识别",
+                    "value": step["address"],
+                    "step_id": step["id"],
+                })
         for output in route["split_outputs"]:
             candidates.extend([
                 ("分流出口名称", output["label"], output["id"]),
@@ -346,7 +370,14 @@ def search_business_routes(
                 ("分流出口别名", output["aliases"], output["id"]),
                 ("分流出口备注", output["notes"], output["id"]),
             ])
-        hits = [
+            identity = identity_by_ip.get(output["normalized_ip"] or "")
+            if identity and needle in identity.server_name.casefold():
+                identity_hits.append({
+                    "field": "分流出口 IP 识别",
+                    "value": output["address"],
+                    "step_id": output["id"],
+                })
+        hits = identity_hits + [
             {"field": field, "value": value, "step_id": step_id}
             for field, value, step_id in candidates
             if value and needle in value.casefold()

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { CalendarDays, ChevronDown, Edit3, Network, Trash2, UserRound } from 'lucide-vue-next'
 import type { BusinessRoute } from '../types'
+import IpIdentityHint from './IpIdentityHint.vue'
 
 defineProps<{
   route: BusinessRoute
@@ -40,7 +41,7 @@ function dateLabel(value: string | null) { return value || '未记录' }
               <header><b>{{ index + 1 }}</b><span>{{ step.role_label }}</span><small v-if="step.asset_linked">已引用资产</small></header>
               <h3>{{ step.label }}</h3>
               <dl>
-                <div v-if="step.address"><dt>IP / 地址</dt><dd>{{ step.address }}</dd></div>
+                <div v-if="step.address"><dt>IP / 地址</dt><dd class="ip-address-value"><span>{{ step.address }}</span><IpIdentityHint :address="step.address" :normalized-ip="step.normalized_ip" /></dd></div>
                 <div v-if="step.domain"><dt>域名</dt><dd>{{ step.domain }}</dd></div>
                 <div v-if="step.port != null"><dt>端口</dt><dd>{{ step.port }}</dd></div>
                 <div v-if="step.protocol_type"><dt>协议 / 转发类型</dt><dd>{{ step.protocol_type }}</dd></div>
@@ -58,7 +59,8 @@ function dateLabel(value: string | null) { return value || '未记录' }
         <div>
           <article v-for="output in route.split_outputs" :key="output.id">
             <strong>{{ output.label }}</strong>
-            <span v-if="output.address || output.domain">{{ output.address || output.domain }}{{ output.port == null ? '' : `:${output.port}` }}</span>
+            <span v-if="output.address" class="ip-address-value"><span>{{ output.address }}{{ output.port == null ? '' : `:${output.port}` }}</span><IpIdentityHint :address="output.address" :normalized-ip="output.normalized_ip" /></span>
+            <span v-else-if="output.domain">{{ output.domain }}{{ output.port == null ? '' : `:${output.port}` }}</span>
             <span v-else-if="output.port != null">端口 {{ output.port }}</span>
             <small v-if="output.protocol_type">协议 / 转发类型：{{ output.protocol_type }}</small>
             <small v-if="output.transport">传输方式：{{ output.transport }}</small>

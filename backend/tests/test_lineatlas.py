@@ -152,6 +152,51 @@ def test_ip_identity_backup_round_trip_and_old_backup_compatibility(client: Test
     assert get_json(client, "/api/ip-identities") == []
 
 
+def test_ip_identity_name_search_uses_normalized_exact_ip_without_exposing_name(client: TestClient):
+    csrf = setup_admin(client, load_demo=False)
+    identity = client.post(
+        "/api/ip-identities",
+        headers=headers(csrf),
+        json={"ip_address": "2001:db8::1", "server_name": "example server alpha"},
+    )
+    assert identity.status_code == 201, identity.text
+
+    payload = business_payload("E2E_TEST IP 身份搜索", "E2E_TEST IP 搜索用户", "2030-01-01")
+    expanded_ipv6 = "2001:0db8:0:0:0:0:0:1"
+    payload["steps"][2]["address"] = expanded_ipv6
+    payload["split_outputs"][0]["address"] = expanded_ipv6
+    route = client.post("/api/business-routes", headers=headers(csrf), json=payload)
+    assert route.status_code == 201, route.text
+    assert route.json()["steps"][2]["normalized_ip"] == "2001:db8::1"
+    assert route.json()["split_outputs"][0]["normalized_ip"] == "2001:db8::1"
+    route_updated_at = route.json()["updated_at"]
+
+    search = get_json(client, "/api/business-routes/search/all?q=example%20server%20alpha")
+    assert search["total"] == 1
+    assert search["results"][0]["route"]["id"] == route.json()["id"]
+    identity_hits = [hit for hit in search["results"][0]["hits"] if "IP 识别" in hit["field"]]
+    assert len(identity_hits) == 2
+    assert {hit["value"] for hit in identity_hits} == {expanded_ipv6}
+    assert "example server alpha" not in str(search["results"])
+
+    renamed = client.put(
+        f"/api/ip-identities/{identity.json()['id']}",
+        headers=headers(csrf),
+        json={"ip_address": "2001:db8::1", "server_name": "ExampleCloud server"},
+    )
+    assert renamed.status_code == 200, renamed.text
+    assert get_json(client, "/api/business-routes/search/all?q=example%20server%20alpha")["total"] == 0
+    assert get_json(client, "/api/business-routes/search/all?q=ExampleCloud%20香港服务器")["total"] == 1
+    unchanged = next(item for item in get_json(client, "/api/business-routes") if item["id"] == route.json()["id"])
+    assert unchanged["updated_at"].removesuffix("+00:00") == route_updated_at.removesuffix("+00:00")
+
+    deleted = client.delete(f"/api/ip-identities/{identity.json()['id']}", headers=headers(csrf))
+    assert deleted.status_code == 200, deleted.text
+    assert get_json(client, "/api/business-routes/search/all?q=ExampleCloud%20香港服务器")["total"] == 0
+    preserved = next(item for item in get_json(client, "/api/business-routes") if item["id"] == route.json()["id"])
+    assert preserved["steps"][2]["address"] == expanded_ipv6
+
+
 def test_login_failure_success_cookie_and_session_restore(client: TestClient):
     csrf = setup_admin(client, load_demo=False)
     logout = client.post("/api/auth/logout", headers=headers(csrf))
@@ -525,12 +570,12 @@ def test_business_route_list_empty_and_response_contract(client: TestClient):
         "sort_order", "steps", "split_outputs", "people", "path_summary", "is_demo", "created_at", "updated_at",
     }
     assert set(item["steps"][0]) == {
-        "id", "position", "role", "role_label", "label", "host_id", "endpoint_id", "address",
+        "id", "position", "role", "role_label", "label", "host_id", "endpoint_id", "address", "normalized_ip",
         "domain", "port", "protocol_type", "transport", "panel_id", "panel_name", "aliases", "notes", "asset_linked",
     }
     assert set(item["people"][0]) == {"id", "name", "notes"}
     assert set(item["split_outputs"][0]) == {
-        "id", "position", "landing_position", "label", "host_id", "endpoint_id", "address",
+        "id", "position", "landing_position", "label", "host_id", "endpoint_id", "address", "normalized_ip",
         "domain", "port", "protocol_type", "transport", "panel_id", "panel_name", "aliases", "notes", "asset_linked",
     }
     assert len(item["steps"]) == 3 and len(item["split_outputs"]) == 1

@@ -28,6 +28,7 @@ function routeStep(value: unknown): BusinessRouteStep {
   if (typeof item.position !== 'number') throw new TypeError('节点顺序格式不正确')
   if (!['entry', 'ix', 'landing', 'exit', 'other'].includes(string(item.role, '节点角色'))) throw new TypeError('节点角色格式不正确')
   for (const key of ['role_label', 'label', 'address', 'domain', 'protocol_type', 'panel_name', 'aliases', 'notes'] as const) string(item[key], `节点 ${key}`)
+  nullableString(item.normalized_ip, '节点规范 IP')
   if (item.port !== null && typeof item.port !== 'number') throw new TypeError('节点端口格式不正确')
   nullableString(item.transport, '节点传输方式')
   for (const key of ['host_id', 'endpoint_id', 'panel_id'] as const) {
@@ -43,6 +44,7 @@ function splitOutput(value: unknown): void {
   if (typeof item.position !== 'number') throw new TypeError('分流出口顺序格式不正确')
   if (item.landing_position !== null && typeof item.landing_position !== 'number') throw new TypeError('分流出口归属格式不正确')
   for (const key of ['label', 'address', 'domain', 'protocol_type', 'panel_name', 'aliases', 'notes'] as const) string(item[key], `分流出口 ${key}`)
+  nullableString(item.normalized_ip, '分流出口规范 IP')
   if (item.port !== null && typeof item.port !== 'number') throw new TypeError('分流出口端口格式不正确')
   nullableString(item.transport, '分流出口传输方式')
   for (const key of ['host_id', 'endpoint_id', 'panel_id'] as const) {
