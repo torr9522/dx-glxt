@@ -42,9 +42,10 @@ export interface BusinessRouteStep {
   address: string
   domain: string
   port: number | null
-  protocol: 'tcp' | 'udp' | 'tcp_udp' | null
+  protocol_type: string
+  transport: string | null
   panel_id?: string | null
-  panel_name?: string | null
+  panel_name: string
   aliases: string
   notes: string
   asset_linked: boolean
@@ -60,9 +61,10 @@ export interface BusinessRouteSplitOutput {
   address: string
   domain: string
   port: number | null
-  protocol: BusinessRouteStep['protocol']
+  protocol_type: string
+  transport: string | null
   panel_id?: string | null
-  panel_name?: string | null
+  panel_name: string
   aliases: string
   notes: string
   asset_linked: boolean
@@ -95,8 +97,10 @@ export interface BusinessRouteSplitOutputInput {
   address: string
   domain: string
   port: number | null
-  protocol: BusinessRouteStep['protocol']
+  protocol_type: string
+  transport: string | null
   panel_id?: string | null
+  panel_name: string
   aliases: string
   notes: string
 }
@@ -109,8 +113,10 @@ export interface BusinessRouteStepInput {
   address: string
   domain: string
   port: number | null
-  protocol: BusinessRouteStep['protocol']
+  protocol_type: string
+  transport: string | null
   panel_id?: string | null
+  panel_name: string
   aliases: string
   notes: string
 }

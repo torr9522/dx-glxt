@@ -89,8 +89,10 @@ class RouteStepInput(BaseModel):
     address: str = Field(default="", max_length=255)
     domain: str = Field(default="", max_length=255)
     port: int | None = Field(default=None, ge=1, le=65535)
-    protocol: Literal["tcp", "udp", "tcp_udp"] | None = None
+    protocol_type: str = Field(default="", max_length=160)
+    transport: str | None = Field(default=None, max_length=32)
     panel_id: str | None = None
+    panel_name: str = Field(default="", max_length=160)
     aliases: str = ""
     notes: str = ""
 
@@ -108,8 +110,10 @@ class RouteSplitOutputInput(BaseModel):
     address: str = Field(default="", max_length=255)
     domain: str = Field(default="", max_length=255)
     port: int | None = Field(default=None, ge=1, le=65535)
-    protocol: Literal["tcp", "udp", "tcp_udp"] | None = None
+    protocol_type: str = Field(default="", max_length=160)
+    transport: str | None = Field(default=None, max_length=32)
     panel_id: str | None = None
+    panel_name: str = Field(default="", max_length=160)
     aliases: str = ""
     notes: str = ""
 

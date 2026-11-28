@@ -26,12 +26,12 @@ const addRole = ref<BusinessRouteStepInput['role']>('ix')
 let keyIndex = 0
 
 function blankStep(role: BusinessRouteStepInput['role'] = 'entry'): EditorStep {
-  return { key: `step-${++keyIndex}`, role, label: '', host_id: null, endpoint_id: null, address: '', domain: '', port: null, protocol: null, panel_id: null, aliases: '', notes: '' }
+  return { key: `step-${++keyIndex}`, role, label: '', host_id: null, endpoint_id: null, address: '', domain: '', port: null, protocol_type: '', transport: null, panel_id: null, panel_name: '', aliases: '', notes: '' }
 }
 
 function blankOutput(): EditorOutput {
   const landings = form?.steps?.map((step, index) => step.role === 'landing' ? index : -1).filter((index) => index >= 0) || []
-  return { key: `output-${++keyIndex}`, landing_position: landings.length === 1 ? landings[0] : null, label: '', host_id: null, endpoint_id: null, address: '', domain: '', port: null, protocol: null, panel_id: null, aliases: '', notes: '' }
+  return { key: `output-${++keyIndex}`, landing_position: landings.length === 1 ? landings[0] : null, label: '', host_id: null, endpoint_id: null, address: '', domain: '', port: null, protocol_type: '', transport: null, panel_id: null, panel_name: '', aliases: '', notes: '' }
 }
 
 const form = reactive({
@@ -53,8 +53,10 @@ const form = reactive({
     address: step.address,
     domain: step.domain,
     port: step.port,
-    protocol: step.protocol,
+    protocol_type: step.protocol_type,
+    transport: step.transport,
     panel_id: step.panel_id || null,
+    panel_name: step.panel_name,
     aliases: step.aliases,
     notes: step.notes,
   })) || [blankStep()],
@@ -67,8 +69,10 @@ const form = reactive({
     address: output.address,
     domain: output.domain,
     port: output.port,
-    protocol: output.protocol,
+    protocol_type: output.protocol_type,
+    transport: output.transport,
     panel_id: output.panel_id || null,
+    panel_name: output.panel_name,
     aliases: output.aliases,
     notes: output.notes,
   })) || []) as EditorOutput[],
@@ -112,8 +116,9 @@ function chooseEndpoint(step: EditorStep | EditorOutput, endpointId: string) {
   step.host_id = endpoint.host_id || null
   step.label = endpoint.host_name || step.label
   step.port = endpoint.port
-  step.protocol = endpoint.protocol as BusinessRouteStepInput['protocol']
+  step.transport = endpoint.protocol === 'tcp' ? 'TCP' : endpoint.protocol === 'tcp_udp' ? 'TCP+UDP' : endpoint.protocol
   step.panel_id = endpoint.panel_id || null
+  step.panel_name = endpoint.panel_name || ''
 }
 
 function payload(): BusinessRoutePayload {
@@ -204,8 +209,9 @@ watch(form, () => { previewing.value = false }, { deep: true })
           <label><span>IP / 地址</span><input v-model="step.address" placeholder="可选" /></label>
           <label><span>域名</span><input v-model="step.domain" placeholder="可选" /></label>
           <label><span>端口</span><input v-model.number="step.port" type="number" min="1" max="65535" placeholder="IX 内部端口可留空" /></label>
-          <label><span>协议</span><select v-model="step.protocol"><option :value="null">未记录</option><option value="tcp">TCP</option><option value="udp">UDP</option><option value="tcp_udp">TCP + UDP</option></select></label>
-          <label><span>来源面板</span><select v-model="step.panel_id"><option :value="null">未关联</option><option v-for="panel in panels" :key="panel.id" :value="panel.id">{{ panel.name }}</option></select></label>
+          <label><span>协议 / 转发类型</span><input v-model="step.protocol_type" placeholder="可自由填写，例如 Shadowsocks" /></label>
+          <label><span>传输方式</span><select v-model="step.transport"><option :value="null">未记录</option><option value="TCP">TCP</option><option value="TCP+UDP">TCP+UDP</option></select></label>
+          <label><span>来源面板</span><input v-model="step.panel_name" list="route-panel-suggestions" placeholder="可自由填写" /></label>
           <label><span>别名</span><input v-model="step.aliases" placeholder="多个别名可用逗号分隔" /></label>
           <label><span>节点备注</span><input v-model="step.notes" placeholder="可选" /></label>
         </div>
@@ -225,13 +231,16 @@ watch(form, () => { previewing.value = false }, { deep: true })
           <label><span>IP / 地址</span><input v-model="output.address" placeholder="可选" /></label>
           <label><span>域名</span><input v-model="output.domain" placeholder="可选" /></label>
           <label><span>端口</span><input v-model.number="output.port" type="number" min="1" max="65535" placeholder="可选" /></label>
-          <label><span>协议</span><select v-model="output.protocol"><option :value="null">未记录</option><option value="tcp">TCP</option><option value="udp">UDP</option><option value="tcp_udp">TCP + UDP</option></select></label>
-          <label><span>来源面板</span><select v-model="output.panel_id"><option :value="null">未关联</option><option v-for="panel in panels" :key="panel.id" :value="panel.id">{{ panel.name }}</option></select></label>
+          <label><span>协议 / 转发类型</span><input v-model="output.protocol_type" placeholder="可自由填写，例如 SOCKS5" /></label>
+          <label><span>传输方式</span><select v-model="output.transport"><option :value="null">未记录</option><option value="TCP">TCP</option><option value="TCP+UDP">TCP+UDP</option></select></label>
+          <label><span>来源面板</span><input v-model="output.panel_name" list="route-panel-suggestions" placeholder="可自由填写" /></label>
           <label><span>别名</span><input v-model="output.aliases" placeholder="多个别名可用逗号分隔" /></label>
           <label><span>出口备注</span><input v-model="output.notes" placeholder="可选" /></label>
         </div>
       </article>
     </section>
+
+    <datalist id="route-panel-suggestions"><option v-for="panel in panels" :key="panel.id" :value="panel.name" /></datalist>
 
     <section class="editor-section">
       <header><div><strong>自定义补充信息</strong><span>有值才会展示和参与搜索</span></div><button class="button secondary small" type="button" @click="addExtra"><Plus :size="14" />添加字段</button></header>

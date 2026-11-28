@@ -211,7 +211,9 @@ def replace_route_steps(item: Route, connections: list[Connection]) -> None:
             address=endpoint.host.address,
             port=endpoint.port,
             protocol=endpoint.protocol,
+            transport={"tcp": "TCP", "tcp_udp": "TCP+UDP"}.get(endpoint.protocol, endpoint.protocol),
             panel_id=endpoint.panel_id,
+            panel_name=endpoint.panel.name if endpoint.panel else "",
             aliases=endpoint.host.aliases,
             notes=endpoint.notes,
         ))
@@ -221,7 +223,9 @@ def replace_route_steps(item: Route, connections: list[Connection]) -> None:
             landing_position=max((index for index, base in enumerate(base_nodes) if base.host.role == "landing"), default=None),
             label=endpoint.host.name, host_id=endpoint.host_id, endpoint_id=endpoint.id,
             address=endpoint.host.address, port=endpoint.port, protocol=endpoint.protocol,
-            panel_id=endpoint.panel_id, aliases=endpoint.host.aliases, notes=endpoint.notes,
+            transport={"tcp": "TCP", "tcp_udp": "TCP+UDP"}.get(endpoint.protocol, endpoint.protocol),
+            panel_id=endpoint.panel_id, panel_name=endpoint.panel.name if endpoint.panel else "",
+            aliases=endpoint.host.aliases, notes=endpoint.notes,
         ))
 
 

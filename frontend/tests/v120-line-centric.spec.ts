@@ -43,7 +43,8 @@ async function createRoute(page: Page, suffix: string, person: string, expiry: s
   await first.getByLabel('名称 *').fill('示例入口')
   await first.getByLabel('IP / 地址').fill('192.0.2.10')
   await first.getByRole('spinbutton', { name: '端口' }).fill('18080')
-  await first.getByLabel('协议').selectOption('tcp_udp')
+  await first.getByLabel('协议 / 转发类型').fill('GOST 多端口')
+  await first.getByLabel('传输方式').selectOption('TCP+UDP')
 
   for (const [role, name, address, port] of [
     ['ix', '示例交换点 B', 'qix.example.test', ''],

@@ -1,5 +1,6 @@
 import json
 import os
+import re
 from datetime import date, datetime, timezone
 from pathlib import Path
 from typing import Any
@@ -41,8 +42,8 @@ def export_data(db: Session) -> dict[str, Any]:
         "endpoints": [{**common(x), "host_id": x.host_id, "port": x.port, "protocol": x.protocol, "purpose": x.purpose, "service_name": x.service_name, "panel_id": x.panel_id, "status": x.status, "split_mode": x.split_mode} for x in endpoints],
         "connections": [{"id": x.id, "upstream_endpoint_id": x.upstream_endpoint_id, "downstream_endpoint_id": x.downstream_endpoint_id, "panel_id": x.panel_id, "forward_type": x.forward_type, "description": x.description, "verification_status": x.verification_status, "is_demo": x.is_demo} for x in connections],
         "routes": [{**common(x), "name": x.name, "status": x.status, "expires_on": x.expires_on.isoformat() if x.expires_on else None, "tags": x.tags, "source": x.source, "split_mode": x.split_mode, "extra_data": x.extra_data, "connection_ids": [s.connection_id for s in sorted(x.segments, key=lambda s: s.position)]} for x in routes],
-        "route_steps": [{"id": x.id, "route_id": x.route_id, "position": x.position, "role": x.role, "label": x.label, "host_id": x.host_id, "endpoint_id": x.endpoint_id, "address": x.address, "domain": x.domain, "port": x.port, "protocol": x.protocol, "panel_id": x.panel_id, "aliases": x.aliases, "notes": x.notes} for x in route_steps],
-        "route_split_outputs": [{"id": x.id, "route_id": x.route_id, "position": x.position, "landing_position": x.landing_position, "label": x.label, "host_id": x.host_id, "endpoint_id": x.endpoint_id, "address": x.address, "domain": x.domain, "port": x.port, "protocol": x.protocol, "panel_id": x.panel_id, "aliases": x.aliases, "notes": x.notes} for x in route_split_outputs],
+        "route_steps": [{"id": x.id, "route_id": x.route_id, "position": x.position, "role": x.role, "label": x.label, "host_id": x.host_id, "endpoint_id": x.endpoint_id, "address": x.address, "domain": x.domain, "port": x.port, "protocol": x.protocol, "protocol_type": x.protocol_type, "transport": x.transport, "panel_id": x.panel_id, "panel_name": x.panel_name, "aliases": x.aliases, "notes": x.notes} for x in route_steps],
+        "route_split_outputs": [{"id": x.id, "route_id": x.route_id, "position": x.position, "landing_position": x.landing_position, "label": x.label, "host_id": x.host_id, "endpoint_id": x.endpoint_id, "address": x.address, "domain": x.domain, "port": x.port, "protocol": x.protocol, "protocol_type": x.protocol_type, "transport": x.transport, "panel_id": x.panel_id, "panel_name": x.panel_name, "aliases": x.aliases, "notes": x.notes} for x in route_split_outputs],
         "persons": [{**common(x), "name": x.name} for x in persons],
         "route_people": [{"id": x.id, "route_id": x.route_id, "person_id": x.person_id, "notes": x.notes} for x in route_people],
         "assignments": [{"id": x.id, "person_id": x.person_id, "endpoint_id": x.endpoint_id, "route_id": x.route_id, "notes": x.notes, "is_demo": x.is_demo} for x in assignments],
@@ -89,8 +90,21 @@ def _add_current(db: Session, payload: dict[str, Any]) -> dict[str, Any]:
         for position, connection_id in enumerate(item.get("connection_ids", [])):
             db.add(RouteConnection(route_id=route.id, connection_id=connection_id, position=position))
     db.flush()
-    step_fields = ("id", "route_id", "position", "role", "label", "host_id", "endpoint_id", "address", "domain", "port", "protocol", "panel_id", "aliases", "notes")
-    output_fields = ("id", "route_id", "position", "landing_position", "label", "host_id", "endpoint_id", "address", "domain", "port", "protocol", "panel_id", "aliases", "notes")
+    step_fields = ("id", "route_id", "position", "role", "label", "host_id", "endpoint_id", "address", "domain", "port", "protocol", "protocol_type", "transport", "panel_id", "panel_name", "aliases", "notes")
+    output_fields = ("id", "route_id", "position", "landing_position", "label", "host_id", "endpoint_id", "address", "domain", "port", "protocol", "protocol_type", "transport", "panel_id", "panel_name", "aliases", "notes")
+
+    def route_field_values(item: dict[str, Any], fields: tuple[str, ...]) -> dict[str, Any]:
+        values = {key: item.get(key) for key in fields if key in item}
+        if "transport" not in values and item.get("protocol") is not None:
+            values["transport"] = {"tcp": "TCP", "tcp_udp": "TCP+UDP"}.get(item["protocol"], item["protocol"])
+        if "protocol_type" not in values:
+            note = str(item.get("notes") or "").strip()
+            match = re.fullmatch(r"协议：([^\r\n]+)", note)
+            values["protocol_type"] = match.group(1).strip() if match else ""
+            if match:
+                values["notes"] = ""
+        values.setdefault("panel_name", "")
+        return values
     step_items = payload.get("route_steps", [])
     if any(item.get("role") == "exit" for item in step_items):
         grouped: dict[str, list[dict[str, Any]]] = {}
@@ -101,21 +115,21 @@ def _add_current(db: Session, payload: dict[str, Any]) -> dict[str, Any]:
             base_items = [item for item in ordered if item.get("role") != "exit"]
             old_to_new = {item.get("position", 0): position for position, item in enumerate(base_items)}
             for position, item in enumerate(base_items):
-                values = {key: item.get(key) for key in step_fields if key in item}
+                values = route_field_values(item, step_fields)
                 values["position"] = position
                 db.add(RouteStep(**values))
             for position, item in enumerate(item for item in ordered if item.get("role") == "exit"):
                 preceding = [candidate for candidate in base_items if candidate.get("role") == "landing" and candidate.get("position", 0) < item.get("position", 0)]
                 landing_position = old_to_new[max(preceding, key=lambda candidate: candidate.get("position", 0)).get("position", 0)] if preceding else None
-                values = {key: item.get(key) for key in output_fields if key in item}
+                values = route_field_values(item, output_fields)
                 values.update({"route_id": route_id, "position": position, "landing_position": landing_position})
                 db.add(RouteSplitOutput(**values))
         warnings.append("旧备份中的分流出口已从基础链路步骤分离。")
     else:
         for item in step_items:
-            db.add(RouteStep(**{key: item.get(key) for key in step_fields if key in item}))
+            db.add(RouteStep(**route_field_values(item, step_fields)))
     for item in payload.get("route_split_outputs", []):
-        db.add(RouteSplitOutput(**{key: item.get(key) for key in output_fields if key in item}))
+        db.add(RouteSplitOutput(**route_field_values(item, output_fields)))
     for item in payload.get("route_people", []):
         db.add(RoutePerson(**{key: item.get(key) for key in ("id", "route_id", "person_id", "notes") if key in item}))
     for item in payload.get("assignments", []):
@@ -132,7 +146,9 @@ def _add_current(db: Session, payload: dict[str, Any]) -> dict[str, Any]:
                 db.add(RouteStep(
                     route_id=route.id, position=position, role=endpoint.host.role, label=endpoint.host.name,
                     host_id=endpoint.host_id, endpoint_id=endpoint.id, address=endpoint.host.address,
-                    port=endpoint.port, protocol=endpoint.protocol, panel_id=endpoint.panel_id,
+                    port=endpoint.port, protocol=endpoint.protocol,
+                    transport={"tcp": "TCP", "tcp_udp": "TCP+UDP"}.get(endpoint.protocol, endpoint.protocol),
+                    panel_id=endpoint.panel_id, panel_name=endpoint.panel.name if endpoint.panel else "",
                     aliases=endpoint.host.aliases, notes=endpoint.notes,
                 ))
             for position, endpoint in enumerate(endpoint for endpoint in nodes if endpoint.host.role == "exit"):
@@ -141,7 +157,9 @@ def _add_current(db: Session, payload: dict[str, Any]) -> dict[str, Any]:
                     landing_position=max((index for index, base in enumerate(base_nodes) if base.host.role == "landing"), default=None),
                     label=endpoint.host.name, host_id=endpoint.host_id, endpoint_id=endpoint.id,
                     address=endpoint.host.address, port=endpoint.port, protocol=endpoint.protocol,
-                    panel_id=endpoint.panel_id, aliases=endpoint.host.aliases, notes=endpoint.notes,
+                    transport={"tcp": "TCP", "tcp_udp": "TCP+UDP"}.get(endpoint.protocol, endpoint.protocol),
+                    panel_id=endpoint.panel_id, panel_name=endpoint.panel.name if endpoint.panel else "",
+                    aliases=endpoint.host.aliases, notes=endpoint.notes,
                 ))
     if not payload.get("route_people"):
         seen: set[tuple[str, str]] = set()

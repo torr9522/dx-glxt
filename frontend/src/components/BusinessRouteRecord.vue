@@ -43,7 +43,8 @@ function dateLabel(value: string | null) { return value || '未记录' }
                 <div v-if="step.address"><dt>IP / 地址</dt><dd>{{ step.address }}</dd></div>
                 <div v-if="step.domain"><dt>域名</dt><dd>{{ step.domain }}</dd></div>
                 <div v-if="step.port != null"><dt>端口</dt><dd>{{ step.port }}</dd></div>
-                <div v-if="step.protocol"><dt>协议</dt><dd>{{ step.protocol }}</dd></div>
+                <div v-if="step.protocol_type"><dt>协议 / 转发类型</dt><dd>{{ step.protocol_type }}</dd></div>
+                <div v-if="step.transport"><dt>传输方式</dt><dd>{{ step.transport }}</dd></div>
                 <div v-if="step.panel_name"><dt>来源面板</dt><dd>{{ step.panel_name }}</dd></div>
                 <div v-if="step.aliases"><dt>别名</dt><dd>{{ step.aliases }}</dd></div>
                 <div v-if="step.notes"><dt>备注</dt><dd>{{ step.notes }}</dd></div>
@@ -59,6 +60,10 @@ function dateLabel(value: string | null) { return value || '未记录' }
             <strong>{{ output.label }}</strong>
             <span v-if="output.address || output.domain">{{ output.address || output.domain }}{{ output.port == null ? '' : `:${output.port}` }}</span>
             <span v-else-if="output.port != null">端口 {{ output.port }}</span>
+            <small v-if="output.protocol_type">协议 / 转发类型：{{ output.protocol_type }}</small>
+            <small v-if="output.transport">传输方式：{{ output.transport }}</small>
+            <small v-if="output.panel_name">来源面板：{{ output.panel_name }}</small>
+            <small v-if="output.notes">备注：{{ output.notes }}</small>
             <small v-if="output.landing_position != null">归属：{{ route.steps[output.landing_position]?.label || '未指定落地' }}</small>
           </article>
         </div>

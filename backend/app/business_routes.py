@@ -16,6 +16,14 @@ router = APIRouter(prefix="/api/business-routes", tags=["business-routes"])
 ROLE_LABELS = {"entry": "前置", "ix": "IX", "landing": "落地", "exit": "分流出口", "other": "节点"}
 
 
+def transport_label(value: str | None) -> str | None:
+    return {"tcp": "TCP", "tcp_udp": "TCP+UDP"}.get(value, value)
+
+
+def legacy_transport(value: str | None) -> str | None:
+    return {"TCP": "tcp", "TCP+UDP": "tcp_udp"}.get(value, value)
+
+
 def _route_query():
     return select(Route).options(
         selectinload(Route.steps).joinedload(RouteStep.host),
@@ -51,9 +59,10 @@ def step_json(step: RouteStep) -> dict[str, Any]:
         "address": step.address or (host.address if host else ""),
         "domain": step.domain,
         "port": step.port if step.port is not None else (step.endpoint.port if step.endpoint else None),
-        "protocol": step.protocol or (step.endpoint.protocol if step.endpoint else None),
+        "protocol_type": step.protocol_type,
+        "transport": transport_label(step.transport or step.protocol or (step.endpoint.protocol if step.endpoint else None)),
         "panel_id": step.panel_id or (step.endpoint.panel_id if step.endpoint else None),
-        "panel_name": panel.name if panel else None,
+        "panel_name": step.panel_name or (panel.name if panel else ""),
         "aliases": step.aliases or (host.aliases if host else ""),
         "notes": step.notes,
         "asset_linked": bool(step.host_id or step.endpoint_id),
@@ -73,9 +82,10 @@ def split_output_json(output: RouteSplitOutput) -> dict[str, Any]:
         "address": output.address or (host.address if host else ""),
         "domain": output.domain,
         "port": output.port if output.port is not None else (output.endpoint.port if output.endpoint else None),
-        "protocol": output.protocol or (output.endpoint.protocol if output.endpoint else None),
+        "protocol_type": output.protocol_type,
+        "transport": transport_label(output.transport or output.protocol or (output.endpoint.protocol if output.endpoint else None)),
         "panel_id": output.panel_id or (output.endpoint.panel_id if output.endpoint else None),
-        "panel_name": panel.name if panel else None,
+        "panel_name": output.panel_name or (panel.name if panel else ""),
         "aliases": output.aliases or (host.aliases if host else ""),
         "notes": output.notes,
         "asset_linked": bool(output.host_id or output.endpoint_id),
@@ -188,8 +198,11 @@ def _apply_route(db: Session, item: Route, payload: BusinessRouteInput) -> None:
             address=spec.address,
             domain=spec.domain,
             port=spec.port,
-            protocol=spec.protocol,
+            protocol=legacy_transport(spec.transport),
             panel_id=panel.id if panel else None,
+            protocol_type=spec.protocol_type.strip(),
+            transport=spec.transport,
+            panel_name=spec.panel_name.strip(),
             aliases=spec.aliases,
             notes=spec.notes,
         ))
@@ -206,8 +219,11 @@ def _apply_route(db: Session, item: Route, payload: BusinessRouteInput) -> None:
             address=spec.address,
             domain=spec.domain,
             port=spec.port,
-            protocol=spec.protocol,
+            protocol=legacy_transport(spec.transport),
             panel_id=panel.id if panel else None,
+            protocol_type=spec.protocol_type.strip(),
+            transport=spec.transport,
+            panel_name=spec.panel_name.strip(),
             aliases=spec.aliases,
             notes=spec.notes,
         ))
@@ -307,8 +323,9 @@ def search_business_routes(
                 (f"{step['role_label']} IP/地址", step["address"], step["id"]),
                 (f"{step['role_label']}域名", step["domain"], step["id"]),
                 (f"{step['role_label']}端口", str(step["port"] or ""), step["id"]),
-                (f"{step['role_label']}协议", step["protocol"] or "", step["id"]),
-                (f"{step['role_label']}面板", step["panel_name"] or "", step["id"]),
+                (f"{step['role_label']}协议 / 转发类型", step["protocol_type"], step["id"]),
+                (f"{step['role_label']}传输方式", step["transport"] or "", step["id"]),
+                (f"{step['role_label']}面板", step["panel_name"], step["id"]),
                 (f"{step['role_label']}别名", step["aliases"], step["id"]),
                 (f"{step['role_label']}备注", step["notes"], step["id"]),
             ])
@@ -318,8 +335,9 @@ def search_business_routes(
                 ("分流出口 IP/地址", output["address"], output["id"]),
                 ("分流出口域名", output["domain"], output["id"]),
                 ("分流出口端口", str(output["port"] or ""), output["id"]),
-                ("分流出口协议", output["protocol"] or "", output["id"]),
-                ("分流出口面板", output["panel_name"] or "", output["id"]),
+                ("分流出口协议 / 转发类型", output["protocol_type"], output["id"]),
+                ("分流出口传输方式", output["transport"] or "", output["id"]),
+                ("分流出口面板", output["panel_name"], output["id"]),
                 ("分流出口别名", output["aliases"], output["id"]),
                 ("分流出口备注", output["notes"], output["id"]),
             ])

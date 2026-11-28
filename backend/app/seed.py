@@ -95,7 +95,9 @@ def load_demo_data(db: Session) -> dict[str, int]:
                 address=endpoint_obj.host.address,
                 port=endpoint_obj.port,
                 protocol=endpoint_obj.protocol,
+                transport={"tcp": "TCP", "tcp_udp": "TCP+UDP"}.get(endpoint_obj.protocol, endpoint_obj.protocol),
                 panel_id=endpoint_obj.panel_id,
+                panel_name=endpoint_obj.panel.name if endpoint_obj.panel else "",
                 aliases=endpoint_obj.host.aliases,
                 notes=endpoint_obj.notes,
             ))
@@ -106,7 +108,9 @@ def load_demo_data(db: Session) -> dict[str, int]:
                 landing_position=max((position for position, base in enumerate(base_nodes) if base.host.role == "landing"), default=None),
                 label=endpoint_obj.host.name, host_id=endpoint_obj.host_id, endpoint_id=endpoint_obj.id,
                 address=endpoint_obj.host.address, port=endpoint_obj.port, protocol=endpoint_obj.protocol,
-                panel_id=endpoint_obj.panel_id, aliases=endpoint_obj.host.aliases, notes=endpoint_obj.notes,
+                transport={"tcp": "TCP", "tcp_udp": "TCP+UDP"}.get(endpoint_obj.protocol, endpoint_obj.protocol),
+                panel_id=endpoint_obj.panel_id, panel_name=endpoint_obj.panel.name if endpoint_obj.panel else "",
+                aliases=endpoint_obj.host.aliases, notes=endpoint_obj.notes,
             ))
         return item
 

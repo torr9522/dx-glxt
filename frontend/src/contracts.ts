@@ -27,14 +27,28 @@ function routeStep(value: unknown): BusinessRouteStep {
   string(item.id, '节点 ID')
   if (typeof item.position !== 'number') throw new TypeError('节点顺序格式不正确')
   if (!['entry', 'ix', 'landing', 'exit', 'other'].includes(string(item.role, '节点角色'))) throw new TypeError('节点角色格式不正确')
-  for (const key of ['role_label', 'label', 'address', 'domain', 'aliases', 'notes'] as const) string(item[key], `节点 ${key}`)
+  for (const key of ['role_label', 'label', 'address', 'domain', 'protocol_type', 'panel_name', 'aliases', 'notes'] as const) string(item[key], `节点 ${key}`)
   if (item.port !== null && typeof item.port !== 'number') throw new TypeError('节点端口格式不正确')
-  if (item.protocol !== null && !['tcp', 'udp', 'tcp_udp'].includes(string(item.protocol, '节点协议'))) throw new TypeError('节点协议格式不正确')
-  for (const key of ['host_id', 'endpoint_id', 'panel_id', 'panel_name'] as const) {
+  nullableString(item.transport, '节点传输方式')
+  for (const key of ['host_id', 'endpoint_id', 'panel_id'] as const) {
     if (item[key] !== undefined) nullableString(item[key], `节点 ${key}`)
   }
   if (typeof item.asset_linked !== 'boolean') throw new TypeError('节点资产标记格式不正确')
   return item as unknown as BusinessRouteStep
+}
+
+function splitOutput(value: unknown): void {
+  const item = record(value, '分流出口')
+  string(item.id, '分流出口 ID')
+  if (typeof item.position !== 'number') throw new TypeError('分流出口顺序格式不正确')
+  if (item.landing_position !== null && typeof item.landing_position !== 'number') throw new TypeError('分流出口归属格式不正确')
+  for (const key of ['label', 'address', 'domain', 'protocol_type', 'panel_name', 'aliases', 'notes'] as const) string(item[key], `分流出口 ${key}`)
+  if (item.port !== null && typeof item.port !== 'number') throw new TypeError('分流出口端口格式不正确')
+  nullableString(item.transport, '分流出口传输方式')
+  for (const key of ['host_id', 'endpoint_id', 'panel_id'] as const) {
+    if (item[key] !== undefined) nullableString(item[key], `分流出口 ${key}`)
+  }
+  if (typeof item.asset_linked !== 'boolean') throw new TypeError('分流出口资产标记格式不正确')
 }
 
 function businessRoute(value: unknown): BusinessRoute {
@@ -50,6 +64,8 @@ function businessRoute(value: unknown): BusinessRoute {
   if (!Object.values(extra).every((entry) => typeof entry === 'string')) throw new TypeError('线路补充信息格式不正确')
   if (!Array.isArray(item.steps)) throw new TypeError('线路节点格式不正确')
   item.steps.forEach(routeStep)
+  if (!Array.isArray(item.split_outputs)) throw new TypeError('分流出口格式不正确')
+  item.split_outputs.forEach(splitOutput)
   if (!Array.isArray(item.people)) throw new TypeError('线路使用者格式不正确')
   item.people.forEach((value) => {
     const person = record(value, '线路使用者')

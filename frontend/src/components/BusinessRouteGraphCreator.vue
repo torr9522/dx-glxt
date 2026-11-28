@@ -40,10 +40,10 @@ const graphNodes = computed<Endpoint[]>(() => [
   host_id: step.host_id || undefined,
   host_name: step.label || '未命名节点',
   port: step.port,
-  protocol: step.protocol,
+  protocol: step.transport,
   purpose: roleLabels[step.role],
   service_name: '',
-  panel_id: step.panel_id,
+  panel_id: step.panel_id, panel_name: step.panel_name,
   notes: step.notes,
   status: 'active',
   split_mode: null,
@@ -52,7 +52,7 @@ const graphNodes = computed<Endpoint[]>(() => [
   })),
   ...splitOutputs.value.map((output) => ({
     id: output.key, host_id: output.host_id || undefined, host_name: output.label || '未命名出口',
-    port: output.port, protocol: output.protocol, purpose: '分流出口', service_name: '', panel_id: output.panel_id,
+    port: output.port, protocol: output.transport, purpose: '分流出口', service_name: '', panel_id: output.panel_id, panel_name: output.panel_name,
     notes: output.notes, status: 'active', split_mode: form.split_mode || null, is_demo: false,
     host: { id: output.host_id || output.key, name: output.label || '未命名出口', address: output.address || output.domain, region: '', role: 'exit' },
   })),
@@ -77,7 +77,7 @@ const graphEdges = computed<Connection[]>(() => [
 function blankStep(role: BuilderStep['role']): BuilderStep {
   return {
     key: `graph-step-${++keyIndex}`, connectedAfter: false, role, label: '', host_id: null, endpoint_id: null,
-    address: '', domain: '', port: null, protocol: null, panel_id: null, aliases: '', notes: '',
+    address: '', domain: '', port: null, protocol_type: '', transport: null, panel_id: null, panel_name: '', aliases: '', notes: '',
   }
 }
 
@@ -85,8 +85,8 @@ function addOutput() {
   const landings = steps.value.map((step, index) => step.role === 'landing' ? index : -1).filter((index) => index >= 0)
   splitOutputs.value.push({
     key: `graph-output-${++keyIndex}`, landing_position: landings.length === 1 ? landings[0] : null,
-    label: '', host_id: null, endpoint_id: null, address: '', domain: '', port: null, protocol: null,
-    panel_id: null, aliases: '', notes: '',
+    label: '', host_id: null, endpoint_id: null, address: '', domain: '', port: null, protocol_type: '', transport: null,
+    panel_id: null, panel_name: '', aliases: '', notes: '',
   })
 }
 
@@ -116,10 +116,10 @@ function chooseEndpoint(endpointId: string) {
   selected.value.label = endpoint.host_name || endpoint.host?.name || selected.value.label
   selected.value.address = endpoint.host?.address || selected.value.address
   selected.value.port = endpoint.port
-  selected.value.protocol = endpoint.protocol as BuilderStep['protocol']
+  selected.value.transport = endpoint.protocol === 'tcp' ? 'TCP' : endpoint.protocol === 'tcp_udp' ? 'TCP+UDP' : endpoint.protocol
   selected.value.panel_id = endpoint.panel_id || null
+  selected.value.panel_name = endpoint.panel_name || ''
   selected.value.aliases = endpoint.host?.aliases || selected.value.aliases
-  selected.value.notes = endpoint.notes || selected.value.notes
 }
 
 function chooseOutputEndpoint(output: BuilderOutput, endpointId: string) {
@@ -131,10 +131,10 @@ function chooseOutputEndpoint(output: BuilderOutput, endpointId: string) {
   output.label = endpoint.host_name || endpoint.host?.name || output.label
   output.address = endpoint.host?.address || output.address
   output.port = endpoint.port
-  output.protocol = endpoint.protocol as BuilderOutput['protocol']
+  output.transport = endpoint.protocol === 'tcp' ? 'TCP' : endpoint.protocol === 'tcp_udp' ? 'TCP+UDP' : endpoint.protocol
   output.panel_id = endpoint.panel_id || null
+  output.panel_name = endpoint.panel_name || ''
   output.aliases = endpoint.host?.aliases || output.aliases
-  output.notes = endpoint.notes || output.notes
 }
 
 function removeSelected() {
@@ -253,15 +253,16 @@ onMounted(async () => {
           </template>
           <template v-else>
             <section class="graph-route-meta"><strong>业务线路信息</strong><label><span>线路名称 *</span><input v-model="form.name" placeholder="例如：示例用户甲 · 示例出口 A" /></label><div><label><span>状态</span><select v-model="form.status"><option value="active">使用中</option><option value="standby">备用</option><option value="inactive">停用</option></select></label><label><span>到期时间</span><input v-model="form.expires_on" type="date" /></label></div><label><span>标签</span><input v-model="form.tags" placeholder="逗号分隔" /></label><label><span>来源</span><input v-model="form.source" /></label><label><span>线路备注</span><textarea v-model="form.notes"></textarea></label><div v-if="people.length" class="graph-person-picker"><span>使用者</span><label v-for="person in people" :key="person.id"><input v-model="form.person_ids" type="checkbox" :value="person.id" />{{ person.name }}</label></div><label><span>快速新增使用者</span><input v-model="form.new_person_names" placeholder="多个名称用逗号分隔" /></label></section>
-            <section class="graph-route-meta graph-split-config"><div class="graph-split-heading"><strong>分流配置</strong><button class="button secondary small" type="button" @click="addOutput"><Plus :size="13" />添加出口</button></div><label><span>分流模式</span><select v-model="form.split_mode"><option value="">未配置</option><option value="ai">AI 分流</option><option value="full_proxy">全流量分流（链式代理）</option></select></label><p v-if="!splitOutputs.length" class="split-config-empty">分流出口独立于基础链路。</p><article v-for="(output, outputIndex) in splitOutputs" :key="output.key" class="graph-split-output"><header><strong>分流出口 {{ outputIndex + 1 }}</strong><button type="button" title="删除分流出口" @click="splitOutputs.splice(outputIndex, 1)"><Trash2 :size="13" /></button></header><label v-if="steps.some((step) => step.role === 'landing')"><span>归属落地入口</span><select v-model.number="output.landing_position"><option :value="null">未指定</option><option v-for="(step, stepIndex) in steps" v-show="step.role === 'landing'" :key="step.key" :value="stepIndex">{{ step.label || `落地节点 ${stepIndex + 1}` }}</option></select></label><label><span>引用已有端口（可选）</span><select :value="output.endpoint_id || ''" @change="chooseOutputEndpoint(output, ($event.target as HTMLSelectElement).value)"><option value="">不引用</option><option v-for="endpoint in endpoints" :key="endpoint.id" :value="endpoint.id">{{ endpoint.host_name }}{{ endpoint.port == null ? '' : `:${endpoint.port}` }}</option></select></label><label><span>出口名称 *</span><input v-model="output.label" /></label><label><span>IP / 地址</span><input v-model="output.address" /></label><label><span>域名</span><input v-model="output.domain" /></label><label><span>端口</span><input v-model.number="output.port" type="number" min="1" max="65535" /></label><label><span>协议</span><select v-model="output.protocol"><option :value="null">未记录</option><option value="tcp">TCP</option><option value="udp">UDP</option><option value="tcp_udp">TCP + UDP</option></select></label><label><span>来源面板</span><select v-model="output.panel_id"><option :value="null">未关联</option><option v-for="panel in panels" :key="panel.id" :value="panel.id">{{ panel.name }}</option></select></label><label><span>别名</span><input v-model="output.aliases" /></label><label><span>备注</span><textarea v-model="output.notes"></textarea></label></article></section>
+            <section class="graph-route-meta graph-split-config"><div class="graph-split-heading"><strong>分流配置</strong><button class="button secondary small" type="button" @click="addOutput"><Plus :size="13" />添加出口</button></div><label><span>分流模式</span><select v-model="form.split_mode"><option value="">未配置</option><option value="ai">AI 分流</option><option value="full_proxy">全流量分流（链式代理）</option></select></label><p v-if="!splitOutputs.length" class="split-config-empty">分流出口独立于基础链路。</p><article v-for="(output, outputIndex) in splitOutputs" :key="output.key" class="graph-split-output"><header><strong>分流出口 {{ outputIndex + 1 }}</strong><button type="button" title="删除分流出口" @click="splitOutputs.splice(outputIndex, 1)"><Trash2 :size="13" /></button></header><label v-if="steps.some((step) => step.role === 'landing')"><span>归属落地入口</span><select v-model.number="output.landing_position"><option :value="null">未指定</option><option v-for="(step, stepIndex) in steps" v-show="step.role === 'landing'" :key="step.key" :value="stepIndex">{{ step.label || `落地节点 ${stepIndex + 1}` }}</option></select></label><label><span>引用已有端口（可选）</span><select :value="output.endpoint_id || ''" @change="chooseOutputEndpoint(output, ($event.target as HTMLSelectElement).value)"><option value="">不引用</option><option v-for="endpoint in endpoints" :key="endpoint.id" :value="endpoint.id">{{ endpoint.host_name }}{{ endpoint.port == null ? '' : `:${endpoint.port}` }}</option></select></label><label><span>出口名称 *</span><input v-model="output.label" /></label><label><span>IP / 地址</span><input v-model="output.address" /></label><label><span>域名</span><input v-model="output.domain" /></label><label><span>端口</span><input v-model.number="output.port" type="number" min="1" max="65535" /></label><label><span>协议 / 转发类型</span><input v-model="output.protocol_type" placeholder="可自由填写" /></label><label><span>传输方式</span><select v-model="output.transport"><option :value="null">未记录</option><option value="TCP">TCP</option><option value="TCP+UDP">TCP+UDP</option></select></label><label><span>来源面板</span><input v-model="output.panel_name" list="graph-panel-suggestions" placeholder="可自由填写" /></label><label><span>别名</span><input v-model="output.aliases" /></label><label><span>备注</span><textarea v-model="output.notes"></textarea></label></article></section>
 
-            <section v-if="selected" class="graph-builder-node"><div class="inspector-title-row"><span class="role-badge">{{ roleLabels[selected.role] }}</span><div><button type="button" :disabled="selectedIndex <= 0" title="上移节点" @click="moveSelected(-1)"><ArrowUp :size="14" /></button><button type="button" :disabled="selectedIndex >= steps.length - 1" title="下移节点" @click="moveSelected(1)"><ArrowDown :size="14" /></button><button class="danger-icon" type="button" title="删除节点" @click="removeSelected"><Trash2 :size="14" /></button></div></div><label><span>引用已有端口（可选）</span><select :value="selected.endpoint_id || ''" @change="chooseEndpoint(($event.target as HTMLSelectElement).value)"><option value="">不引用，使用线路专属信息</option><option v-for="endpoint in endpoints" :key="endpoint.id" :value="endpoint.id">{{ endpoint.host_name }}{{ endpoint.port == null ? '' : `:${endpoint.port}` }}</option></select></label><label><span>角色</span><select v-model="selected.role"><option v-for="role in roleOptions" :key="role.value" :value="role.value">{{ role.label }}</option></select></label><label><span>名称 *</span><input v-model="selected.label" /></label><label><span>IP / 地址</span><input v-model="selected.address" /></label><label><span>域名</span><input v-model="selected.domain" /></label><label><span>端口</span><input v-model.number="selected.port" type="number" min="1" max="65535" /></label><label><span>协议</span><select v-model="selected.protocol"><option :value="null">未记录</option><option value="tcp">TCP</option><option value="udp">UDP</option><option value="tcp_udp">TCP + UDP</option></select></label><label><span>来源面板</span><select v-model="selected.panel_id"><option :value="null">未关联</option><option v-for="panel in panels" :key="panel.id" :value="panel.id">{{ panel.name }}</option></select></label><label><span>别名</span><input v-model="selected.aliases" /></label><label><span>备注</span><textarea v-model="selected.notes"></textarea></label><div v-if="selectedIndex < steps.length - 1" class="graph-connect-control"><span>下游：{{ steps[selectedIndex + 1].label || '未命名节点' }}</span><button v-if="!selected.connectedAfter" class="button primary" type="button" @click="connectDownstream(true)"><Link2 :size="14" />建立连线</button><button v-else class="button secondary" type="button" @click="connectDownstream(false)"><Link2Off :size="14" />删除连线</button></div></section>
+            <section v-if="selected" class="graph-builder-node"><div class="inspector-title-row"><span class="role-badge">{{ roleLabels[selected.role] }}</span><div><button type="button" :disabled="selectedIndex <= 0" title="上移节点" @click="moveSelected(-1)"><ArrowUp :size="14" /></button><button type="button" :disabled="selectedIndex >= steps.length - 1" title="下移节点" @click="moveSelected(1)"><ArrowDown :size="14" /></button><button class="danger-icon" type="button" title="删除节点" @click="removeSelected"><Trash2 :size="14" /></button></div></div><label><span>引用已有端口（可选）</span><select :value="selected.endpoint_id || ''" @change="chooseEndpoint(($event.target as HTMLSelectElement).value)"><option value="">不引用，使用线路专属信息</option><option v-for="endpoint in endpoints" :key="endpoint.id" :value="endpoint.id">{{ endpoint.host_name }}{{ endpoint.port == null ? '' : `:${endpoint.port}` }}</option></select></label><label><span>角色</span><select v-model="selected.role"><option v-for="role in roleOptions" :key="role.value" :value="role.value">{{ role.label }}</option></select></label><label><span>名称 *</span><input v-model="selected.label" /></label><label><span>IP / 地址</span><input v-model="selected.address" /></label><label><span>域名</span><input v-model="selected.domain" /></label><label><span>端口</span><input v-model.number="selected.port" type="number" min="1" max="65535" /></label><label><span>协议 / 转发类型</span><input v-model="selected.protocol_type" placeholder="可自由填写" /></label><label><span>传输方式</span><select v-model="selected.transport"><option :value="null">未记录</option><option value="TCP">TCP</option><option value="TCP+UDP">TCP+UDP</option></select></label><label><span>来源面板</span><input v-model="selected.panel_name" list="graph-panel-suggestions" placeholder="可自由填写" /></label><label><span>别名</span><input v-model="selected.aliases" /></label><label><span>备注</span><textarea v-model="selected.notes"></textarea></label><div v-if="selectedIndex < steps.length - 1" class="graph-connect-control"><span>下游：{{ steps[selectedIndex + 1].label || '未命名节点' }}</span><button v-if="!selected.connectedAfter" class="button primary" type="button" @click="connectDownstream(true)"><Link2 :size="14" />建立连线</button><button v-else class="button secondary" type="button" @click="connectDownstream(false)"><Link2Off :size="14" />删除连线</button></div></section>
             <section v-else class="graph-builder-placeholder"><strong>选择或添加节点</strong><span>节点属性会在这里编辑。</span></section>
             <p v-if="error" class="form-error">{{ error }}</p>
             <button class="button primary wide graph-preview-button" type="button" @click="preview"><Eye :size="15" />预览并检查</button>
           </template>
         </aside>
       </div>
+      <datalist id="graph-panel-suggestions"><option v-for="panel in panels" :key="panel.id" :value="panel.name" /></datalist>
     </section>
   </div>
 </template>

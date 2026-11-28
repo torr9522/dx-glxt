@@ -390,7 +390,7 @@ def test_schema_v2_migration_preserves_old_endpoint_rows(tmp_path: Path):
         assert migrated.exec_driver_sql("SELECT COUNT(*) FROM endpoints").scalar_one() == 1
         assert migrated.exec_driver_sql("PRAGMA integrity_check").scalar_one() == "ok"
         assert migrated.exec_driver_sql("PRAGMA foreign_key_check").all() == []
-        assert migrated.exec_driver_sql("SELECT MAX(version) FROM schema_migrations").scalar_one() == 4
+        assert migrated.exec_driver_sql("SELECT MAX(version) FROM schema_migrations").scalar_one() == 5
 
 
 def business_payload(name: str, person: str, expiry: str, note: str = ""):
@@ -406,12 +406,12 @@ def business_payload(name: str, person: str, expiry: str, note: str = ""):
         "person_ids": [],
         "new_person_names": [person],
         "steps": [
-            {"role": "entry", "label": "示例入口", "address": "192.0.2.10", "port": 18080, "protocol": "tcp_udp"},
+            {"role": "entry", "label": "示例入口", "address": "192.0.2.10", "port": 18080, "protocol_type": "GOST 多端口", "transport": "TCP+UDP", "panel_name": "自有面板 A"},
             {"role": "ix", "label": "示例交换点 B", "domain": "qix.example.test", "port": None, "aliases": "前海中转"},
-            {"role": "landing", "label": "示例落地 E", "address": "198.51.100.20", "port": 443, "protocol": "tcp"},
+            {"role": "landing", "label": "示例落地 E", "address": "198.51.100.20", "port": 443, "protocol_type": "Shadowsocks", "transport": "TCP"},
         ],
         "split_outputs": [
-            {"landing_position": 2, "label": "示例出口 A", "address": "203.0.113.30", "port": 8443, "protocol": "tcp", "notes": "最终出口"},
+            {"landing_position": 2, "label": "示例出口 A", "address": "203.0.113.30", "port": 8443, "protocol_type": "SOCKS5", "transport": "TCP", "panel_name": "N5-UI", "notes": "最终出口"},
         ],
     }
 
@@ -435,12 +435,12 @@ def test_business_route_list_empty_and_response_contract(client: TestClient):
     }
     assert set(item["steps"][0]) == {
         "id", "position", "role", "role_label", "label", "host_id", "endpoint_id", "address",
-        "domain", "port", "protocol", "panel_id", "panel_name", "aliases", "notes", "asset_linked",
+        "domain", "port", "protocol_type", "transport", "panel_id", "panel_name", "aliases", "notes", "asset_linked",
     }
     assert set(item["people"][0]) == {"id", "name", "notes"}
     assert set(item["split_outputs"][0]) == {
         "id", "position", "landing_position", "label", "host_id", "endpoint_id", "address",
-        "domain", "port", "protocol", "panel_id", "panel_name", "aliases", "notes", "asset_linked",
+        "domain", "port", "protocol_type", "transport", "panel_id", "panel_name", "aliases", "notes", "asset_linked",
     }
     assert len(item["steps"]) == 3 and len(item["split_outputs"]) == 1
 
@@ -537,6 +537,11 @@ def test_business_routes_keep_same_path_records_independent_and_searchable(clien
         ("203.0.113.30", "分流出口 IP/地址"),
         ("line.example.test", "补充信息 · 业务域名"),
         ("最终出口", "分流出口备注"),
+        ("GOST 多端口", "前置协议 / 转发类型"),
+        ("TCP%2BUDP", "前置传输方式"),
+        ("自有面板 A", "前置面板"),
+        ("SOCKS5", "分流出口协议 / 转发类型"),
+        ("N5-UI", "分流出口面板"),
     ):
         result = get_json(client, f"/api/business-routes/search/all?q={query}")
         assert result["results"], query
@@ -614,6 +619,11 @@ def test_business_route_backup_round_trip_preserves_steps_people_and_optional_fi
     assert route["people"][0]["name"] == "E2E_TEST 往返用户"
     assert route["steps"][1]["port"] is None
     assert route["split_outputs"][0]["label"] == "示例出口 A"
+    assert route["steps"][0]["protocol_type"] == "GOST 多端口"
+    assert route["steps"][0]["transport"] == "TCP+UDP"
+    assert route["steps"][0]["panel_name"] == "自有面板 A"
+    assert route["split_outputs"][0]["protocol_type"] == "SOCKS5"
+    assert route["split_outputs"][0]["notes"] == "最终出口"
     assert route["extra"]["业务域名"] == "line.example.test"
 
 
@@ -626,7 +636,7 @@ def test_schema_v3_migration_backfills_ordered_steps_and_people(tmp_path: Path):
     migration_engine = create_engine(f"sqlite:///{database}")
     run_migrations(migration_engine)
     with migration_engine.connect() as migrated:
-        assert migrated.exec_driver_sql("SELECT MAX(version) FROM schema_migrations").scalar_one() == 4
+        assert migrated.exec_driver_sql("SELECT MAX(version) FROM schema_migrations").scalar_one() == 5
         route_count = migrated.exec_driver_sql("SELECT COUNT(*) FROM routes").scalar_one()
         assert migrated.exec_driver_sql("SELECT COUNT(DISTINCT route_id) FROM route_steps").scalar_one() == route_count
         assert migrated.exec_driver_sql("SELECT COUNT(*) FROM route_people").scalar_one() >= 1
@@ -650,15 +660,59 @@ def test_schema_v4_migration_separates_explicit_exit_steps(tmp_path: Path):
         for position, role, label in ((0, "entry", "入口"), (1, "ix", "IX"), (2, "landing", "落地"), (3, "exit", "出口")):
             connection.exec_driver_sql(
                 """INSERT INTO route_steps
-                (id,route_id,position,role,label,host_id,endpoint_id,address,domain,port,protocol,panel_id,aliases,notes,created_at,updated_at)
-                VALUES (?,?,?, ?,?,NULL,NULL,'','',NULL,NULL,NULL,'','',CURRENT_TIMESTAMP,CURRENT_TIMESTAMP)""",
+                (id,route_id,position,role,label,host_id,endpoint_id,address,domain,port,protocol,panel_id,protocol_type,transport,panel_name,aliases,notes,created_at,updated_at)
+                VALUES (?,?,?, ?,?,NULL,NULL,'','',NULL,NULL,NULL,'',NULL,'','','',CURRENT_TIMESTAMP,CURRENT_TIMESTAMP)""",
                 (f"step-{position}", "route-v4", position, role, label),
             )
     run_migrations(migration_engine)
     with migration_engine.connect() as migrated:
-        assert migrated.exec_driver_sql("SELECT MAX(version) FROM schema_migrations").scalar_one() == 4
+        assert migrated.exec_driver_sql("SELECT MAX(version) FROM schema_migrations").scalar_one() == 5
         assert migrated.exec_driver_sql("SELECT role FROM route_steps ORDER BY position").scalars().all() == ["entry", "ix", "landing"]
         output = migrated.exec_driver_sql("SELECT id, landing_position, label FROM route_split_outputs").one()
         assert tuple(output) == ("step-3", 2, "出口")
+        assert migrated.exec_driver_sql("PRAGMA integrity_check").scalar_one() == "ok"
+        assert migrated.exec_driver_sql("PRAGMA foreign_key_check").all() == []
+
+
+def test_schema_v5_migration_separates_protocol_transport_panel_and_user_notes(tmp_path: Path):
+    database = tmp_path / "schema4-route-fields.sqlite3"
+    connection = sqlite3.connect(database)
+    connection.executescript(
+        """
+        PRAGMA foreign_keys=ON;
+        CREATE TABLE schema_migrations (version INTEGER PRIMARY KEY, applied_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP);
+        INSERT INTO schema_migrations(version) VALUES (4);
+        CREATE TABLE panels (id VARCHAR(36) PRIMARY KEY, name VARCHAR(160) NOT NULL);
+        INSERT INTO panels(id,name) VALUES ('panel-1','旧面板');
+        CREATE TABLE route_steps (
+          id VARCHAR(36) PRIMARY KEY, protocol VARCHAR(16), panel_id VARCHAR(36), notes TEXT NOT NULL DEFAULT ''
+        );
+        CREATE TABLE route_split_outputs (
+          id VARCHAR(36) PRIMARY KEY, protocol VARCHAR(16), panel_id VARCHAR(36), notes TEXT NOT NULL DEFAULT ''
+        );
+        INSERT INTO route_steps VALUES ('exact','tcp_udp','panel-1','协议：shadowsocks');
+        INSERT INTO route_steps VALUES ('mixed','tcp',NULL,'用户说明\n协议：VLESS');
+        INSERT INTO route_split_outputs VALUES ('unknown','quic',NULL,'协议：自定义协议');
+        """
+    )
+    connection.commit()
+    connection.close()
+
+    migration_engine = create_engine(f"sqlite:///{database}")
+    run_migrations(migration_engine)
+    with migration_engine.connect() as migrated:
+        exact = migrated.exec_driver_sql(
+            "SELECT protocol_type, transport, panel_name, notes FROM route_steps WHERE id='exact'"
+        ).one()
+        assert tuple(exact) == ("shadowsocks", "TCP+UDP", "旧面板", "")
+        mixed = migrated.exec_driver_sql(
+            "SELECT protocol_type, transport, notes FROM route_steps WHERE id='mixed'"
+        ).one()
+        assert tuple(mixed) == ("", "TCP", "用户说明\n协议：VLESS")
+        unknown = migrated.exec_driver_sql(
+            "SELECT protocol_type, transport, notes FROM route_split_outputs WHERE id='unknown'"
+        ).one()
+        assert tuple(unknown) == ("自定义协议", "quic", "")
+        assert migrated.exec_driver_sql("SELECT MAX(version) FROM schema_migrations").scalar_one() == 5
         assert migrated.exec_driver_sql("PRAGMA integrity_check").scalar_one() == "ok"
         assert migrated.exec_driver_sql("PRAGMA foreign_key_check").all() == []

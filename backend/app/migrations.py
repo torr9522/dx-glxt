@@ -1,9 +1,10 @@
+import re
 import uuid
 
 from sqlalchemy import Engine
 
 
-SCHEMA_VERSION = 4
+SCHEMA_VERSION = 5
 
 
 def run_migrations(engine: Engine) -> None:
@@ -273,5 +274,49 @@ def run_migrations(engine: Engine) -> None:
             violations = cursor.execute("PRAGMA foreign_key_check").fetchall()
             if violations:
                 raise RuntimeError(f"Foreign key check failed after split output migration: {violations[:3]}")
+        if current < 5:
+            for table in ("route_steps", "route_split_outputs"):
+                exists = cursor.execute(
+                    "SELECT 1 FROM sqlite_master WHERE type='table' AND name=?", (table,)
+                ).fetchone()
+                if not exists:
+                    continue
+                columns = {row[1] for row in cursor.execute(f"PRAGMA table_info({table})").fetchall()}
+                for name, definition in (
+                    ("protocol_type", "VARCHAR(160) NOT NULL DEFAULT ''"),
+                    ("transport", "VARCHAR(32)"),
+                    ("panel_name", "VARCHAR(160) NOT NULL DEFAULT ''"),
+                ):
+                    if name not in columns:
+                        cursor.execute(f"ALTER TABLE {table} ADD COLUMN {name} {definition}")
+                cursor.execute(
+                    f"""UPDATE {table}
+                    SET transport=CASE protocol
+                        WHEN 'tcp' THEN 'TCP'
+                        WHEN 'tcp_udp' THEN 'TCP+UDP'
+                        ELSE protocol
+                    END
+                    WHERE transport IS NULL AND protocol IS NOT NULL"""
+                )
+                cursor.execute(
+                    f"""UPDATE {table}
+                    SET panel_name=COALESCE((SELECT name FROM panels WHERE panels.id={table}.panel_id), '')
+                    WHERE panel_name='' AND panel_id IS NOT NULL"""
+                )
+                note_rows = cursor.execute(
+                    f"SELECT id, notes, protocol_type FROM {table} WHERE notes!=''"
+                ).fetchall()
+                for row_id, notes, protocol_type in note_rows:
+                    match = re.fullmatch(r"协议：([^\r\n]+)", notes.strip())
+                    if match and not protocol_type:
+                        cursor.execute(
+                            f"UPDATE {table} SET protocol_type=?, notes='' WHERE id=?",
+                            (match.group(1).strip(), row_id),
+                        )
+            cursor.execute("INSERT OR IGNORE INTO schema_migrations(version) VALUES (5)")
+            connection.commit()
+            violations = cursor.execute("PRAGMA foreign_key_check").fetchall()
+            if violations:
+                raise RuntimeError(f"Foreign key check failed after route field migration: {violations[:3]}")
     finally:
         connection.close()

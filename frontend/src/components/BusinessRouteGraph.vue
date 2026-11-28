@@ -9,7 +9,7 @@ const props = defineProps<{ route: BusinessRoute }>()
 const emit = defineEmits<{ close: []; edit: []; saved: [route: BusinessRoute] }>()
 const localRoute = ref(props.route)
 const selectedId = ref(props.route.steps[0]?.id || '')
-type EditableField = 'asset' | 'role' | 'label' | 'address' | 'domain' | 'port' | 'protocol' | 'panel_id' | 'aliases' | 'notes'
+type EditableField = 'asset' | 'role' | 'label' | 'address' | 'domain' | 'port' | 'protocol_type' | 'transport' | 'panel_name' | 'aliases' | 'notes'
 const editingField = ref<EditableField | null>(null)
 const draftValue = ref('')
 const editorControl = ref<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement | null>(null)
@@ -45,14 +45,14 @@ const hasUnsavedChange = computed(() => editingField.value !== null && draftValu
 const nodes = computed<Endpoint[]>(() => [
   ...localRoute.value.steps.map((step, index) => ({
     id: `route-graph-step-${index}`, host_id: step.host_id || undefined, host_name: step.label,
-    port: step.port, protocol: step.protocol, purpose: step.role_label, service_name: '',
+    port: step.port, protocol: step.transport, purpose: step.role_label, service_name: '',
     panel_id: step.panel_id, panel_name: step.panel_name, notes: step.notes, status: 'active',
     split_mode: null, is_demo: localRoute.value.is_demo,
     host: { id: step.host_id || step.id, name: step.label, address: step.address || step.domain, region: '', role: step.role },
   })),
   ...localRoute.value.split_outputs.map((output, index) => ({
     id: `route-graph-output-${index}`, host_id: output.host_id || undefined, host_name: output.label,
-    port: output.port, protocol: output.protocol, purpose: '分流出口', service_name: '',
+    port: output.port, protocol: output.transport, purpose: '分流出口', service_name: '',
     panel_id: output.panel_id, panel_name: output.panel_name, notes: output.notes, status: 'active',
     split_mode: localRoute.value.split_mode, is_demo: localRoute.value.is_demo,
     host: { id: output.host_id || output.id, name: output.label, address: output.address || output.domain, region: '', role: 'exit' },
@@ -78,8 +78,9 @@ const edges = computed<Connection[]>(() => [
 function stepInput(step: BusinessRouteStep): BusinessRouteStepInput {
   return {
     role: step.role, label: step.label, host_id: step.host_id || null, endpoint_id: step.endpoint_id || null,
-    address: step.address, domain: step.domain, port: step.port, protocol: step.protocol,
-    panel_id: step.panel_id || null, aliases: step.aliases, notes: step.notes,
+    address: step.address, domain: step.domain, port: step.port, protocol_type: step.protocol_type,
+    transport: step.transport, panel_id: step.panel_id || null, panel_name: step.panel_name,
+    aliases: step.aliases, notes: step.notes,
   }
 }
 
@@ -87,7 +88,8 @@ function outputInput(output: BusinessRouteSplitOutput): BusinessRouteSplitOutput
   return {
     landing_position: output.landing_position, label: output.label, host_id: output.host_id || null,
     endpoint_id: output.endpoint_id || null, address: output.address, domain: output.domain, port: output.port,
-    protocol: output.protocol, panel_id: output.panel_id || null, aliases: output.aliases, notes: output.notes,
+    protocol_type: output.protocol_type, transport: output.transport, panel_id: output.panel_id || null,
+    panel_name: output.panel_name, aliases: output.aliases, notes: output.notes,
   }
 }
 
@@ -219,13 +221,14 @@ async function saveField() {
       input.label = endpoint.host_name || endpoint.host?.name || input.label
       input.address = endpoint.host?.address || input.address
       input.port = endpoint.port
-      input.protocol = endpoint.protocol as BusinessRouteStepInput['protocol']
+      input.transport = endpoint.protocol === 'tcp' ? 'TCP' : endpoint.protocol === 'tcp_udp' ? 'TCP+UDP' : endpoint.protocol
       input.panel_id = endpoint.panel_id || null
+      input.panel_name = endpoint.panel_name || ''
       input.aliases = endpoint.host?.aliases || input.aliases
-      input.notes = endpoint.notes || input.notes
     }
-  } else if (field === 'protocol') input.protocol = (draft || null) as BusinessRouteStepInput['protocol']
-  else if (field === 'panel_id') input.panel_id = draft || null
+  } else if (field === 'transport') input.transport = draft || null
+  else if (field === 'protocol_type') input.protocol_type = draft.trim()
+  else if (field === 'panel_name') input.panel_name = draft.trim()
   else if (field === 'role' && selectedStep.value) (input as BusinessRouteStepInput).role = draft as BusinessRouteStepInput['role']
   else (input as unknown as Record<string, unknown>)[field] = field === 'label' ? draft.trim() : draft
 
@@ -277,8 +280,9 @@ onUnmounted(() => window.removeEventListener('keydown', onKey))
               <div><dt>IP / 地址</dt><dd v-if="editingField === 'address'" class="inline-field-editor"><input ref="editorControl" v-model="draftValue" aria-label="IP / 地址" maxlength="255" @keydown.enter.prevent="saveField" /><span><button type="button" :disabled="saving" @click="cancelFieldEdit"><X :size="13" />取消</button><button type="button" :disabled="saving" @click="saveField"><Check :size="13" />保存</button></span></dd><dd v-else><button class="editable-field-value" type="button" @click="beginFieldEdit('address')">{{ selected.address || '未记录' }}</button></dd></div>
               <div><dt>域名</dt><dd v-if="editingField === 'domain'" class="inline-field-editor"><input ref="editorControl" v-model="draftValue" aria-label="域名" maxlength="255" @keydown.enter.prevent="saveField" /><span><button type="button" :disabled="saving" @click="cancelFieldEdit"><X :size="13" />取消</button><button type="button" :disabled="saving" @click="saveField"><Check :size="13" />保存</button></span></dd><dd v-else><button class="editable-field-value" type="button" @click="beginFieldEdit('domain')">{{ selected.domain || '未记录' }}</button></dd></div>
               <div><dt>端口</dt><dd v-if="editingField === 'port'" class="inline-field-editor"><input ref="editorControl" v-model="draftValue" aria-label="端口" inputmode="numeric" pattern="[0-9]*" @keydown.enter.prevent="saveField" /><span><button type="button" :disabled="saving" @click="cancelFieldEdit"><X :size="13" />取消</button><button type="button" :disabled="saving" @click="saveField"><Check :size="13" />保存</button></span></dd><dd v-else><button class="editable-field-value" type="button" @click="beginFieldEdit('port')">{{ selected.port ?? '未记录' }}</button></dd></div>
-              <div><dt>协议</dt><dd v-if="editingField === 'protocol'" class="inline-field-editor"><select ref="editorControl" v-model="draftValue" aria-label="协议" @keydown.enter.prevent="saveField"><option value="">未记录</option><option value="tcp">TCP</option><option value="udp">UDP</option><option value="tcp_udp">TCP + UDP</option></select><span><button type="button" :disabled="saving" @click="cancelFieldEdit"><X :size="13" />取消</button><button type="button" :disabled="saving" @click="saveField"><Check :size="13" />保存</button></span></dd><dd v-else><button class="editable-field-value" type="button" @click="beginFieldEdit('protocol')">{{ selected.protocol || '未记录' }}</button></dd></div>
-              <div><dt>面板</dt><dd v-if="editingField === 'panel_id'" class="inline-field-editor"><select ref="editorControl" v-model="draftValue" aria-label="来源面板" @keydown.enter.prevent="saveField"><option value="">未关联</option><option v-for="panel in panels" :key="panel.id" :value="panel.id">{{ panel.name }}</option></select><span><button type="button" :disabled="saving" @click="cancelFieldEdit"><X :size="13" />取消</button><button type="button" :disabled="saving" @click="saveField"><Check :size="13" />保存</button></span></dd><dd v-else><button class="editable-field-value" type="button" @click="beginFieldEdit('panel_id')">{{ selected.panel_name || '未关联' }}</button></dd></div>
+              <div><dt>协议 / 转发类型</dt><dd v-if="editingField === 'protocol_type'" class="inline-field-editor"><input ref="editorControl" v-model="draftValue" aria-label="协议 / 转发类型" maxlength="160" @keydown.enter.prevent="saveField" /><span><button type="button" :disabled="saving" @click="cancelFieldEdit"><X :size="13" />取消</button><button type="button" :disabled="saving" @click="saveField"><Check :size="13" />保存</button></span></dd><dd v-else><button class="editable-field-value" type="button" @click="beginFieldEdit('protocol_type')">{{ selected.protocol_type || '未记录' }}</button></dd></div>
+              <div><dt>传输方式</dt><dd v-if="editingField === 'transport'" class="inline-field-editor"><select ref="editorControl" v-model="draftValue" aria-label="传输方式" @keydown.enter.prevent="saveField"><option value="">未记录</option><option value="TCP">TCP</option><option value="TCP+UDP">TCP+UDP</option></select><span><button type="button" :disabled="saving" @click="cancelFieldEdit"><X :size="13" />取消</button><button type="button" :disabled="saving" @click="saveField"><Check :size="13" />保存</button></span></dd><dd v-else><button class="editable-field-value" type="button" @click="beginFieldEdit('transport')">{{ selected.transport || '未记录' }}</button></dd></div>
+              <div><dt>面板</dt><dd v-if="editingField === 'panel_name'" class="inline-field-editor"><input ref="editorControl" v-model="draftValue" aria-label="来源面板" list="graph-inspector-panel-suggestions" maxlength="160" @keydown.enter.prevent="saveField" /><span><button type="button" :disabled="saving" @click="cancelFieldEdit"><X :size="13" />取消</button><button type="button" :disabled="saving" @click="saveField"><Check :size="13" />保存</button></span></dd><dd v-else><button class="editable-field-value" type="button" @click="beginFieldEdit('panel_name')">{{ selected.panel_name || '未记录' }}</button></dd></div>
               <div><dt>别名</dt><dd v-if="editingField === 'aliases'" class="inline-field-editor"><input ref="editorControl" v-model="draftValue" aria-label="别名" @keydown.enter.prevent="saveField" /><span><button type="button" :disabled="saving" @click="cancelFieldEdit"><X :size="13" />取消</button><button type="button" :disabled="saving" @click="saveField"><Check :size="13" />保存</button></span></dd><dd v-else><button class="editable-field-value" type="button" @click="beginFieldEdit('aliases')">{{ selected.aliases || '未记录' }}</button></dd></div>
               <div><dt>备注</dt><dd v-if="editingField === 'notes'" class="inline-field-editor"><textarea ref="editorControl" v-model="draftValue" aria-label="备注" @keydown.ctrl.enter.prevent="saveField"></textarea><span><button type="button" :disabled="saving" @click="cancelFieldEdit"><X :size="13" />取消</button><button type="button" :disabled="saving" @click="saveField"><Check :size="13" />保存</button></span></dd><dd v-else><button class="editable-field-value multiline" type="button" @click="beginFieldEdit('notes')">{{ selected.notes || '未记录' }}</button></dd></div>
               <div><dt>资产引用</dt><dd v-if="editingField === 'asset'" class="inline-field-editor"><select ref="editorControl" v-model="draftValue" aria-label="资产引用" @keydown.enter.prevent="saveField"><option value="">不引用，使用线路专属信息</option><option v-for="endpoint in endpoints" :key="endpoint.id" :value="endpoint.id">{{ endpoint.host_name }}{{ endpoint.port == null ? '' : `:${endpoint.port}` }}</option></select><span><button type="button" :disabled="saving" @click="cancelFieldEdit"><X :size="13" />取消</button><button type="button" :disabled="saving" @click="saveField"><Check :size="13" />保存</button></span></dd><dd v-else><button class="editable-field-value" type="button" @click="beginFieldEdit('asset')">{{ selected.asset_linked ? '已引用共享资产' : '线路专属信息' }}</button></dd></div>
@@ -288,6 +292,7 @@ onUnmounted(() => window.removeEventListener('keydown', onKey))
             <p v-if="error" class="form-error inline-field-error">{{ error }}</p>
           </template>
           <div v-else class="empty-state small-empty"><strong>点击节点查看详情</strong></div>
+          <datalist id="graph-inspector-panel-suggestions"><option v-for="panel in panels" :key="panel.id" :value="panel.name" /></datalist>
         </aside>
       </div>
     </section>
