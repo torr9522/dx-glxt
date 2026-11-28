@@ -1,19 +1,15 @@
 <script setup lang="ts">
 import { CalendarDays, ChevronDown, Edit3, Network, Trash2, UserRound } from 'lucide-vue-next'
 import type { BusinessRoute } from '../types'
-import BusinessRouteEditor from './BusinessRouteEditor.vue'
 
 defineProps<{
   route: BusinessRoute
   expanded: boolean
-  editing: boolean
   hits?: Array<{ field: string; value: string; step_id: string | null }>
 }>()
 const emit = defineEmits<{
   toggle: []
   edit: []
-  cancelEdit: []
-  saved: [route: BusinessRoute]
   delete: []
   graph: []
 }>()
@@ -37,9 +33,7 @@ function dateLabel(value: string | null) { return value || '未记录' }
     <div v-if="hits?.length" class="route-hit-row"><span>命中</span><b v-for="hit in hits" :key="`${hit.field}-${hit.value}`">{{ hit.field }} · {{ hit.value }}</b></div>
 
     <div v-if="expanded" class="route-expanded">
-      <BusinessRouteEditor v-if="editing" :route="route" @saved="emit('saved', $event)" @cancel="emit('cancelEdit')" />
-      <template v-else>
-        <div class="route-detail-toolbar"><div><strong>完整线路</strong><span>按实际业务顺序展示，空字段已隐藏</span></div><div><button class="button secondary small" type="button" @click="emit('graph')"><Network :size="14" />关系图</button><button class="button secondary small" type="button" @click="emit('edit')"><Edit3 :size="14" />编辑</button><button class="button danger small" type="button" @click="emit('delete')"><Trash2 :size="14" />删除</button></div></div>
+      <div class="route-detail-toolbar"><div><strong>完整线路</strong><span>按实际业务顺序展示，空字段已隐藏</span></div><div><button class="button secondary small" type="button" @click="emit('graph')"><Network :size="14" />关系图</button><button class="button secondary small" type="button" @click="emit('edit')"><Edit3 :size="14" />编辑</button><button class="button danger small" type="button" @click="emit('delete')"><Trash2 :size="14" />删除</button></div></div>
         <div class="ordered-route-path">
           <template v-for="(step, index) in route.steps" :key="step.id">
             <section class="route-step" :class="`role-${step.role}`">
@@ -66,8 +60,7 @@ function dateLabel(value: string | null) { return value || '未记录' }
           <div v-if="route.tags.length"><span><small>标签</small><strong>{{ route.tags.join('、') }}</strong></span></div>
           <div v-for="(value, key) in route.extra" :key="key"><span><small>{{ key }}</small><strong>{{ value }}</strong></span></div>
         </div>
-        <p v-if="route.notes" class="route-notes">{{ route.notes }}</p>
-      </template>
+      <p v-if="route.notes" class="route-notes">{{ route.notes }}</p>
     </div>
   </article>
 </template>

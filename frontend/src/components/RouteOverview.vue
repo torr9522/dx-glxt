@@ -24,8 +24,11 @@ const statusFilter = ref('all')
 const sortBy = ref('updated_desc')
 const viewMode = ref<'routes' | 'people'>('routes')
 const editingId = ref<string | null>(null)
+const editorDialog = ref<HTMLElement | null>(null)
+const editorCloseButton = ref<HTMLButtonElement | null>(null)
 const creationMode = ref<'choose' | 'form' | 'graph' | null>(null)
 const graphRoute = ref<BusinessRoute | null>(null)
+let editorTrigger: HTMLElement | null = null
 let routesController: AbortController | null = null
 let searchController: AbortController | null = null
 
@@ -33,6 +36,8 @@ const expandedId = computed(() => typeof currentRoute.query.route === 'string' ?
 const sourceRoutes = computed(() => submitted.value
   ? searchResult.value?.results.map((item) => item.route) || []
   : routes.value)
+const editingRoute = computed(() => routes.value.find((item) => item.id === editingId.value)
+  || (graphRoute.value?.id === editingId.value ? graphRoute.value : null))
 const filteredRoutes = computed(() => {
   const values = sourceRoutes.value.filter((item) => statusFilter.value === 'all' || item.status === statusFilter.value)
   return [...values].sort((left, right) => {
@@ -61,9 +66,26 @@ function updateRoute(saved: BusinessRoute) {
   const searchIndex = searchResult.value?.results.findIndex((item) => item.route.id === saved.id) ?? -1
   if (searchResult.value && searchIndex >= 0) searchResult.value.results[searchIndex].route = saved
   if (graphRoute.value?.id === saved.id) graphRoute.value = saved
-  editingId.value = null
   creationMode.value = null
-  void openRoute(saved.id, true)
+  if (index < 0) void openRoute(saved.id, true)
+}
+
+function openEditor(id: string) {
+  editorTrigger = document.activeElement instanceof HTMLElement ? document.activeElement : null
+  editingId.value = id
+  void nextTick(() => editorCloseButton.value?.focus())
+}
+
+function closeEditor() {
+  editingId.value = null
+  const trigger = editorTrigger
+  editorTrigger = null
+  void nextTick(() => trigger?.focus())
+}
+
+function finishEditor(saved: BusinessRoute) {
+  updateRoute(saved)
+  closeEditor()
 }
 
 async function loadRoutes() {
@@ -176,19 +198,27 @@ onDeactivated(saveScroll)
     <template v-else-if="viewMode === 'routes'">
       <div class="route-table-head"><span>线路名称</span><span>链路概要</span><span>分流出口</span><span>使用者</span><span>到期时间</span><span>状态</span></div>
       <div class="business-route-list">
-        <BusinessRouteRecord v-for="item in filteredRoutes" :key="item.id" :route="item" :hits="hitsFor(item.id)" :expanded="expandedId === item.id" :editing="editingId === item.id" @toggle="openRoute(item.id)" @edit="editingId = item.id" @cancel-edit="editingId = null" @saved="updateRoute" @delete="deleteRoute(item)" @graph="graphRoute = item" />
+        <BusinessRouteRecord v-for="item in filteredRoutes" :key="item.id" :route="item" :hits="hitsFor(item.id)" :expanded="expandedId === item.id" @toggle="openRoute(item.id)" @edit="openEditor(item.id)" @delete="deleteRoute(item)" @graph="graphRoute = item" />
       </div>
     </template>
 
     <div v-else class="person-route-groups">
       <section v-for="group in groups" :key="group.id" class="person-route-group">
         <header><span><UserRound :size="16" /></span><div><h2>{{ group.name }}</h2><p>{{ group.routes.length }} 条业务线路</p></div></header>
-        <div class="business-route-list compact-list"><BusinessRouteRecord v-for="item in group.routes" :key="`${group.id}-${item.id}`" :route="item" :hits="hitsFor(item.id)" :expanded="expandedId === item.id" :editing="editingId === item.id" @toggle="openRoute(item.id)" @edit="editingId = item.id" @cancel-edit="editingId = null" @saved="updateRoute" @delete="deleteRoute(item)" @graph="graphRoute = item" /></div>
+        <div class="business-route-list compact-list"><BusinessRouteRecord v-for="item in group.routes" :key="`${group.id}-${item.id}`" :route="item" :hits="hitsFor(item.id)" :expanded="expandedId === item.id" @toggle="openRoute(item.id)" @edit="openEditor(item.id)" @delete="deleteRoute(item)" @graph="graphRoute = item" /></div>
       </section>
     </div>
 
     <div v-if="creationMode === 'choose' || creationMode === 'form'" class="modal-backdrop route-editor-backdrop" role="presentation" @click.self="creationMode = null"><section :class="creationMode === 'choose' ? 'route-mode-modal' : 'route-editor-modal'" role="dialog" aria-modal="true" :aria-label="creationMode === 'choose' ? '选择新建线路方式' : '表单创建线路'"><header><div><h2>{{ creationMode === 'choose' ? '选择创建方式' : '表单创建线路' }}</h2><p>{{ creationMode === 'choose' ? '两种方式最终保存为同一份业务线路数据。' : '只填写当前知道的信息，保存前先预览。' }}</p></div><button class="icon-button" type="button" aria-label="关闭" @click="creationMode = null"><X :size="18" /></button></header><div v-if="creationMode === 'choose'" class="route-mode-options"><button type="button" @click="creationMode = 'form'"><span><FileText :size="24" /></span><strong>表单创建</strong><small>按字段填写，适合已经清楚整条线路的情况。</small></button><button type="button" @click="creationMode = 'graph'"><span><Network :size="24" /></span><strong>关系图创建</strong><small>逐个添加节点并明确建立相邻连接。</small></button></div><template v-else><button class="route-mode-back" type="button" @click="creationMode = 'choose'">返回方式选择</button><BusinessRouteEditor preview-required @saved="updateRoute" @cancel="creationMode = 'choose'" /></template></section></div>
     <BusinessRouteGraphCreator v-if="creationMode === 'graph'" @saved="updateRoute" @cancel="creationMode = null" @back="creationMode = 'choose'" />
-    <BusinessRouteGraph v-if="graphRoute" :route="graphRoute" @close="graphRoute = null" @edit="editingId = graphRoute?.id || null; graphRoute = null" @saved="updateRoute" />
+    <BusinessRouteGraph v-if="graphRoute" :route="graphRoute" @close="graphRoute = null" @edit="openEditor(graphRoute.id)" @saved="updateRoute" />
+    <Teleport to="body">
+      <div v-if="editingRoute" class="modal-backdrop route-editor-backdrop whole-route-editor-backdrop" role="presentation" @click.self="closeEditor" @keydown.esc.stop="closeEditor">
+        <section ref="editorDialog" class="route-editor-modal whole-route-editor-modal" role="dialog" aria-modal="true" :aria-label="`编辑完整线路：${editingRoute.name}`">
+          <header><div><h2>编辑完整线路</h2><p>{{ editingRoute.name }} · 修改后仍返回当前线路上下文</p></div><button ref="editorCloseButton" class="icon-button" type="button" aria-label="关闭完整线路编辑器" @click="closeEditor"><X :size="18" /></button></header>
+          <div class="route-editor-body"><BusinessRouteEditor :route="editingRoute" @saved="finishEditor" @cancel="closeEditor" /></div>
+        </section>
+      </div>
+    </Teleport>
   </section>
 </template>

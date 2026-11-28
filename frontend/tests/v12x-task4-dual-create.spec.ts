@@ -151,8 +151,10 @@ test.describe.serial('v1.2.x task 4 dual route creation', () => {
     let record = await searchAndOpen(page, formRouteName)
     await record.locator('.route-summary-row').click()
     await record.getByRole('button', { name: '编辑', exact: true }).click()
-    await record.getByLabel('线路备注').fill('E2E_TEST 表单线路经表单编辑')
-    await record.getByRole('button', { name: '保存线路' }).click()
+    const editor = page.getByRole('dialog', { name: /编辑完整线路/ })
+    await editor.getByLabel('线路备注').fill('E2E_TEST 表单线路经表单编辑')
+    await editor.getByRole('button', { name: '保存线路' }).click()
+    await expect(editor).toBeHidden()
     await expect(record).toContainText('E2E_TEST 表单线路经表单编辑')
 
     await page.getByRole('button', { name: '返回全部线路' }).click()
