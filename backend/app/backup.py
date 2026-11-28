@@ -9,6 +9,7 @@ from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
 from .models import Assignment, Connection, Endpoint, Host, Panel, Person, Route, RouteConnection, RoutePerson, RouteSplitOutput, RouteStep
+from .route_order import ROUTE_SORT_STEP, next_route_sort_order
 
 
 BACKUP_DIR = Path(os.getenv("LINEATLAS_BACKUP_DIR", Path(__file__).resolve().parents[2] / "backups"))
@@ -23,7 +24,7 @@ def export_data(db: Session) -> dict[str, Any]:
     hosts = db.scalars(select(Host)).all()
     endpoints = db.scalars(select(Endpoint)).all()
     connections = db.scalars(select(Connection)).all()
-    routes = db.scalars(select(Route)).all()
+    routes = db.scalars(select(Route).order_by(Route.sort_order, Route.id)).all()
     route_connections = db.scalars(select(RouteConnection)).all()
     persons = db.scalars(select(Person)).all()
     assignments = db.scalars(select(Assignment)).all()
@@ -41,7 +42,7 @@ def export_data(db: Session) -> dict[str, Any]:
         "hosts": [{**common(x), "name": x.name, "address": x.address, "region": x.region, "provider": x.provider, "aliases": x.aliases, "role": x.role} for x in hosts],
         "endpoints": [{**common(x), "host_id": x.host_id, "port": x.port, "protocol": x.protocol, "purpose": x.purpose, "service_name": x.service_name, "panel_id": x.panel_id, "status": x.status, "split_mode": x.split_mode} for x in endpoints],
         "connections": [{"id": x.id, "upstream_endpoint_id": x.upstream_endpoint_id, "downstream_endpoint_id": x.downstream_endpoint_id, "panel_id": x.panel_id, "forward_type": x.forward_type, "description": x.description, "verification_status": x.verification_status, "is_demo": x.is_demo} for x in connections],
-        "routes": [{**common(x), "name": x.name, "status": x.status, "expires_on": x.expires_on.isoformat() if x.expires_on else None, "tags": x.tags, "source": x.source, "split_mode": x.split_mode, "extra_data": x.extra_data, "connection_ids": [s.connection_id for s in sorted(x.segments, key=lambda s: s.position)]} for x in routes],
+        "routes": [{**common(x), "name": x.name, "status": x.status, "expires_on": x.expires_on.isoformat() if x.expires_on else None, "tags": x.tags, "source": x.source, "split_mode": x.split_mode, "extra_data": x.extra_data, "sort_order": x.sort_order, "connection_ids": [s.connection_id for s in sorted(x.segments, key=lambda s: s.position)]} for x in routes],
         "route_steps": [{"id": x.id, "route_id": x.route_id, "position": x.position, "role": x.role, "label": x.label, "host_id": x.host_id, "endpoint_id": x.endpoint_id, "address": x.address, "domain": x.domain, "port": x.port, "protocol": x.protocol, "protocol_type": x.protocol_type, "transport": x.transport, "panel_id": x.panel_id, "panel_name": x.panel_name, "aliases": x.aliases, "notes": x.notes} for x in route_steps],
         "route_split_outputs": [{"id": x.id, "route_id": x.route_id, "position": x.position, "landing_position": x.landing_position, "label": x.label, "host_id": x.host_id, "endpoint_id": x.endpoint_id, "address": x.address, "domain": x.domain, "port": x.port, "protocol": x.protocol, "protocol_type": x.protocol_type, "transport": x.transport, "panel_id": x.panel_id, "panel_name": x.panel_name, "aliases": x.aliases, "notes": x.notes} for x in route_split_outputs],
         "persons": [{**common(x), "name": x.name} for x in persons],
@@ -80,8 +81,11 @@ def _add_current(db: Session, payload: dict[str, Any]) -> dict[str, Any]:
     for item in payload.get("persons", []):
         db.add(Person(**{key: item.get(key) for key in ("id", "name", "notes", "is_demo") if key in item}))
     db.flush()
-    for item in payload.get("routes", []):
-        values = {key: item.get(key) for key in ("id", "name", "notes", "status", "expires_on", "tags", "source", "split_mode", "extra_data", "is_demo") if key in item}
+    fallback_sort_order = next_route_sort_order(db)
+    for route_index, item in enumerate(payload.get("routes", [])):
+        values = {key: item.get(key) for key in ("id", "name", "notes", "status", "expires_on", "tags", "source", "split_mode", "extra_data", "sort_order", "is_demo") if key in item}
+        if not isinstance(values.get("sort_order"), int) or values["sort_order"] <= 0:
+            values["sort_order"] = fallback_sort_order + route_index * ROUTE_SORT_STEP
         if isinstance(values.get("expires_on"), str):
             values["expires_on"] = date.fromisoformat(values["expires_on"])
         route = Route(**values)
@@ -254,7 +258,10 @@ def _add_legacy(db: Session, payload: dict[str, Any]) -> dict[str, Any]:
             previous = current
         if not selected:
             continue
-        route = Route(name=legacy_route.get("name") or f"迁移线路 {legacy_route.get('id')}", notes="从原型迁移，需人工复核")
+        route = Route(
+            name=legacy_route.get("name") or f"迁移线路 {legacy_route.get('id')}",
+            notes="从原型迁移，需人工复核", sort_order=next_route_sort_order(db),
+        )
         db.add(route)
         db.flush()
         route_map[str(legacy_route.get("id"))] = route

@@ -21,7 +21,6 @@ const searching = ref(false)
 const loadError = ref('')
 const searchError = ref('')
 const statusFilter = ref('all')
-const sortBy = ref('updated_desc')
 const viewMode = ref<'routes' | 'people'>('routes')
 const editingId = ref<string | null>(null)
 const editorDialog = ref<HTMLElement | null>(null)
@@ -39,12 +38,7 @@ const sourceRoutes = computed(() => submitted.value
 const editingRoute = computed(() => routes.value.find((item) => item.id === editingId.value)
   || (graphRoute.value?.id === editingId.value ? graphRoute.value : null))
 const filteredRoutes = computed(() => {
-  const values = sourceRoutes.value.filter((item) => statusFilter.value === 'all' || item.status === statusFilter.value)
-  return [...values].sort((left, right) => {
-    if (sortBy.value === 'name_asc') return left.name.localeCompare(right.name, 'zh-CN')
-    if (sortBy.value === 'expiry_asc') return (left.expires_on || '9999-12-31').localeCompare(right.expires_on || '9999-12-31')
-    return (right.updated_at || '').localeCompare(left.updated_at || '')
-  })
+  return sourceRoutes.value.filter((item) => statusFilter.value === 'all' || item.status === statusFilter.value)
 })
 const groups = computed(() => {
   const map = new Map<string, { id: string; name: string; routes: BusinessRoute[] }>()
@@ -55,14 +49,14 @@ const groups = computed(() => {
       map.get(person.id)!.routes.push(route)
     }
   }
-  return [...map.values()].sort((left, right) => left.name.localeCompare(right.name, 'zh-CN'))
+  return [...map.values()]
 })
 
 function hitsFor(routeId: string) { return searchResult.value?.results.find((item) => item.route.id === routeId)?.hits || [] }
 function updateRoute(saved: BusinessRoute) {
   const index = routes.value.findIndex((item) => item.id === saved.id)
   if (index >= 0) routes.value[index] = saved
-  else routes.value.unshift(saved)
+  else routes.value.push(saved)
   const searchIndex = searchResult.value?.results.findIndex((item) => item.route.id === saved.id) ?? -1
   if (searchResult.value && searchIndex >= 0) searchResult.value.results[searchIndex].route = saved
   if (graphRoute.value?.id === saved.id) graphRoute.value = saved
@@ -181,7 +175,7 @@ onDeactivated(saveScroll)
 
     <div class="route-controls">
       <div class="segmented route-view-toggle" aria-label="线路视图"><button type="button" :class="{ active: viewMode === 'routes' }" @click="setView('routes')"><Waypoints :size="14" />按线路</button><button type="button" :class="{ active: viewMode === 'people' }" @click="setView('people')"><UserRound :size="14" />按使用者</button></div>
-      <div class="route-filter-controls"><label><ListFilter :size="14" /><select v-model="statusFilter"><option value="all">全部状态</option><option value="active">使用中</option><option value="standby">备用</option><option value="inactive">停用</option></select></label><label><select v-model="sortBy"><option value="updated_desc">最近更新</option><option value="name_asc">名称排序</option><option value="expiry_asc">到期时间</option></select></label></div>
+      <div class="route-filter-controls"><label><ListFilter :size="14" /><select v-model="statusFilter"><option value="all">全部状态</option><option value="active">使用中</option><option value="standby">备用</option><option value="inactive">停用</option></select></label></div>
       <span class="route-count">{{ loadState === 'loading' ? '读取中' : loadState === 'error' && !routes.length ? '加载失败' : searching ? '搜索中' : `${filteredRoutes.length} 条线路` }}</span>
     </div>
 

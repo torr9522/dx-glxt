@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session, joinedload, selectinload
 
 from .auth import get_current_session, get_db, require_csrf
 from .models import Assignment, Endpoint, Host, LoginSession, Panel, Person, Route, RoutePerson, RouteSplitOutput, RouteStep
+from .route_order import next_route_sort_order
 from .schemas import BusinessRouteInput, RouteSplitOutputInput, RouteStepInput
 
 
@@ -109,6 +110,7 @@ def business_route_json(item: Route) -> dict[str, Any]:
         "split_mode": item.split_mode,
         "notes": item.notes,
         "extra": _decode_json(item.extra_data, {}),
+        "sort_order": item.sort_order,
         "steps": steps,
         "split_outputs": split_outputs,
         "people": people,
@@ -233,7 +235,7 @@ def _apply_route(db: Session, item: Route, payload: BusinessRouteInput) -> None:
 def list_business_routes(
     _session: LoginSession = Depends(get_current_session), db: Session = Depends(get_db)
 ):
-    items = db.scalars(_route_query().order_by(Route.updated_at.desc(), Route.name)).unique().all()
+    items = db.scalars(_route_query().order_by(Route.sort_order, Route.id)).unique().all()
     return [business_route_json(item) for item in items]
 
 
@@ -243,7 +245,10 @@ def create_business_route(
     _session: LoginSession = Depends(require_csrf),
     db: Session = Depends(get_db),
 ):
-    item = Route(name=payload.name.strip(), notes="", status=payload.status)
+    item = Route(
+        name=payload.name.strip(), notes="", status=payload.status,
+        sort_order=next_route_sort_order(db),
+    )
     db.add(item)
     try:
         db.flush()
@@ -303,7 +308,7 @@ def search_business_routes(
 ):
     needle = q.strip().casefold()
     results = []
-    items = db.scalars(_route_query().order_by(Route.updated_at.desc())).unique().all()
+    items = db.scalars(_route_query().order_by(Route.sort_order, Route.id)).unique().all()
     for item in items:
         route = business_route_json(item)
         candidates: list[tuple[str, str, str | None]] = [

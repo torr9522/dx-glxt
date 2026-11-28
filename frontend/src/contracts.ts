@@ -62,6 +62,7 @@ function businessRoute(value: unknown): BusinessRoute {
   stringArray(item.tags, '线路标签')
   const extra = record(item.extra, '线路补充信息')
   if (!Object.values(extra).every((entry) => typeof entry === 'string')) throw new TypeError('线路补充信息格式不正确')
+  if (typeof item.sort_order !== 'number') throw new TypeError('线路添加顺序格式不正确')
   if (!Array.isArray(item.steps)) throw new TypeError('线路节点格式不正确')
   item.steps.forEach(routeStep)
   if (!Array.isArray(item.split_outputs)) throw new TypeError('分流出口格式不正确')

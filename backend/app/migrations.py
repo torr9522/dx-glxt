@@ -4,7 +4,7 @@ import uuid
 from sqlalchemy import Engine
 
 
-SCHEMA_VERSION = 5
+SCHEMA_VERSION = 6
 
 
 def run_migrations(engine: Engine) -> None:
@@ -318,5 +318,30 @@ def run_migrations(engine: Engine) -> None:
             violations = cursor.execute("PRAGMA foreign_key_check").fetchall()
             if violations:
                 raise RuntimeError(f"Foreign key check failed after route field migration: {violations[:3]}")
+        if current < 6:
+            routes_exists = cursor.execute(
+                "SELECT 1 FROM sqlite_master WHERE type='table' AND name='routes'"
+            ).fetchone()
+            if routes_exists:
+                columns = {row[1] for row in cursor.execute("PRAGMA table_info(routes)").fetchall()}
+                if "sort_order" not in columns:
+                    cursor.execute("ALTER TABLE routes ADD COLUMN sort_order INTEGER NOT NULL DEFAULT 0")
+                route_ids = [
+                    row[0]
+                    for row in cursor.execute(
+                        "SELECT id FROM routes ORDER BY updated_at DESC, name ASC"
+                    ).fetchall()
+                ]
+                for position, route_id in enumerate(route_ids, start=1):
+                    cursor.execute(
+                        "UPDATE routes SET sort_order=? WHERE id=?",
+                        (position * 1000, route_id),
+                    )
+                cursor.execute("CREATE INDEX IF NOT EXISTS ix_routes_sort_order ON routes (sort_order)")
+            cursor.execute("INSERT OR IGNORE INTO schema_migrations(version) VALUES (6)")
+            connection.commit()
+            violations = cursor.execute("PRAGMA foreign_key_check").fetchall()
+            if violations:
+                raise RuntimeError(f"Foreign key check failed after route order migration: {violations[:3]}")
     finally:
         connection.close()

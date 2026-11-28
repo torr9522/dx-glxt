@@ -390,7 +390,7 @@ def test_schema_v2_migration_preserves_old_endpoint_rows(tmp_path: Path):
         assert migrated.exec_driver_sql("SELECT COUNT(*) FROM endpoints").scalar_one() == 1
         assert migrated.exec_driver_sql("PRAGMA integrity_check").scalar_one() == "ok"
         assert migrated.exec_driver_sql("PRAGMA foreign_key_check").all() == []
-        assert migrated.exec_driver_sql("SELECT MAX(version) FROM schema_migrations").scalar_one() == 5
+        assert migrated.exec_driver_sql("SELECT MAX(version) FROM schema_migrations").scalar_one() == 6
 
 
 def business_payload(name: str, person: str, expiry: str, note: str = ""):
@@ -431,7 +431,7 @@ def test_business_route_list_empty_and_response_contract(client: TestClient):
     item = client.get("/api/business-routes").json()[0]
     assert set(item) == {
         "id", "name", "status", "expires_on", "tags", "source", "split_mode", "notes", "extra",
-        "steps", "split_outputs", "people", "path_summary", "is_demo", "created_at", "updated_at",
+        "sort_order", "steps", "split_outputs", "people", "path_summary", "is_demo", "created_at", "updated_at",
     }
     assert set(item["steps"][0]) == {
         "id", "position", "role", "role_label", "label", "host_id", "endpoint_id", "address",
@@ -548,6 +548,42 @@ def test_business_routes_keep_same_path_records_independent_and_searchable(clien
         assert any(hit["field"] == field for item in result["results"] for hit in item["hits"]), query
 
 
+def test_business_routes_keep_insertion_order_across_update_search_and_delete(client: TestClient):
+    csrf = setup_admin(client, load_demo=False)
+    payloads = [
+        business_payload(f"E2E_TEST ORDER {name}", f"E2E_TEST PERSON {name}", "2029-01-01", "ORDER_SEARCH")
+        for name in ("FIRST", "SECOND", "THIRD")
+    ]
+    created = [
+        client.post("/api/business-routes", headers=headers(csrf), json=payload).json()
+        for payload in payloads
+    ]
+    assert [item["sort_order"] for item in created] == [1000, 2000, 3000]
+    assert [item["name"] for item in get_json(client, "/api/business-routes")] == [
+        "E2E_TEST ORDER FIRST", "E2E_TEST ORDER SECOND", "E2E_TEST ORDER THIRD",
+    ]
+
+    updated_payload = {**payloads[0], "name": "E2E_TEST ORDER FIRST UPDATED", "notes": "ORDER_SEARCH UPDATED"}
+    updated = client.put(
+        f"/api/business-routes/{created[0]['id']}", headers=headers(csrf), json=updated_payload,
+    )
+    assert updated.status_code == 200, updated.text
+    assert updated.json()["sort_order"] == 1000
+    assert [item["id"] for item in get_json(client, "/api/business-routes")] == [item["id"] for item in created]
+
+    search = get_json(client, "/api/business-routes/search/all?q=ORDER_SEARCH")
+    assert [item["route"]["id"] for item in search["results"]] == [item["id"] for item in created]
+    deleted = client.delete(f"/api/business-routes/{created[1]['id']}", headers=headers(csrf))
+    assert deleted.status_code == 200, deleted.text
+    fourth_payload = business_payload("E2E_TEST ORDER FOURTH", "E2E_TEST PERSON FOURTH", "2029-01-01")
+    fourth = client.post("/api/business-routes", headers=headers(csrf), json=fourth_payload)
+    assert fourth.status_code == 201, fourth.text
+    assert fourth.json()["sort_order"] == 4000
+    assert [item["id"] for item in get_json(client, "/api/business-routes")] == [
+        created[0]["id"], created[2]["id"], fourth.json()["id"],
+    ]
+
+
 def test_business_route_can_reference_shared_asset_without_copying_it(client: TestClient):
     csrf = setup_admin(client)
     endpoints = get_json(client, "/api/endpoints")
@@ -636,7 +672,7 @@ def test_schema_v3_migration_backfills_ordered_steps_and_people(tmp_path: Path):
     migration_engine = create_engine(f"sqlite:///{database}")
     run_migrations(migration_engine)
     with migration_engine.connect() as migrated:
-        assert migrated.exec_driver_sql("SELECT MAX(version) FROM schema_migrations").scalar_one() == 5
+        assert migrated.exec_driver_sql("SELECT MAX(version) FROM schema_migrations").scalar_one() == 6
         route_count = migrated.exec_driver_sql("SELECT COUNT(*) FROM routes").scalar_one()
         assert migrated.exec_driver_sql("SELECT COUNT(DISTINCT route_id) FROM route_steps").scalar_one() == route_count
         assert migrated.exec_driver_sql("SELECT COUNT(*) FROM route_people").scalar_one() >= 1
@@ -666,7 +702,7 @@ def test_schema_v4_migration_separates_explicit_exit_steps(tmp_path: Path):
             )
     run_migrations(migration_engine)
     with migration_engine.connect() as migrated:
-        assert migrated.exec_driver_sql("SELECT MAX(version) FROM schema_migrations").scalar_one() == 5
+        assert migrated.exec_driver_sql("SELECT MAX(version) FROM schema_migrations").scalar_one() == 6
         assert migrated.exec_driver_sql("SELECT role FROM route_steps ORDER BY position").scalars().all() == ["entry", "ix", "landing"]
         output = migrated.exec_driver_sql("SELECT id, landing_position, label FROM route_split_outputs").one()
         assert tuple(output) == ("step-3", 2, "出口")
@@ -713,6 +749,34 @@ def test_schema_v5_migration_separates_protocol_transport_panel_and_user_notes(t
             "SELECT protocol_type, transport, notes FROM route_split_outputs WHERE id='unknown'"
         ).one()
         assert tuple(unknown) == ("自定义协议", "quic", "")
-        assert migrated.exec_driver_sql("SELECT MAX(version) FROM schema_migrations").scalar_one() == 5
+        assert migrated.exec_driver_sql("SELECT MAX(version) FROM schema_migrations").scalar_one() == 6
+        assert migrated.exec_driver_sql("PRAGMA integrity_check").scalar_one() == "ok"
+        assert migrated.exec_driver_sql("PRAGMA foreign_key_check").all() == []
+
+
+def test_schema_v6_migration_freezes_previous_visible_route_order(tmp_path: Path):
+    database = tmp_path / "schema5-route-order.sqlite3"
+    connection = sqlite3.connect(database)
+    connection.executescript(
+        """
+        CREATE TABLE schema_migrations (version INTEGER PRIMARY KEY, applied_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP);
+        INSERT INTO schema_migrations(version) VALUES (5);
+        CREATE TABLE routes (id VARCHAR(36) PRIMARY KEY, name VARCHAR(180) NOT NULL, updated_at DATETIME NOT NULL);
+        INSERT INTO routes VALUES ('older','第二条','2026-01-01 00:00:00');
+        INSERT INTO routes VALUES ('newest','第一条','2026-03-01 00:00:00');
+        INSERT INTO routes VALUES ('middle','第三条','2026-02-01 00:00:00');
+        """
+    )
+    connection.commit()
+    connection.close()
+
+    migration_engine = create_engine(f"sqlite:///{database}")
+    run_migrations(migration_engine)
+    with migration_engine.connect() as migrated:
+        order = migrated.exec_driver_sql(
+            "SELECT id, sort_order FROM routes ORDER BY sort_order, id"
+        ).all()
+        assert order == [("newest", 1000), ("middle", 2000), ("older", 3000)]
+        assert migrated.exec_driver_sql("SELECT MAX(version) FROM schema_migrations").scalar_one() == 6
         assert migrated.exec_driver_sql("PRAGMA integrity_check").scalar_one() == "ok"
         assert migrated.exec_driver_sql("PRAGMA foreign_key_check").all() == []

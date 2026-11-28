@@ -34,6 +34,7 @@ from .database import Base, SessionLocal, engine
 from .graph import possible_paths, search_relationships
 from .migrations import run_migrations
 from .models import Assignment, Connection, Endpoint, Host, LoginSession, Panel, Person, Route, RouteConnection, RoutePerson, RouteSplitOutput, RouteStep, User
+from .route_order import next_route_sort_order
 from .schemas import AssignmentInput, ConnectionInput, Credentials, EndpointInput, HostInput, ImportPayload, PanelInput, PersonInput, RouteInput, RouteWizardInput, SetupInput, WizardNodeInput
 from .seed import load_demo_data
 
@@ -415,7 +416,10 @@ def list_routes(_session: LoginSession = Depends(get_current_session), db: Sessi
 @app.post("/api/routes", status_code=201)
 def create_route(payload: RouteInput, _session: LoginSession = Depends(require_csrf), db: Session = Depends(get_db)):
     connections = validate_route(db, payload.connection_ids)
-    item = Route(name=payload.name, notes=payload.notes, status=payload.status)
+    item = Route(
+        name=payload.name, notes=payload.notes, status=payload.status,
+        sort_order=next_route_sort_order(db),
+    )
     db.add(item)
     db.flush()
     for position, connection in enumerate(connections):
@@ -578,7 +582,10 @@ def create_route_from_wizard(payload: RouteWizardInput, _session: LoginSession =
                 db.flush()
                 created["connections"].append(connection.id)
             connections.append(connection)
-        route = Route(name=payload.name, notes=payload.notes, status="active")
+        route = Route(
+            name=payload.name, notes=payload.notes, status="active",
+            sort_order=next_route_sort_order(db),
+        )
         db.add(route)
         db.flush()
         for position, connection in enumerate(connections):
@@ -701,7 +708,7 @@ def load_connection(db: Session, item_id: str) -> Connection:
 
 
 def load_routes(db: Session):
-    return db.scalars(select(Route).options(joinedload(Route.segments).joinedload(RouteConnection.connection).joinedload(Connection.upstream).joinedload(Endpoint.host), joinedload(Route.segments).joinedload(RouteConnection.connection).joinedload(Connection.downstream).joinedload(Endpoint.host)).order_by(Route.name)).unique().all()
+    return db.scalars(select(Route).options(joinedload(Route.segments).joinedload(RouteConnection.connection).joinedload(Connection.upstream).joinedload(Endpoint.host), joinedload(Route.segments).joinedload(RouteConnection.connection).joinedload(Connection.downstream).joinedload(Endpoint.host)).order_by(Route.sort_order, Route.id)).unique().all()
 
 
 def load_route(db: Session, item_id: str) -> Route:

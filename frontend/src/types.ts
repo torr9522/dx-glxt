@@ -80,6 +80,7 @@ export interface BusinessRoute {
   split_mode: 'ai' | 'full_proxy' | null
   notes: string
   extra: Record<string, string>
+  sort_order: number
   steps: BusinessRouteStep[]
   split_outputs: BusinessRouteSplitOutput[]
   people: Array<{ id: string; name: string; notes: string }>

@@ -89,6 +89,7 @@ class Route(Base, TimestampMixin):
     source: Mapped[str] = mapped_column(String(180), default="")
     split_mode: Mapped[str | None] = mapped_column(String(24), nullable=True, default=None)
     extra_data: Mapped[str] = mapped_column(Text, default="{}")
+    sort_order: Mapped[int] = mapped_column(Integer, default=0, server_default="0", index=True)
     is_demo: Mapped[bool] = mapped_column(Boolean, default=False, index=True)
     segments: Mapped[list["RouteConnection"]] = relationship(
         back_populates="route", cascade="all, delete-orphan", order_by="RouteConnection.position"

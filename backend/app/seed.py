@@ -2,6 +2,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from .models import Assignment, Connection, Endpoint, Host, Panel, Person, Route, RouteConnection, RoutePerson, RouteSplitOutput, RouteStep
+from .route_order import next_route_sort_order
 
 
 DEMO_PREFIX = "[DEMO] "
@@ -77,7 +78,10 @@ def load_demo_data(db: Session) -> dict[str, int]:
     e_hk_direct_home = connect(hk_direct, hk_exit, panel_split, "直达落地到示例出口 A")
 
     def route(name, edges):
-        item = Route(name=DEMO_PREFIX + name, notes=DEMO_PREFIX + "人工确认线路", is_demo=True)
+        item = Route(
+            name=DEMO_PREFIX + name, notes=DEMO_PREFIX + "人工确认线路",
+            sort_order=next_route_sort_order(db), is_demo=True,
+        )
         db.add(item)
         db.flush()
         for index, edge in enumerate(edges):
