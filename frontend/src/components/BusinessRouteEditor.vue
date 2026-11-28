@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref, watch } from 'vue'
-import { ArrowDown, ArrowUp, Link2, Plus, Trash2 } from 'lucide-vue-next'
+import { ArrowDown, ArrowUp, Plus, Trash2 } from 'lucide-vue-next'
 import { api, post, put } from '../api'
-import type { BusinessRoute, BusinessRoutePayload, BusinessRouteSplitOutputInput, BusinessRouteStepInput, Endpoint, Panel, Person } from '../types'
+import type { BusinessRoute, BusinessRoutePayload, BusinessRouteSplitOutputInput, BusinessRouteStepInput, Panel, Person } from '../types'
 
 const props = withDefaults(defineProps<{ route?: BusinessRoute | null; previewRequired?: boolean }>(), { previewRequired: false })
 const emit = defineEmits<{ saved: [route: BusinessRoute]; cancel: [] }>()
@@ -16,10 +16,8 @@ const roles = [
   { value: 'other', label: '其他节点' },
 ] as const
 const people = ref<Person[]>([])
-const endpoints = ref<Endpoint[]>([])
 const panels = ref<Panel[]>([])
 const saving = ref(false)
-const loadingAssets = ref(true)
 const error = ref('')
 const previewing = ref(false)
 const addRole = ref<BusinessRouteStepInput['role']>('ix')
@@ -108,19 +106,6 @@ function moveStep(index: number, offset: number) {
 }
 function addExtra() { form.extra.push({ key: `extra-${++keyIndex}`, name: '', value: '' }) }
 
-function chooseEndpoint(step: EditorStep | EditorOutput, endpointId: string) {
-  step.endpoint_id = endpointId || null
-  if (!endpointId) { step.host_id = null; return }
-  const endpoint = endpoints.value.find((item) => item.id === endpointId)
-  if (!endpoint) return
-  step.host_id = endpoint.host_id || null
-  step.label = endpoint.host_name || step.label
-  step.port = endpoint.port
-  step.transport = endpoint.protocol === 'tcp' ? 'TCP' : endpoint.protocol === 'tcp_udp' ? 'TCP+UDP' : endpoint.protocol
-  step.panel_id = endpoint.panel_id || null
-  step.panel_name = endpoint.panel_name || ''
-}
-
 function payload(): BusinessRoutePayload {
   return {
     name: form.name.trim(),
@@ -168,11 +153,10 @@ async function save() {
 
 onMounted(async () => {
   try {
-    [people.value, endpoints.value, panels.value] = await Promise.all([
-      api<Person[]>('/api/persons'), api<Endpoint[]>('/api/endpoints'), api<Panel[]>('/api/panels'),
+    [people.value, panels.value] = await Promise.all([
+      api<Person[]>('/api/persons'), api<Panel[]>('/api/panels'),
     ])
   } catch (caught) { error.value = caught instanceof Error ? caught.message : '资产选项加载失败' }
-  finally { loadingAssets.value = false }
 })
 watch(form, () => { previewing.value = false }, { deep: true })
 </script>
@@ -203,7 +187,6 @@ watch(form, () => { previewing.value = false }, { deep: true })
       <header><div><strong>基础转发链路</strong><span>{{ pathPreview }}</span></div><div class="add-step-control"><select v-model="addRole"><option v-for="role in roles" :key="role.value" :value="role.value">{{ role.label }}</option></select><button class="button secondary small" type="button" @click="addStep"><Plus :size="14" />添加节点</button></div></header>
       <article v-for="(step, index) in form.steps" :key="step.key" class="step-editor-card">
         <div class="step-editor-head"><b>{{ index + 1 }}</b><select v-model="step.role"><option v-for="role in roles" :key="role.value" :value="role.value">{{ role.label }}</option></select><div><button type="button" :disabled="index === 0" title="上移" @click="moveStep(index, -1)"><ArrowUp :size="14" /></button><button type="button" :disabled="index === form.steps.length - 1" title="下移" @click="moveStep(index, 1)"><ArrowDown :size="14" /></button><button type="button" :disabled="form.steps.length === 1" title="删除步骤" @click="removeStep(index)"><Trash2 :size="14" /></button></div></div>
-        <label class="asset-select"><span><Link2 :size="12" />引用已有端口（可选）</span><select :value="step.endpoint_id || ''" :disabled="loadingAssets" @change="chooseEndpoint(step, ($event.target as HTMLSelectElement).value)"><option value="">不引用，保存线路专属信息</option><option v-for="endpoint in endpoints" :key="endpoint.id" :value="endpoint.id">{{ endpoint.host_name }}{{ endpoint.port == null ? '' : `:${endpoint.port}` }}</option></select></label>
         <div class="form-grid step-fields">
           <label><span>名称 *</span><input v-model="step.label" placeholder="服务器、IX 或出口名称" /></label>
           <label><span>IP / 地址</span><input v-model="step.address" placeholder="可选" /></label>
@@ -225,7 +208,6 @@ watch(form, () => { previewing.value = false }, { deep: true })
       <article v-for="(output, index) in form.split_outputs" :key="output.key" class="step-editor-card split-output-card">
         <div class="step-editor-head"><b>{{ index + 1 }}</b><strong>分流出口</strong><div><button type="button" title="删除分流出口" @click="form.split_outputs.splice(index, 1)"><Trash2 :size="14" /></button></div></div>
         <label v-if="form.steps.filter((step) => step.role === 'landing').length" class="asset-select"><span>归属落地入口</span><select v-model.number="output.landing_position"><option :value="null">未指定</option><option v-for="(step, stepIndex) in form.steps" v-show="step.role === 'landing'" :key="step.key" :value="stepIndex">{{ step.label || `落地节点 ${stepIndex + 1}` }}</option></select></label>
-        <label class="asset-select"><span><Link2 :size="12" />引用已有端口（可选）</span><select :value="output.endpoint_id || ''" :disabled="loadingAssets" @change="chooseEndpoint(output, ($event.target as HTMLSelectElement).value)"><option value="">不引用，保存线路专属信息</option><option v-for="endpoint in endpoints" :key="endpoint.id" :value="endpoint.id">{{ endpoint.host_name }}{{ endpoint.port == null ? '' : `:${endpoint.port}` }}</option></select></label>
         <div class="form-grid step-fields">
           <label><span>出口名称 *</span><input v-model="output.label" placeholder="例如：示例出口 A" /></label>
           <label><span>IP / 地址</span><input v-model="output.address" placeholder="可选" /></label>
