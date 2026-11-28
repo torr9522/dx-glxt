@@ -1,7 +1,7 @@
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from .models import Assignment, Connection, Endpoint, Host, Panel, Person, Route, RouteConnection, RoutePerson, RouteStep
+from .models import Assignment, Connection, Endpoint, Host, Panel, Person, Route, RouteConnection, RoutePerson, RouteSplitOutput, RouteStep
 
 
 DEMO_PREFIX = "[DEMO] "
@@ -83,7 +83,8 @@ def load_demo_data(db: Session) -> dict[str, int]:
         for index, edge in enumerate(edges):
             db.add(RouteConnection(route_id=item.id, connection_id=edge.id, position=index))
         nodes = [edges[0].upstream, *(edge.downstream for edge in edges)]
-        for index, endpoint_obj in enumerate(nodes):
+        base_nodes = [endpoint_obj for endpoint_obj in nodes if endpoint_obj.host.role != "exit"]
+        for index, endpoint_obj in enumerate(base_nodes):
             db.add(RouteStep(
                 route_id=item.id,
                 position=index,
@@ -97,6 +98,15 @@ def load_demo_data(db: Session) -> dict[str, int]:
                 panel_id=endpoint_obj.panel_id,
                 aliases=endpoint_obj.host.aliases,
                 notes=endpoint_obj.notes,
+            ))
+        for index, endpoint_obj in enumerate(endpoint_obj for endpoint_obj in nodes if endpoint_obj.host.role == "exit"):
+            item.split_mode = "ai"
+            db.add(RouteSplitOutput(
+                route_id=item.id, position=index,
+                landing_position=max((position for position, base in enumerate(base_nodes) if base.host.role == "landing"), default=None),
+                label=endpoint_obj.host.name, host_id=endpoint_obj.host_id, endpoint_id=endpoint_obj.id,
+                address=endpoint_obj.host.address, port=endpoint_obj.port, protocol=endpoint_obj.protocol,
+                panel_id=endpoint_obj.panel_id, aliases=endpoint_obj.host.aliases, notes=endpoint_obj.notes,
             ))
         return item
 

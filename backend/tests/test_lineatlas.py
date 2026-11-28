@@ -390,7 +390,7 @@ def test_schema_v2_migration_preserves_old_endpoint_rows(tmp_path: Path):
         assert migrated.exec_driver_sql("SELECT COUNT(*) FROM endpoints").scalar_one() == 1
         assert migrated.exec_driver_sql("PRAGMA integrity_check").scalar_one() == "ok"
         assert migrated.exec_driver_sql("PRAGMA foreign_key_check").all() == []
-        assert migrated.exec_driver_sql("SELECT MAX(version) FROM schema_migrations").scalar_one() == 3
+        assert migrated.exec_driver_sql("SELECT MAX(version) FROM schema_migrations").scalar_one() == 4
 
 
 def business_payload(name: str, person: str, expiry: str, note: str = ""):
@@ -409,7 +409,9 @@ def business_payload(name: str, person: str, expiry: str, note: str = ""):
             {"role": "entry", "label": "示例入口", "address": "192.0.2.10", "port": 18080, "protocol": "tcp_udp"},
             {"role": "ix", "label": "示例交换点 B", "domain": "qix.example.test", "port": None, "aliases": "前海中转"},
             {"role": "landing", "label": "示例落地 E", "address": "198.51.100.20", "port": 443, "protocol": "tcp"},
-            {"role": "exit", "label": "示例出口 A", "address": "203.0.113.30", "port": 8443, "protocol": "tcp", "notes": "最终出口"},
+        ],
+        "split_outputs": [
+            {"landing_position": 2, "label": "示例出口 A", "address": "203.0.113.30", "port": 8443, "protocol": "tcp", "notes": "最终出口"},
         ],
     }
 
@@ -429,14 +431,45 @@ def test_business_route_list_empty_and_response_contract(client: TestClient):
     item = client.get("/api/business-routes").json()[0]
     assert set(item) == {
         "id", "name", "status", "expires_on", "tags", "source", "split_mode", "notes", "extra",
-        "steps", "people", "path_summary", "is_demo", "created_at", "updated_at",
+        "steps", "split_outputs", "people", "path_summary", "is_demo", "created_at", "updated_at",
     }
     assert set(item["steps"][0]) == {
         "id", "position", "role", "role_label", "label", "host_id", "endpoint_id", "address",
         "domain", "port", "protocol", "panel_id", "panel_name", "aliases", "notes", "asset_linked",
     }
     assert set(item["people"][0]) == {"id", "name", "notes"}
-    assert isinstance(item["steps"], list) and isinstance(item["people"], list)
+    assert set(item["split_outputs"][0]) == {
+        "id", "position", "landing_position", "label", "host_id", "endpoint_id", "address",
+        "domain", "port", "protocol", "panel_id", "panel_name", "aliases", "notes", "asset_linked",
+    }
+    assert len(item["steps"]) == 3 and len(item["split_outputs"]) == 1
+
+
+def test_split_output_is_independent_from_base_steps_and_validates_mode_and_landing(client: TestClient):
+    csrf = setup_admin(client, load_demo=False)
+    payload = business_payload("E2E_TEST SPLIT MODEL", "E2E_TEST SPLIT PERSON", "2029-01-01")
+    payload["split_outputs"].append({
+        "landing_position": 2, "label": "第二出口", "domain": "second.example.test", "port": 9443,
+    })
+    created = client.post("/api/business-routes", headers=headers(csrf), json=payload)
+    assert created.status_code == 201, created.text
+    route = created.json()
+    assert [step["role"] for step in route["steps"]] == ["entry", "ix", "landing"]
+    assert [output["label"] for output in route["split_outputs"]] == ["示例出口 A", "第二出口"]
+    assert all(output["landing_position"] == 2 for output in route["split_outputs"])
+
+    no_mode = {**payload, "name": "E2E_TEST SPLIT NO MODE", "split_mode": None}
+    response = client.post("/api/business-routes", headers=headers(csrf), json=no_mode)
+    assert response.status_code == 422 and response.json()["detail"] == "填写分流出口前必须选择分流模式"
+
+    wrong_landing = {**payload, "name": "E2E_TEST SPLIT WRONG LANDING"}
+    wrong_landing["split_outputs"] = [{**payload["split_outputs"][0], "landing_position": 1}]
+    response = client.post("/api/business-routes", headers=headers(csrf), json=wrong_landing)
+    assert response.status_code == 422 and response.json()["detail"] == "分流出口归属的落地节点不存在"
+
+    mixed_step = {**payload, "name": "E2E_TEST SPLIT MIXED"}
+    mixed_step["steps"] = [*payload["steps"], {"role": "exit", "label": "错误出口"}]
+    assert client.post("/api/business-routes", headers=headers(csrf), json=mixed_step).status_code == 422
 
 
 def test_business_route_query_exception_returns_500(client: TestClient, monkeypatch: pytest.MonkeyPatch):
@@ -518,15 +551,15 @@ def test_business_route_can_reference_shared_asset_without_copying_it(client: Te
     payload_a = business_payload("E2E_TEST 共享资产 A", "E2E_TEST 甲", "2027-02-01")
     payload_b = business_payload("E2E_TEST 共享资产 B", "E2E_TEST 乙", "2027-03-01")
     for payload in (payload_a, payload_b):
-        payload["steps"][-1] = {"role": "exit", "label": "示例出口 A业务别名", "endpoint_id": shared["id"]}
+        payload["split_outputs"][-1] = {"landing_position": 2, "label": "示例出口 A业务别名", "endpoint_id": shared["id"]}
         response = client.post("/api/business-routes", headers=headers(csrf), json=payload)
         assert response.status_code == 201, response.text
-        assert response.json()["steps"][-1]["endpoint_id"] == shared["id"]
+        assert response.json()["split_outputs"][-1]["endpoint_id"] == shared["id"]
     assert len(get_json(client, "/api/hosts")) == hosts_before
     routes = get_json(client, "/api/business-routes")
     linked = [item for item in routes if item["name"].startswith("E2E_TEST 共享资产")]
     assert len(linked) == 2
-    assert {item["steps"][-1]["endpoint_id"] for item in linked} == {shared["id"]}
+    assert {item["split_outputs"][-1]["endpoint_id"] for item in linked} == {shared["id"]}
 
 
 def test_graph_node_snapshot_edit_does_not_mutate_shared_asset_or_other_route(client: TestClient):
@@ -537,15 +570,15 @@ def test_graph_node_snapshot_edit_does_not_mutate_shared_asset_or_other_route(cl
 
     first_payload = business_payload("E2E_TEST 图内编辑 A", "E2E_TEST 图内甲", "2028-02-01")
     second_payload = business_payload("E2E_TEST 图内编辑 B", "E2E_TEST 图内乙", "2028-03-01")
-    first_payload["steps"][-1] = {"role": "exit", "label": "A 线路出口", "endpoint_id": shared["id"]}
-    second_payload["steps"][-1] = {"role": "exit", "label": "B 线路出口", "endpoint_id": shared["id"]}
+    first_payload["split_outputs"][-1] = {"landing_position": 2, "label": "A 线路出口", "endpoint_id": shared["id"]}
+    second_payload["split_outputs"][-1] = {"landing_position": 2, "label": "B 线路出口", "endpoint_id": shared["id"]}
     first = client.post("/api/business-routes", headers=headers(csrf), json=first_payload)
     second = client.post("/api/business-routes", headers=headers(csrf), json=second_payload)
     assert first.status_code == 201, first.text
     assert second.status_code == 201, second.text
 
-    first_payload["steps"][-1] = {
-        "role": "exit",
+    first_payload["split_outputs"][-1] = {
+        "landing_position": 2,
         "label": "A 线路出口已修改",
         "endpoint_id": shared["id"],
         "address": "192.0.2.77",
@@ -557,12 +590,12 @@ def test_graph_node_snapshot_edit_does_not_mutate_shared_asset_or_other_route(cl
         json=first_payload,
     )
     assert updated.status_code == 200, updated.text
-    assert updated.json()["steps"][-1]["address"] == "192.0.2.77"
+    assert updated.json()["split_outputs"][-1]["address"] == "192.0.2.77"
 
     routes = get_json(client, "/api/business-routes")
     untouched = next(item for item in routes if item["id"] == second.json()["id"])
-    assert untouched["steps"][-1]["label"] == "B 线路出口"
-    assert untouched["steps"][-1]["address"] != "192.0.2.77"
+    assert untouched["split_outputs"][-1]["label"] == "B 线路出口"
+    assert untouched["split_outputs"][-1]["address"] != "192.0.2.77"
     endpoint_after = next(item for item in get_json(client, "/api/endpoints") if item["id"] == shared["id"])
     assert endpoint_after == original_endpoint
 
@@ -573,13 +606,14 @@ def test_business_route_backup_round_trip_preserves_steps_people_and_optional_fi
     created = client.post("/api/business-routes", headers=headers(csrf), json=payload)
     assert created.status_code == 201, created.text
     exported = get_json(client, "/api/backup/export")
-    assert exported["route_steps"] and exported["route_people"]
+    assert exported["route_steps"] and exported["route_split_outputs"] and exported["route_people"]
     restored = client.post("/api/backup/import", headers=headers(csrf), json={"data": exported, "mode": "replace"})
     assert restored.status_code == 200, restored.text
     route = next(item for item in get_json(client, "/api/business-routes") if item["name"] == payload["name"])
     assert route["expires_on"] == "2029-09-09"
     assert route["people"][0]["name"] == "E2E_TEST 往返用户"
     assert route["steps"][1]["port"] is None
+    assert route["split_outputs"][0]["label"] == "示例出口 A"
     assert route["extra"]["业务域名"] == "line.example.test"
 
 
@@ -592,9 +626,39 @@ def test_schema_v3_migration_backfills_ordered_steps_and_people(tmp_path: Path):
     migration_engine = create_engine(f"sqlite:///{database}")
     run_migrations(migration_engine)
     with migration_engine.connect() as migrated:
-        assert migrated.exec_driver_sql("SELECT MAX(version) FROM schema_migrations").scalar_one() == 3
+        assert migrated.exec_driver_sql("SELECT MAX(version) FROM schema_migrations").scalar_one() == 4
         route_count = migrated.exec_driver_sql("SELECT COUNT(*) FROM routes").scalar_one()
         assert migrated.exec_driver_sql("SELECT COUNT(DISTINCT route_id) FROM route_steps").scalar_one() == route_count
         assert migrated.exec_driver_sql("SELECT COUNT(*) FROM route_people").scalar_one() >= 1
+        assert migrated.exec_driver_sql("PRAGMA integrity_check").scalar_one() == "ok"
+        assert migrated.exec_driver_sql("PRAGMA foreign_key_check").all() == []
+
+
+def test_schema_v4_migration_separates_explicit_exit_steps(tmp_path: Path):
+    database = tmp_path / "schema3-with-exit.sqlite3"
+    migration_engine = create_engine(f"sqlite:///{database}")
+    Base.metadata.create_all(migration_engine)
+    with migration_engine.begin() as connection:
+        connection.exec_driver_sql("DROP TABLE route_split_outputs")
+        connection.exec_driver_sql("CREATE TABLE schema_migrations (version INTEGER PRIMARY KEY, applied_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)")
+        connection.exec_driver_sql("INSERT INTO schema_migrations(version) VALUES (3)")
+        connection.exec_driver_sql(
+            """INSERT INTO routes
+            (id,name,notes,status,expires_on,tags,source,split_mode,extra_data,is_demo,created_at,updated_at)
+            VALUES ('route-v4','迁移线路','','active',NULL,'','','ai','{}',0,CURRENT_TIMESTAMP,CURRENT_TIMESTAMP)"""
+        )
+        for position, role, label in ((0, "entry", "入口"), (1, "ix", "IX"), (2, "landing", "落地"), (3, "exit", "出口")):
+            connection.exec_driver_sql(
+                """INSERT INTO route_steps
+                (id,route_id,position,role,label,host_id,endpoint_id,address,domain,port,protocol,panel_id,aliases,notes,created_at,updated_at)
+                VALUES (?,?,?, ?,?,NULL,NULL,'','',NULL,NULL,NULL,'','',CURRENT_TIMESTAMP,CURRENT_TIMESTAMP)""",
+                (f"step-{position}", "route-v4", position, role, label),
+            )
+    run_migrations(migration_engine)
+    with migration_engine.connect() as migrated:
+        assert migrated.exec_driver_sql("SELECT MAX(version) FROM schema_migrations").scalar_one() == 4
+        assert migrated.exec_driver_sql("SELECT role FROM route_steps ORDER BY position").scalars().all() == ["entry", "ix", "landing"]
+        output = migrated.exec_driver_sql("SELECT id, landing_position, label FROM route_split_outputs").one()
+        assert tuple(output) == ("step-3", 2, "出口")
         assert migrated.exec_driver_sql("PRAGMA integrity_check").scalar_one() == "ok"
         assert migrated.exec_driver_sql("PRAGMA foreign_key_check").all() == []

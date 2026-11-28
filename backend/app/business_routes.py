@@ -7,8 +7,8 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, joinedload, selectinload
 
 from .auth import get_current_session, get_db, require_csrf
-from .models import Assignment, Endpoint, Host, LoginSession, Panel, Person, Route, RoutePerson, RouteStep
-from .schemas import BusinessRouteInput, RouteStepInput
+from .models import Assignment, Endpoint, Host, LoginSession, Panel, Person, Route, RoutePerson, RouteSplitOutput, RouteStep
+from .schemas import BusinessRouteInput, RouteSplitOutputInput, RouteStepInput
 
 
 router = APIRouter(prefix="/api/business-routes", tags=["business-routes"])
@@ -21,6 +21,9 @@ def _route_query():
         selectinload(Route.steps).joinedload(RouteStep.host),
         selectinload(Route.steps).joinedload(RouteStep.endpoint).joinedload(Endpoint.host),
         selectinload(Route.steps).joinedload(RouteStep.panel),
+        selectinload(Route.split_outputs).joinedload(RouteSplitOutput.host),
+        selectinload(Route.split_outputs).joinedload(RouteSplitOutput.endpoint).joinedload(Endpoint.host),
+        selectinload(Route.split_outputs).joinedload(RouteSplitOutput.panel),
         selectinload(Route.route_people).joinedload(RoutePerson.person),
         selectinload(Route.segments),
     )
@@ -57,8 +60,31 @@ def step_json(step: RouteStep) -> dict[str, Any]:
     }
 
 
+def split_output_json(output: RouteSplitOutput) -> dict[str, Any]:
+    host = output.host or (output.endpoint.host if output.endpoint else None)
+    panel = output.panel or (output.endpoint.panel if output.endpoint else None)
+    return {
+        "id": output.id,
+        "position": output.position,
+        "landing_position": output.landing_position,
+        "label": output.label or (host.name if host else ""),
+        "host_id": output.host_id or (output.endpoint.host_id if output.endpoint else None),
+        "endpoint_id": output.endpoint_id,
+        "address": output.address or (host.address if host else ""),
+        "domain": output.domain,
+        "port": output.port if output.port is not None else (output.endpoint.port if output.endpoint else None),
+        "protocol": output.protocol or (output.endpoint.protocol if output.endpoint else None),
+        "panel_id": output.panel_id or (output.endpoint.panel_id if output.endpoint else None),
+        "panel_name": panel.name if panel else None,
+        "aliases": output.aliases or (host.aliases if host else ""),
+        "notes": output.notes,
+        "asset_linked": bool(output.host_id or output.endpoint_id),
+    }
+
+
 def business_route_json(item: Route) -> dict[str, Any]:
     steps = [step_json(step) for step in sorted(item.steps, key=lambda value: value.position)]
+    split_outputs = [split_output_json(output) for output in sorted(item.split_outputs, key=lambda value: value.position)]
     people = [
         {"id": link.person.id, "name": link.person.name, "notes": link.notes}
         for link in sorted(item.route_people, key=lambda value: value.person.name.casefold())
@@ -74,6 +100,7 @@ def business_route_json(item: Route) -> dict[str, Any]:
         "notes": item.notes,
         "extra": _decode_json(item.extra_data, {}),
         "steps": steps,
+        "split_outputs": split_outputs,
         "people": people,
         "path_summary": " → ".join(step["label"] for step in steps if step["label"]),
         "is_demo": item.is_demo,
@@ -111,26 +138,33 @@ def _resolve_people(db: Session, payload: BusinessRouteInput) -> list[Person]:
     return people
 
 
-def _validate_step(db: Session, spec: RouteStepInput) -> tuple[Host | None, Endpoint | None, Panel | None]:
+def _validate_node(db: Session, spec: RouteStepInput | RouteSplitOutputInput) -> tuple[Host | None, Endpoint | None, Panel | None]:
     endpoint = db.get(Endpoint, spec.endpoint_id) if spec.endpoint_id else None
     host = db.get(Host, spec.host_id) if spec.host_id else None
     panel = db.get(Panel, spec.panel_id) if spec.panel_id else None
     if spec.endpoint_id and not endpoint:
-        raise HTTPException(status_code=422, detail="线路步骤引用的端口不存在")
+        raise HTTPException(status_code=422, detail="线路节点引用的端口不存在")
     if spec.host_id and not host:
-        raise HTTPException(status_code=422, detail="线路步骤引用的服务器不存在")
+        raise HTTPException(status_code=422, detail="线路节点引用的服务器不存在")
     if spec.panel_id and not panel:
-        raise HTTPException(status_code=422, detail="线路步骤引用的面板不存在")
+        raise HTTPException(status_code=422, detail="线路节点引用的面板不存在")
     if endpoint and host and endpoint.host_id != host.id:
-        raise HTTPException(status_code=422, detail="线路步骤引用的服务器与端口不匹配")
+        raise HTTPException(status_code=422, detail="线路节点引用的服务器与端口不匹配")
     if not spec.label and not host and not endpoint:
-        raise HTTPException(status_code=422, detail="每个线路步骤至少需要名称或资产引用")
+        raise HTTPException(status_code=422, detail="每个线路节点至少需要名称或资产引用")
     return host, endpoint, panel
 
 
 def _apply_route(db: Session, item: Route, payload: BusinessRouteInput) -> None:
     people = _resolve_people(db, payload)
-    validated_steps = [(spec, *_validate_step(db, spec)) for spec in payload.steps]
+    validated_steps = [(spec, *_validate_node(db, spec)) for spec in payload.steps]
+    validated_outputs = [(spec, *_validate_node(db, spec)) for spec in payload.split_outputs]
+    if validated_outputs and not payload.split_mode:
+        raise HTTPException(status_code=422, detail="填写分流出口前必须选择分流模式")
+    landing_positions = {position for position, spec in enumerate(payload.steps) if spec.role == "landing"}
+    for spec in payload.split_outputs:
+        if spec.landing_position is not None and spec.landing_position not in landing_positions:
+            raise HTTPException(status_code=422, detail="分流出口归属的落地节点不存在")
     item.name = payload.name.strip()
     item.status = payload.status
     item.expires_on = payload.expires_on
@@ -140,6 +174,7 @@ def _apply_route(db: Session, item: Route, payload: BusinessRouteInput) -> None:
     item.notes = payload.notes.strip()
     item.extra_data = json.dumps(payload.extra, ensure_ascii=False, separators=(",", ":"))
     item.steps.clear()
+    item.split_outputs.clear()
     item.route_people.clear()
     db.flush()
     for position, (spec, host, endpoint, panel) in enumerate(validated_steps):
@@ -160,6 +195,22 @@ def _apply_route(db: Session, item: Route, payload: BusinessRouteInput) -> None:
         ))
     for person in people:
         item.route_people.append(RoutePerson(person_id=person.id))
+    for position, (spec, host, endpoint, panel) in enumerate(validated_outputs):
+        fallback_host = host or (endpoint.host if endpoint else None)
+        item.split_outputs.append(RouteSplitOutput(
+            position=position,
+            landing_position=spec.landing_position,
+            label=spec.label or (fallback_host.name if fallback_host else ""),
+            host_id=host.id if host else None,
+            endpoint_id=endpoint.id if endpoint else None,
+            address=spec.address,
+            domain=spec.domain,
+            port=spec.port,
+            protocol=spec.protocol,
+            panel_id=panel.id if panel else None,
+            aliases=spec.aliases,
+            notes=spec.notes,
+        ))
 
 
 @router.get("")
@@ -260,6 +311,17 @@ def search_business_routes(
                 (f"{step['role_label']}面板", step["panel_name"] or "", step["id"]),
                 (f"{step['role_label']}别名", step["aliases"], step["id"]),
                 (f"{step['role_label']}备注", step["notes"], step["id"]),
+            ])
+        for output in route["split_outputs"]:
+            candidates.extend([
+                ("分流出口名称", output["label"], output["id"]),
+                ("分流出口 IP/地址", output["address"], output["id"]),
+                ("分流出口域名", output["domain"], output["id"]),
+                ("分流出口端口", str(output["port"] or ""), output["id"]),
+                ("分流出口协议", output["protocol"] or "", output["id"]),
+                ("分流出口面板", output["panel_name"] or "", output["id"]),
+                ("分流出口别名", output["aliases"], output["id"]),
+                ("分流出口备注", output["notes"], output["id"]),
             ])
         hits = [
             {"field": field, "value": value, "step_id": step_id}

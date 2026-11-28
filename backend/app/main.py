@@ -33,7 +33,7 @@ from .business_routes import router as business_routes_router
 from .database import Base, SessionLocal, engine
 from .graph import possible_paths, search_relationships
 from .migrations import run_migrations
-from .models import Assignment, Connection, Endpoint, Host, LoginSession, Panel, Person, Route, RouteConnection, RoutePerson, RouteStep, User
+from .models import Assignment, Connection, Endpoint, Host, LoginSession, Panel, Person, Route, RouteConnection, RoutePerson, RouteSplitOutput, RouteStep, User
 from .schemas import AssignmentInput, ConnectionInput, Credentials, EndpointInput, HostInput, ImportPayload, PanelInput, PersonInput, RouteInput, RouteWizardInput, SetupInput, WizardNodeInput
 from .seed import load_demo_data
 
@@ -195,10 +195,13 @@ def route_json(item: Route) -> dict:
 def replace_route_steps(item: Route, connections: list[Connection]) -> None:
     for step in list(item.steps):
         item.steps.remove(step)
+    for output in list(item.split_outputs):
+        item.split_outputs.remove(output)
     if not connections:
         return
     nodes = [connections[0].upstream, *(connection.downstream for connection in connections)]
-    for position, endpoint in enumerate(nodes):
+    base_nodes = [endpoint for endpoint in nodes if endpoint.host.role != "exit"]
+    for position, endpoint in enumerate(base_nodes):
         item.steps.append(RouteStep(
             position=position,
             role=endpoint.host.role,
@@ -211,6 +214,14 @@ def replace_route_steps(item: Route, connections: list[Connection]) -> None:
             panel_id=endpoint.panel_id,
             aliases=endpoint.host.aliases,
             notes=endpoint.notes,
+        ))
+    for position, endpoint in enumerate(endpoint for endpoint in nodes if endpoint.host.role == "exit"):
+        item.split_outputs.append(RouteSplitOutput(
+            position=position,
+            landing_position=max((index for index, base in enumerate(base_nodes) if base.host.role == "landing"), default=None),
+            label=endpoint.host.name, host_id=endpoint.host_id, endpoint_id=endpoint.id,
+            address=endpoint.host.address, port=endpoint.port, protocol=endpoint.protocol,
+            panel_id=endpoint.panel_id, aliases=endpoint.host.aliases, notes=endpoint.notes,
         ))
 
 

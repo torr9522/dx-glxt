@@ -7,14 +7,14 @@ from typing import Any
 from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
-from .models import Assignment, Connection, Endpoint, Host, Panel, Person, Route, RouteConnection, RoutePerson, RouteStep
+from .models import Assignment, Connection, Endpoint, Host, Panel, Person, Route, RouteConnection, RoutePerson, RouteSplitOutput, RouteStep
 
 
 BACKUP_DIR = Path(os.getenv("LINEATLAS_BACKUP_DIR", Path(__file__).resolve().parents[2] / "backups"))
 BACKUP_DIR.mkdir(parents=True, exist_ok=True)
 
 
-TABLES = [Panel, Host, Endpoint, Connection, Route, RouteConnection, RouteStep, Person, RoutePerson, Assignment]
+TABLES = [Panel, Host, Endpoint, Connection, Route, RouteConnection, RouteStep, RouteSplitOutput, Person, RoutePerson, Assignment]
 
 
 def export_data(db: Session) -> dict[str, Any]:
@@ -27,6 +27,7 @@ def export_data(db: Session) -> dict[str, Any]:
     persons = db.scalars(select(Person)).all()
     assignments = db.scalars(select(Assignment)).all()
     route_steps = db.scalars(select(RouteStep)).all()
+    route_split_outputs = db.scalars(select(RouteSplitOutput)).all()
     route_people = db.scalars(select(RoutePerson)).all()
 
     def common(item):
@@ -41,6 +42,7 @@ def export_data(db: Session) -> dict[str, Any]:
         "connections": [{"id": x.id, "upstream_endpoint_id": x.upstream_endpoint_id, "downstream_endpoint_id": x.downstream_endpoint_id, "panel_id": x.panel_id, "forward_type": x.forward_type, "description": x.description, "verification_status": x.verification_status, "is_demo": x.is_demo} for x in connections],
         "routes": [{**common(x), "name": x.name, "status": x.status, "expires_on": x.expires_on.isoformat() if x.expires_on else None, "tags": x.tags, "source": x.source, "split_mode": x.split_mode, "extra_data": x.extra_data, "connection_ids": [s.connection_id for s in sorted(x.segments, key=lambda s: s.position)]} for x in routes],
         "route_steps": [{"id": x.id, "route_id": x.route_id, "position": x.position, "role": x.role, "label": x.label, "host_id": x.host_id, "endpoint_id": x.endpoint_id, "address": x.address, "domain": x.domain, "port": x.port, "protocol": x.protocol, "panel_id": x.panel_id, "aliases": x.aliases, "notes": x.notes} for x in route_steps],
+        "route_split_outputs": [{"id": x.id, "route_id": x.route_id, "position": x.position, "landing_position": x.landing_position, "label": x.label, "host_id": x.host_id, "endpoint_id": x.endpoint_id, "address": x.address, "domain": x.domain, "port": x.port, "protocol": x.protocol, "panel_id": x.panel_id, "aliases": x.aliases, "notes": x.notes} for x in route_split_outputs],
         "persons": [{**common(x), "name": x.name} for x in persons],
         "route_people": [{"id": x.id, "route_id": x.route_id, "person_id": x.person_id, "notes": x.notes} for x in route_people],
         "assignments": [{"id": x.id, "person_id": x.person_id, "endpoint_id": x.endpoint_id, "route_id": x.route_id, "notes": x.notes, "is_demo": x.is_demo} for x in assignments],
@@ -87,8 +89,33 @@ def _add_current(db: Session, payload: dict[str, Any]) -> dict[str, Any]:
         for position, connection_id in enumerate(item.get("connection_ids", [])):
             db.add(RouteConnection(route_id=route.id, connection_id=connection_id, position=position))
     db.flush()
-    for item in payload.get("route_steps", []):
-        db.add(RouteStep(**{key: item.get(key) for key in ("id", "route_id", "position", "role", "label", "host_id", "endpoint_id", "address", "domain", "port", "protocol", "panel_id", "aliases", "notes") if key in item}))
+    step_fields = ("id", "route_id", "position", "role", "label", "host_id", "endpoint_id", "address", "domain", "port", "protocol", "panel_id", "aliases", "notes")
+    output_fields = ("id", "route_id", "position", "landing_position", "label", "host_id", "endpoint_id", "address", "domain", "port", "protocol", "panel_id", "aliases", "notes")
+    step_items = payload.get("route_steps", [])
+    if any(item.get("role") == "exit" for item in step_items):
+        grouped: dict[str, list[dict[str, Any]]] = {}
+        for item in step_items:
+            grouped.setdefault(item["route_id"], []).append(item)
+        for route_id, items in grouped.items():
+            ordered = sorted(items, key=lambda item: item.get("position", 0))
+            base_items = [item for item in ordered if item.get("role") != "exit"]
+            old_to_new = {item.get("position", 0): position for position, item in enumerate(base_items)}
+            for position, item in enumerate(base_items):
+                values = {key: item.get(key) for key in step_fields if key in item}
+                values["position"] = position
+                db.add(RouteStep(**values))
+            for position, item in enumerate(item for item in ordered if item.get("role") == "exit"):
+                preceding = [candidate for candidate in base_items if candidate.get("role") == "landing" and candidate.get("position", 0) < item.get("position", 0)]
+                landing_position = old_to_new[max(preceding, key=lambda candidate: candidate.get("position", 0)).get("position", 0)] if preceding else None
+                values = {key: item.get(key) for key in output_fields if key in item}
+                values.update({"route_id": route_id, "position": position, "landing_position": landing_position})
+                db.add(RouteSplitOutput(**values))
+        warnings.append("旧备份中的分流出口已从基础链路步骤分离。")
+    else:
+        for item in step_items:
+            db.add(RouteStep(**{key: item.get(key) for key in step_fields if key in item}))
+    for item in payload.get("route_split_outputs", []):
+        db.add(RouteSplitOutput(**{key: item.get(key) for key in output_fields if key in item}))
     for item in payload.get("route_people", []):
         db.add(RoutePerson(**{key: item.get(key) for key in ("id", "route_id", "person_id", "notes") if key in item}))
     for item in payload.get("assignments", []):
@@ -100,12 +127,21 @@ def _add_current(db: Session, payload: dict[str, Any]) -> dict[str, Any]:
             if not segments:
                 continue
             nodes = [segments[0].connection.upstream, *(segment.connection.downstream for segment in segments)]
-            for position, endpoint in enumerate(nodes):
+            base_nodes = [endpoint for endpoint in nodes if endpoint.host.role != "exit"]
+            for position, endpoint in enumerate(base_nodes):
                 db.add(RouteStep(
                     route_id=route.id, position=position, role=endpoint.host.role, label=endpoint.host.name,
                     host_id=endpoint.host_id, endpoint_id=endpoint.id, address=endpoint.host.address,
                     port=endpoint.port, protocol=endpoint.protocol, panel_id=endpoint.panel_id,
                     aliases=endpoint.host.aliases, notes=endpoint.notes,
+                ))
+            for position, endpoint in enumerate(endpoint for endpoint in nodes if endpoint.host.role == "exit"):
+                db.add(RouteSplitOutput(
+                    route_id=route.id, position=position,
+                    landing_position=max((index for index, base in enumerate(base_nodes) if base.host.role == "landing"), default=None),
+                    label=endpoint.host.name, host_id=endpoint.host_id, endpoint_id=endpoint.id,
+                    address=endpoint.host.address, port=endpoint.port, protocol=endpoint.protocol,
+                    panel_id=endpoint.panel_id, aliases=endpoint.host.aliases, notes=endpoint.notes,
                 ))
     if not payload.get("route_people"):
         seen: set[tuple[str, str]] = set()

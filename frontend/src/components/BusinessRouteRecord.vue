@@ -24,7 +24,7 @@ function dateLabel(value: string | null) { return value || '未记录' }
     <button class="route-summary-row" type="button" :aria-expanded="expanded" @click="emit('toggle')">
       <span class="route-name-cell"><ChevronDown :size="15" /><span><strong>{{ route.name }}</strong><small v-if="route.is_demo">DEMO</small></span></span>
       <span class="route-path-cell" :title="route.path_summary">{{ route.path_summary || '尚未记录完整链路' }}</span>
-      <span class="route-exit-cell">{{ [...route.steps].reverse().find((step) => step.role === 'exit')?.label || '未记录' }}</span>
+      <span class="route-exit-cell">{{ route.split_outputs.map((output) => output.label).filter(Boolean).join('、') || '未记录' }}</span>
       <span class="route-people-cell">{{ route.people.map((person) => person.name).join('、') || '未分配' }}</span>
       <span class="route-expiry-cell">{{ dateLabel(route.expires_on) }}</span>
       <span><i class="route-status" :class="`status-${route.status}`">{{ statusLabels[route.status] }}</i></span>
@@ -34,7 +34,7 @@ function dateLabel(value: string | null) { return value || '未记录' }
 
     <div v-if="expanded" class="route-expanded">
       <div class="route-detail-toolbar"><div><strong>完整线路</strong><span>按实际业务顺序展示，空字段已隐藏</span></div><div><button class="button secondary small" type="button" @click="emit('graph')"><Network :size="14" />关系图</button><button class="button secondary small" type="button" @click="emit('edit')"><Edit3 :size="14" />编辑</button><button class="button danger small" type="button" @click="emit('delete')"><Trash2 :size="14" />删除</button></div></div>
-        <div class="ordered-route-path">
+      <div class="ordered-route-path">
           <template v-for="(step, index) in route.steps" :key="step.id">
             <section class="route-step" :class="`role-${step.role}`">
               <header><b>{{ index + 1 }}</b><span>{{ step.role_label }}</span><small v-if="step.asset_linked">已引用资产</small></header>
@@ -51,7 +51,18 @@ function dateLabel(value: string | null) { return value || '未记录' }
             </section>
             <span v-if="index < route.steps.length - 1" class="path-arrow">↓</span>
           </template>
+      </div>
+      <section v-if="route.split_outputs.length" class="route-split-summary">
+        <header><strong>分流配置</strong><span>{{ route.split_mode ? splitLabels[route.split_mode] : '未记录模式' }}</span></header>
+        <div>
+          <article v-for="output in route.split_outputs" :key="output.id">
+            <strong>{{ output.label }}</strong>
+            <span v-if="output.address || output.domain">{{ output.address || output.domain }}{{ output.port == null ? '' : `:${output.port}` }}</span>
+            <span v-else-if="output.port != null">端口 {{ output.port }}</span>
+            <small v-if="output.landing_position != null">归属：{{ route.steps[output.landing_position]?.label || '未指定落地' }}</small>
+          </article>
         </div>
+      </section>
         <div class="route-business-details">
           <div v-if="route.people.length"><UserRound :size="15" /><span><small>使用者</small><strong>{{ route.people.map((person) => person.name).join('、') }}</strong></span></div>
           <div v-if="route.expires_on"><CalendarDays :size="15" /><span><small>到期时间</small><strong>{{ route.expires_on }}</strong></span></div>

@@ -2,17 +2,17 @@
 import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { ArrowDown, ArrowUp, Link2, Plus, Trash2 } from 'lucide-vue-next'
 import { api, post, put } from '../api'
-import type { BusinessRoute, BusinessRoutePayload, BusinessRouteStepInput, Endpoint, Panel, Person } from '../types'
+import type { BusinessRoute, BusinessRoutePayload, BusinessRouteSplitOutputInput, BusinessRouteStepInput, Endpoint, Panel, Person } from '../types'
 
 const props = withDefaults(defineProps<{ route?: BusinessRoute | null; previewRequired?: boolean }>(), { previewRequired: false })
 const emit = defineEmits<{ saved: [route: BusinessRoute]; cancel: [] }>()
 
 type EditorStep = BusinessRouteStepInput & { key: string }
+type EditorOutput = BusinessRouteSplitOutputInput & { key: string }
 const roles = [
   { value: 'entry', label: '前置' },
   { value: 'ix', label: 'IX' },
   { value: 'landing', label: '落地' },
-  { value: 'exit', label: '分流出口' },
   { value: 'other', label: '其他节点' },
 ] as const
 const people = ref<Person[]>([])
@@ -27,6 +27,11 @@ let keyIndex = 0
 
 function blankStep(role: BusinessRouteStepInput['role'] = 'entry'): EditorStep {
   return { key: `step-${++keyIndex}`, role, label: '', host_id: null, endpoint_id: null, address: '', domain: '', port: null, protocol: null, panel_id: null, aliases: '', notes: '' }
+}
+
+function blankOutput(): EditorOutput {
+  const landings = form?.steps?.map((step, index) => step.role === 'landing' ? index : -1).filter((index) => index >= 0) || []
+  return { key: `output-${++keyIndex}`, landing_position: landings.length === 1 ? landings[0] : null, label: '', host_id: null, endpoint_id: null, address: '', domain: '', port: null, protocol: null, panel_id: null, aliases: '', notes: '' }
 }
 
 const form = reactive({
@@ -53,6 +58,20 @@ const form = reactive({
     aliases: step.aliases,
     notes: step.notes,
   })) || [blankStep()],
+  split_outputs: (props.route?.split_outputs.map((output) => ({
+    key: output.id,
+    landing_position: output.landing_position,
+    label: output.label,
+    host_id: output.host_id || null,
+    endpoint_id: output.endpoint_id || null,
+    address: output.address,
+    domain: output.domain,
+    port: output.port,
+    protocol: output.protocol,
+    panel_id: output.panel_id || null,
+    aliases: output.aliases,
+    notes: output.notes,
+  })) || []) as EditorOutput[],
   extra: Object.entries(props.route?.extra || {}).map(([name, value]) => ({ key: `extra-${++keyIndex}`, name, value })),
 })
 
@@ -63,16 +82,29 @@ const peoplePreview = computed(() => [
 ].join('、') || '未分配')
 
 function addStep() { form.steps.push(blankStep(addRole.value)) }
-function removeStep(index: number) { if (form.steps.length > 1) form.steps.splice(index, 1) }
+function addOutput() { form.split_outputs.push(blankOutput()) }
+function removeStep(index: number) {
+  if (form.steps.length <= 1) return
+  form.steps.splice(index, 1)
+  form.split_outputs.forEach((output) => {
+    if (output.landing_position === index) output.landing_position = null
+    else if (output.landing_position != null && output.landing_position > index) output.landing_position -= 1
+  })
+}
 function moveStep(index: number, offset: number) {
   const target = index + offset
   if (target < 0 || target >= form.steps.length) return
+  const landingKeys = form.split_outputs.map((output) => output.landing_position == null ? null : form.steps[output.landing_position]?.key || null)
   const [step] = form.steps.splice(index, 1)
   form.steps.splice(target, 0, step)
+  form.split_outputs.forEach((output, outputIndex) => {
+    const landingKey = landingKeys[outputIndex]
+    output.landing_position = landingKey ? form.steps.findIndex((candidate) => candidate.key === landingKey) : null
+  })
 }
 function addExtra() { form.extra.push({ key: `extra-${++keyIndex}`, name: '', value: '' }) }
 
-function chooseEndpoint(step: EditorStep, endpointId: string) {
+function chooseEndpoint(step: EditorStep | EditorOutput, endpointId: string) {
   step.endpoint_id = endpointId || null
   if (!endpointId) { step.host_id = null; return }
   const endpoint = endpoints.value.find((item) => item.id === endpointId)
@@ -101,6 +133,11 @@ function payload(): BusinessRoutePayload {
       label: step.label.trim(),
       port: typeof step.port === 'number' && Number.isFinite(step.port) ? step.port : null,
     })),
+    split_outputs: form.split_outputs.map(({ key: _key, ...output }) => ({
+      ...output,
+      label: output.label.trim(),
+      port: typeof output.port === 'number' && Number.isFinite(output.port) ? output.port : null,
+    })),
   }
 }
 
@@ -108,6 +145,8 @@ async function save() {
   error.value = ''
   if (!form.name.trim()) { error.value = '请填写线路名称'; return }
   if (form.steps.some((step) => !step.label.trim() && !step.endpoint_id && !step.host_id)) { error.value = '每个线路步骤都需要名称或资产引用'; return }
+  if (form.split_outputs.some((output) => !output.label.trim() && !output.endpoint_id && !output.host_id)) { error.value = '每个分流出口都需要名称或资产引用'; return }
+  if (form.split_outputs.length && !form.split_mode) { error.value = '添加分流出口后必须选择 AI 分流或全流量分流'; return }
   if (!props.route && props.previewRequired && !previewing.value) {
     previewing.value = true
     return
@@ -143,7 +182,6 @@ watch(form, () => { previewing.value = false }, { deep: true })
         <label><span>到期时间</span><input v-model="form.expires_on" type="date" /></label>
         <label><span>标签</span><input v-model="form.tags" placeholder="多个标签用逗号分隔" /></label>
         <label><span>来源面板 / 来源</span><input v-model="form.source" placeholder="有信息时填写" /></label>
-        <label><span>分流模式</span><select v-model="form.split_mode"><option value="">未记录</option><option value="ai">AI 分流</option><option value="full_proxy">全流量分流（链式代理）</option></select></label>
       </div>
       <label><span>线路备注</span><textarea v-model="form.notes" placeholder="只记录当前业务线路的说明"></textarea></label>
     </section>
@@ -157,7 +195,7 @@ watch(form, () => { previewing.value = false }, { deep: true })
     </section>
 
     <section class="editor-section route-step-editor">
-      <header><div><strong>完整链路</strong><span>{{ pathPreview }}</span></div><div class="add-step-control"><select v-model="addRole"><option v-for="role in roles" :key="role.value" :value="role.value">{{ role.label }}</option></select><button class="button secondary small" type="button" @click="addStep"><Plus :size="14" />添加</button></div></header>
+      <header><div><strong>基础转发链路</strong><span>{{ pathPreview }}</span></div><div class="add-step-control"><select v-model="addRole"><option v-for="role in roles" :key="role.value" :value="role.value">{{ role.label }}</option></select><button class="button secondary small" type="button" @click="addStep"><Plus :size="14" />添加节点</button></div></header>
       <article v-for="(step, index) in form.steps" :key="step.key" class="step-editor-card">
         <div class="step-editor-head"><b>{{ index + 1 }}</b><select v-model="step.role"><option v-for="role in roles" :key="role.value" :value="role.value">{{ role.label }}</option></select><div><button type="button" :disabled="index === 0" title="上移" @click="moveStep(index, -1)"><ArrowUp :size="14" /></button><button type="button" :disabled="index === form.steps.length - 1" title="下移" @click="moveStep(index, 1)"><ArrowDown :size="14" /></button><button type="button" :disabled="form.steps.length === 1" title="删除步骤" @click="removeStep(index)"><Trash2 :size="14" /></button></div></div>
         <label class="asset-select"><span><Link2 :size="12" />引用已有端口（可选）</span><select :value="step.endpoint_id || ''" :disabled="loadingAssets" @change="chooseEndpoint(step, ($event.target as HTMLSelectElement).value)"><option value="">不引用，保存线路专属信息</option><option v-for="endpoint in endpoints" :key="endpoint.id" :value="endpoint.id">{{ endpoint.host_name }}{{ endpoint.port == null ? '' : `:${endpoint.port}` }}</option></select></label>
@@ -170,6 +208,27 @@ watch(form, () => { previewing.value = false }, { deep: true })
           <label><span>来源面板</span><select v-model="step.panel_id"><option :value="null">未关联</option><option v-for="panel in panels" :key="panel.id" :value="panel.id">{{ panel.name }}</option></select></label>
           <label><span>别名</span><input v-model="step.aliases" placeholder="多个别名可用逗号分隔" /></label>
           <label><span>节点备注</span><input v-model="step.notes" placeholder="可选" /></label>
+        </div>
+      </article>
+    </section>
+
+    <section class="editor-section split-config-editor">
+      <header><div><strong>分流配置</strong><span>出口独立于基础链路，不改变节点顺序</span></div><button class="button secondary small" type="button" @click="addOutput"><Plus :size="14" />添加出口</button></header>
+      <label><span>分流模式</span><select v-model="form.split_mode"><option value="">未配置</option><option value="ai">AI 分流</option><option value="full_proxy">全流量分流（链式代理）</option></select></label>
+      <p v-if="!form.split_outputs.length" class="split-config-empty">尚未记录分流出口，基础链路会独立保存。</p>
+      <article v-for="(output, index) in form.split_outputs" :key="output.key" class="step-editor-card split-output-card">
+        <div class="step-editor-head"><b>{{ index + 1 }}</b><strong>分流出口</strong><div><button type="button" title="删除分流出口" @click="form.split_outputs.splice(index, 1)"><Trash2 :size="14" /></button></div></div>
+        <label v-if="form.steps.filter((step) => step.role === 'landing').length" class="asset-select"><span>归属落地入口</span><select v-model.number="output.landing_position"><option :value="null">未指定</option><option v-for="(step, stepIndex) in form.steps" v-show="step.role === 'landing'" :key="step.key" :value="stepIndex">{{ step.label || `落地节点 ${stepIndex + 1}` }}</option></select></label>
+        <label class="asset-select"><span><Link2 :size="12" />引用已有端口（可选）</span><select :value="output.endpoint_id || ''" :disabled="loadingAssets" @change="chooseEndpoint(output, ($event.target as HTMLSelectElement).value)"><option value="">不引用，保存线路专属信息</option><option v-for="endpoint in endpoints" :key="endpoint.id" :value="endpoint.id">{{ endpoint.host_name }}{{ endpoint.port == null ? '' : `:${endpoint.port}` }}</option></select></label>
+        <div class="form-grid step-fields">
+          <label><span>出口名称 *</span><input v-model="output.label" placeholder="例如：示例出口 A" /></label>
+          <label><span>IP / 地址</span><input v-model="output.address" placeholder="可选" /></label>
+          <label><span>域名</span><input v-model="output.domain" placeholder="可选" /></label>
+          <label><span>端口</span><input v-model.number="output.port" type="number" min="1" max="65535" placeholder="可选" /></label>
+          <label><span>协议</span><select v-model="output.protocol"><option :value="null">未记录</option><option value="tcp">TCP</option><option value="udp">UDP</option><option value="tcp_udp">TCP + UDP</option></select></label>
+          <label><span>来源面板</span><select v-model="output.panel_id"><option :value="null">未关联</option><option v-for="panel in panels" :key="panel.id" :value="panel.id">{{ panel.name }}</option></select></label>
+          <label><span>别名</span><input v-model="output.aliases" placeholder="多个别名可用逗号分隔" /></label>
+          <label><span>出口备注</span><input v-model="output.notes" placeholder="可选" /></label>
         </div>
       </article>
     </section>

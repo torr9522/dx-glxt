@@ -96,6 +96,9 @@ class Route(Base, TimestampMixin):
     steps: Mapped[list["RouteStep"]] = relationship(
         back_populates="route", cascade="all, delete-orphan", order_by="RouteStep.position"
     )
+    split_outputs: Mapped[list["RouteSplitOutput"]] = relationship(
+        back_populates="route", cascade="all, delete-orphan", order_by="RouteSplitOutput.position"
+    )
     route_people: Mapped[list["RoutePerson"]] = relationship(
         back_populates="route", cascade="all, delete-orphan"
     )
@@ -133,6 +136,29 @@ class RouteStep(Base, TimestampMixin):
     aliases: Mapped[str] = mapped_column(Text, default="")
     notes: Mapped[str] = mapped_column(Text, default="")
     route: Mapped[Route] = relationship(back_populates="steps")
+    host: Mapped[Host | None] = relationship()
+    endpoint: Mapped[Endpoint | None] = relationship()
+    panel: Mapped[Panel | None] = relationship()
+
+
+class RouteSplitOutput(Base, TimestampMixin):
+    __tablename__ = "route_split_outputs"
+    __table_args__ = (UniqueConstraint("route_id", "position", name="uq_route_split_output_position"),)
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=uid)
+    route_id: Mapped[str] = mapped_column(ForeignKey("routes.id", ondelete="CASCADE"), index=True)
+    position: Mapped[int] = mapped_column(Integer)
+    landing_position: Mapped[int | None] = mapped_column(Integer, nullable=True, default=None)
+    label: Mapped[str] = mapped_column(String(180), default="")
+    host_id: Mapped[str | None] = mapped_column(ForeignKey("hosts.id", ondelete="RESTRICT"), nullable=True, index=True)
+    endpoint_id: Mapped[str | None] = mapped_column(ForeignKey("endpoints.id", ondelete="RESTRICT"), nullable=True, index=True)
+    address: Mapped[str] = mapped_column(String(255), default="")
+    domain: Mapped[str] = mapped_column(String(255), default="")
+    port: Mapped[int | None] = mapped_column(Integer, nullable=True, default=None, index=True)
+    protocol: Mapped[str | None] = mapped_column(String(16), nullable=True, default=None)
+    panel_id: Mapped[str | None] = mapped_column(ForeignKey("panels.id", ondelete="RESTRICT"), nullable=True, index=True)
+    aliases: Mapped[str] = mapped_column(Text, default="")
+    notes: Mapped[str] = mapped_column(Text, default="")
+    route: Mapped[Route] = relationship(back_populates="split_outputs")
     host: Mapped[Host | None] = relationship()
     endpoint: Mapped[Endpoint | None] = relationship()
     panel: Mapped[Panel | None] = relationship()

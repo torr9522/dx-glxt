@@ -82,7 +82,7 @@ class RouteInput(BaseModel):
 
 
 class RouteStepInput(BaseModel):
-    role: Literal["entry", "ix", "landing", "exit", "other"] = "other"
+    role: Literal["entry", "ix", "landing", "other"] = "other"
     label: str = Field(default="", max_length=180)
     host_id: str | None = None
     endpoint_id: str | None = None
@@ -100,6 +100,25 @@ class RouteStepInput(BaseModel):
         return value.strip()
 
 
+class RouteSplitOutputInput(BaseModel):
+    landing_position: int | None = Field(default=None, ge=0)
+    label: str = Field(default="", max_length=180)
+    host_id: str | None = None
+    endpoint_id: str | None = None
+    address: str = Field(default="", max_length=255)
+    domain: str = Field(default="", max_length=255)
+    port: int | None = Field(default=None, ge=1, le=65535)
+    protocol: Literal["tcp", "udp", "tcp_udp"] | None = None
+    panel_id: str | None = None
+    aliases: str = ""
+    notes: str = ""
+
+    @field_validator("label")
+    @classmethod
+    def normalize_label(cls, value: str) -> str:
+        return value.strip()
+
+
 class BusinessRouteInput(BaseModel):
     name: str = Field(min_length=1, max_length=180)
     status: Literal["active", "standby", "inactive"] = "active"
@@ -112,6 +131,7 @@ class BusinessRouteInput(BaseModel):
     person_ids: list[str] = Field(default_factory=list, max_length=20)
     new_person_names: list[str] = Field(default_factory=list, max_length=20)
     steps: list[RouteStepInput] = Field(min_length=1, max_length=24)
+    split_outputs: list[RouteSplitOutputInput] = Field(default_factory=list, max_length=12)
 
     @field_validator("tags", "new_person_names")
     @classmethod

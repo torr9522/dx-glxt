@@ -2,7 +2,7 @@
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import { ArrowDown, ArrowUp, Check, Edit3, Network, Plus, Trash2, X } from 'lucide-vue-next'
 import { api, put } from '../api'
-import type { BusinessRoute, BusinessRoutePayload, BusinessRouteStep, BusinessRouteStepInput, Connection, Endpoint, Panel } from '../types'
+import type { BusinessRoute, BusinessRoutePayload, BusinessRouteSplitOutput, BusinessRouteSplitOutputInput, BusinessRouteStep, BusinessRouteStepInput, Connection, Endpoint, Panel } from '../types'
 import GraphView from './GraphView.vue'
 
 const props = defineProps<{ route: BusinessRoute }>()
@@ -22,47 +22,60 @@ const roles = [
   { value: 'entry', label: '前置' },
   { value: 'ix', label: 'IX' },
   { value: 'landing', label: '落地' },
-  { value: 'exit', label: '分流出口' },
   { value: 'other', label: '其他节点' },
 ] as const
 
-const selected = computed(() => localRoute.value.steps.find((step) => step.id === selectedId.value) || null)
-const selectedIndex = computed(() => selected.value ? localRoute.value.steps.findIndex((step) => step.id === selected.value?.id) : -1)
+const selectedStep = computed(() => localRoute.value.steps.find((step) => step.id === selectedId.value) || null)
+const selectedOutput = computed(() => localRoute.value.split_outputs.find((output) => output.id === selectedId.value) || null)
+const selected = computed(() => selectedStep.value || selectedOutput.value)
+const selectedIndex = computed(() => selectedStep.value ? localRoute.value.steps.findIndex((step) => step.id === selectedStep.value?.id) : -1)
+const selectedOutputIndex = computed(() => selectedOutput.value ? localRoute.value.split_outputs.findIndex((output) => output.id === selectedOutput.value?.id) : -1)
+const selectedRoleLabel = computed(() => selectedStep.value?.role_label || '分流出口')
+const selectedGraphFocus = computed(() => selectedOutput.value
+  ? `route-graph-output-${selectedOutputIndex.value}`
+  : `route-graph-step-${Math.max(selectedIndex.value, 0)}`)
 const upstream = computed(() => selectedIndex.value > 0 ? localRoute.value.steps[selectedIndex.value - 1] : null)
 const downstream = computed(() => selectedIndex.value >= 0 && selectedIndex.value < localRoute.value.steps.length - 1 ? localRoute.value.steps[selectedIndex.value + 1] : null)
 const fieldValue = computed(() => {
   if (!selected.value || !editingField.value) return ''
   if (editingField.value === 'asset') return selected.value.endpoint_id || ''
-  const value = selected.value[editingField.value]
+  const value = (selected.value as unknown as Record<string, unknown>)[editingField.value]
   return value == null ? '' : String(value)
 })
 const hasUnsavedChange = computed(() => editingField.value !== null && draftValue.value !== fieldValue.value)
 
-const nodes = computed<Endpoint[]>(() => localRoute.value.steps.map((step, index) => ({
-  id: `route-graph-step-${index}`,
-  host_id: step.host_id || undefined,
-  host_name: step.label,
-  port: step.port,
-  protocol: step.protocol,
-  purpose: step.role_label,
-  service_name: '',
-  panel_id: step.panel_id,
-  panel_name: step.panel_name,
-  notes: step.notes,
-  status: 'active',
-  split_mode: null,
-  is_demo: localRoute.value.is_demo,
-  host: { id: step.host_id || step.id, name: step.label, address: step.address || step.domain, region: '', role: step.role },
-})))
-const edges = computed<Connection[]>(() => localRoute.value.steps.slice(0, -1).map((_step, index) => ({
-  id: `route-graph-edge-${index}`,
-  upstream_endpoint_id: `route-graph-step-${index}`,
-  downstream_endpoint_id: `route-graph-step-${index + 1}`,
-  forward_type: 'route_step',
-  description: '',
-  verification_status: 'verified',
-  is_demo: localRoute.value.is_demo,
-})))
+const nodes = computed<Endpoint[]>(() => [
+  ...localRoute.value.steps.map((step, index) => ({
+    id: `route-graph-step-${index}`, host_id: step.host_id || undefined, host_name: step.label,
+    port: step.port, protocol: step.protocol, purpose: step.role_label, service_name: '',
+    panel_id: step.panel_id, panel_name: step.panel_name, notes: step.notes, status: 'active',
+    split_mode: null, is_demo: localRoute.value.is_demo,
+    host: { id: step.host_id || step.id, name: step.label, address: step.address || step.domain, region: '', role: step.role },
+  })),
+  ...localRoute.value.split_outputs.map((output, index) => ({
+    id: `route-graph-output-${index}`, host_id: output.host_id || undefined, host_name: output.label,
+    port: output.port, protocol: output.protocol, purpose: '分流出口', service_name: '',
+    panel_id: output.panel_id, panel_name: output.panel_name, notes: output.notes, status: 'active',
+    split_mode: localRoute.value.split_mode, is_demo: localRoute.value.is_demo,
+    host: { id: output.host_id || output.id, name: output.label, address: output.address || output.domain, region: '', role: 'exit' },
+  })),
+])
+const edges = computed<Connection[]>(() => [
+  ...localRoute.value.steps.slice(0, -1).map((_step, index) => ({
+    id: `route-graph-edge-${index}`, upstream_endpoint_id: `route-graph-step-${index}`,
+    downstream_endpoint_id: `route-graph-step-${index + 1}`, forward_type: 'route_step', description: '',
+    verification_status: 'verified', is_demo: localRoute.value.is_demo,
+  })),
+  ...localRoute.value.split_outputs.flatMap((output, index) => {
+    const landingIndex = output.landing_position ?? [...localRoute.value.steps].map((step) => step.role).lastIndexOf('landing')
+    if (landingIndex < 0 || landingIndex >= localRoute.value.steps.length) return []
+    return [{
+      id: `route-graph-split-edge-${index}`, upstream_endpoint_id: `route-graph-step-${landingIndex}`,
+      downstream_endpoint_id: `route-graph-output-${index}`, forward_type: localRoute.value.split_mode || 'split_output',
+      description: '分流配置', verification_status: 'verified', is_demo: localRoute.value.is_demo,
+    }]
+  }),
+])
 
 function stepInput(step: BusinessRouteStep): BusinessRouteStepInput {
   return {
@@ -72,7 +85,18 @@ function stepInput(step: BusinessRouteStep): BusinessRouteStepInput {
   }
 }
 
-function routePayload(steps: BusinessRouteStepInput[]): BusinessRoutePayload {
+function outputInput(output: BusinessRouteSplitOutput): BusinessRouteSplitOutputInput {
+  return {
+    landing_position: output.landing_position, label: output.label, host_id: output.host_id || null,
+    endpoint_id: output.endpoint_id || null, address: output.address, domain: output.domain, port: output.port,
+    protocol: output.protocol, panel_id: output.panel_id || null, aliases: output.aliases, notes: output.notes,
+  }
+}
+
+function routePayload(
+  steps = localRoute.value.steps.map(stepInput),
+  splitOutputs = localRoute.value.split_outputs.map(outputInput),
+): BusinessRoutePayload {
   return {
     name: localRoute.value.name,
     status: localRoute.value.status,
@@ -85,6 +109,7 @@ function routePayload(steps: BusinessRouteStepInput[]): BusinessRoutePayload {
     person_ids: localRoute.value.people.map((person) => person.id),
     new_person_names: [],
     steps,
+    split_outputs: splitOutputs,
   }
 }
 
@@ -95,9 +120,20 @@ function selectStep(step: BusinessRouteStep | null) {
   error.value = ''
 }
 
+function selectOutput(output: BusinessRouteSplitOutput | null) {
+  if (!output || !discardPendingChange()) return
+  selectedId.value = output.id
+  error.value = ''
+}
+
 function selectNode(endpoint: Endpoint) {
-  const index = Number(endpoint.id.replace('route-graph-step-', ''))
-  selectStep(Number.isInteger(index) ? localRoute.value.steps[index] || null : null)
+  if (endpoint.id.startsWith('route-graph-output-')) {
+    const index = Number(endpoint.id.replace('route-graph-output-', ''))
+    selectOutput(Number.isInteger(index) ? localRoute.value.split_outputs[index] || null : null)
+  } else {
+    const index = Number(endpoint.id.replace('route-graph-step-', ''))
+    selectStep(Number.isInteger(index) ? localRoute.value.steps[index] || null : null)
+  }
 }
 
 function beginFieldEdit(field: EditableField) {
@@ -106,7 +142,7 @@ function beginFieldEdit(field: EditableField) {
   editingField.value = field
   draftValue.value = field === 'asset'
     ? selected.value.endpoint_id || ''
-    : String(selected.value[field] ?? '')
+    : String((selected.value as unknown as Record<string, unknown>)[field] ?? '')
   error.value = ''
   void nextTick(() => editorControl.value?.focus())
 }
@@ -134,13 +170,14 @@ function requestWholeRouteEdit() {
   emit('edit')
 }
 
-async function persistSteps(steps: BusinessRouteStepInput[], focusIndex: number): Promise<BusinessRoute | null> {
+async function persistRoute(payload: BusinessRoutePayload, focus: { type: 'step' | 'output'; index: number }): Promise<BusinessRoute | null> {
   saving.value = true
   error.value = ''
   try {
-    const saved = await put<BusinessRoute>(`/api/business-routes/${localRoute.value.id}`, routePayload(steps))
+    const saved = await put<BusinessRoute>(`/api/business-routes/${localRoute.value.id}`, payload)
     localRoute.value = saved
-    selectedId.value = saved.steps[Math.min(Math.max(focusIndex, 0), saved.steps.length - 1)]?.id || ''
+    const values = focus.type === 'step' ? saved.steps : saved.split_outputs
+    selectedId.value = values[Math.min(Math.max(focus.index, 0), values.length - 1)]?.id || saved.steps[0]?.id || ''
     editingField.value = null
     draftValue.value = ''
     emit('saved', saved)
@@ -154,10 +191,12 @@ async function persistSteps(steps: BusinessRouteStepInput[], focusIndex: number)
 }
 
 async function saveField() {
-  if (selectedIndex.value < 0 || !editingField.value || !selected.value) return
+  if (!editingField.value || !selected.value) return
   const field = editingField.value
   const draft = String(draftValue.value ?? '')
-  const input = stepInput(selected.value)
+  const input: BusinessRouteStepInput | BusinessRouteSplitOutputInput = selectedStep.value
+    ? stepInput(selectedStep.value)
+    : outputInput(selectedOutput.value!)
   if (field === 'label' && !draft.trim() && !input.endpoint_id && !input.host_id) {
     error.value = '节点需要名称或资产引用'
     return
@@ -189,12 +228,18 @@ async function saveField() {
     }
   } else if (field === 'protocol') input.protocol = (draft || null) as BusinessRouteStepInput['protocol']
   else if (field === 'panel_id') input.panel_id = draft || null
-  else if (field === 'role') input.role = draft as BusinessRouteStepInput['role']
-  else input[field] = field === 'label' ? draft.trim() : draft
+  else if (field === 'role' && selectedStep.value) (input as BusinessRouteStepInput).role = draft as BusinessRouteStepInput['role']
+  else (input as unknown as Record<string, unknown>)[field] = field === 'label' ? draft.trim() : draft
 
-  const steps = localRoute.value.steps.map(stepInput)
-  steps[selectedIndex.value] = input
-  await persistSteps(steps, selectedIndex.value)
+  if (selectedStep.value) {
+    const steps = localRoute.value.steps.map(stepInput)
+    steps[selectedIndex.value] = input as BusinessRouteStepInput
+    await persistRoute(routePayload(steps), { type: 'step', index: selectedIndex.value })
+  } else {
+    const outputs = localRoute.value.split_outputs.map(outputInput)
+    outputs[selectedOutputIndex.value] = input as BusinessRouteSplitOutputInput
+    await persistRoute(routePayload(undefined, outputs), { type: 'output', index: selectedOutputIndex.value })
+  }
 }
 
 async function addDownstream() {
@@ -205,17 +250,29 @@ async function addDownstream() {
     role: 'other', label: '新下游节点', host_id: null, endpoint_id: null, address: '', domain: '', port: null,
     protocol: null, panel_id: null, aliases: '', notes: '',
   })
-  const saved = await persistSteps(steps, selectedIndex.value + 1)
+  const outputs = localRoute.value.split_outputs.map(outputInput).map((output) => ({
+    ...output,
+    landing_position: output.landing_position != null && output.landing_position > selectedIndex.value ? output.landing_position + 1 : output.landing_position,
+  }))
+  const saved = await persistRoute(routePayload(steps, outputs), { type: 'step', index: selectedIndex.value + 1 })
   if (saved) beginFieldEdit('label')
 }
 
 async function removeSelected() {
-  if (selectedIndex.value < 0 || localRoute.value.steps.length <= 1 || !selected.value) return
+  if (selectedIndex.value < 0 || localRoute.value.steps.length <= 1 || !selectedStep.value) return
   if (!discardPendingChange()) return
-  if (!window.confirm(`从当前线路移除“${selected.value.label}”？\n\n只删除当前线路中的节点引用，不删除全局资产或其他线路中的节点。`)) return
+  if (!window.confirm(`从当前线路移除“${selectedStep.value.label}”？\n\n只删除当前线路中的节点引用，不删除全局资产或其他线路中的节点。`)) return
   const steps = localRoute.value.steps.map(stepInput)
   steps.splice(selectedIndex.value, 1)
-  await persistSteps(steps, Math.max(0, selectedIndex.value - 1))
+  const outputs = localRoute.value.split_outputs.map(outputInput).map((output) => ({
+    ...output,
+    landing_position: output.landing_position === selectedIndex.value
+      ? null
+      : output.landing_position != null && output.landing_position > selectedIndex.value
+        ? output.landing_position - 1
+        : output.landing_position,
+  }))
+  await persistRoute(routePayload(steps, outputs), { type: 'step', index: Math.max(0, selectedIndex.value - 1) })
 }
 
 async function moveSelected(offset: number) {
@@ -224,9 +281,18 @@ async function moveSelected(offset: number) {
   const target = from + offset
   if (from < 0 || target < 0 || target >= localRoute.value.steps.length) return
   const steps = localRoute.value.steps.map(stepInput)
+  const originalIds = localRoute.value.steps.map((step) => step.id)
+  const movedIds = [...originalIds]
+  const [movedId] = movedIds.splice(from, 1)
+  movedIds.splice(target, 0, movedId)
   const [step] = steps.splice(from, 1)
   steps.splice(target, 0, step)
-  await persistSteps(steps, target)
+  const outputs = localRoute.value.split_outputs.map(outputInput).map((output) => {
+    if (output.landing_position == null) return output
+    const landingId = originalIds[output.landing_position]
+    return { ...output, landing_position: landingId ? movedIds.indexOf(landingId) : null }
+  })
+  await persistRoute(routePayload(steps, outputs), { type: 'step', index: target })
 }
 
 function onKey(event: KeyboardEvent) {
@@ -237,7 +303,9 @@ function onKey(event: KeyboardEvent) {
 
 watch(() => props.route, (value) => {
   localRoute.value = value
-  if (!value.steps.some((step) => step.id === selectedId.value)) selectedId.value = value.steps[0]?.id || ''
+  if (![...value.steps, ...value.split_outputs].some((item) => item.id === selectedId.value)) {
+    selectedId.value = value.steps[0]?.id || value.split_outputs[0]?.id || ''
+  }
 }, { deep: true })
 
 onMounted(async () => {
@@ -253,11 +321,11 @@ onUnmounted(() => window.removeEventListener('keydown', onKey))
     <section class="route-graph-modal" role="dialog" aria-modal="true" :aria-label="`${localRoute.name} 关系图`">
       <header><div><span><Network :size="17" /></span><div><h2>{{ localRoute.name }}</h2><p>{{ localRoute.path_summary }}</p></div></div><div><button class="button secondary small" type="button" @click="requestWholeRouteEdit"><Edit3 :size="14" />编辑整条线路</button><button class="icon-button" type="button" title="关闭关系图" aria-label="关闭关系图" @click="requestClose"><X :size="18" /></button></div></header>
       <div class="route-graph-workspace">
-        <GraphView v-if="nodes.length" :nodes="nodes" :edges="edges" :focus-id="`route-graph-step-${Math.max(selectedIndex, 0)}`" @select="selectNode" />
+        <GraphView v-if="nodes.length" :nodes="nodes" :edges="edges" :focus-id="selectedGraphFocus" @select="selectNode" />
         <div v-else class="empty-state"><strong>这条线路还没有步骤</strong></div>
         <aside class="route-graph-inspector">
           <template v-if="selected">
-            <div class="inspector-title-row"><button class="role-badge editable-role" :class="`role-${selected.role}`" type="button" title="点击修改角色" @click="beginFieldEdit('role')">{{ selected.role_label }}</button><span>点击字段直接修改</span></div>
+            <div class="inspector-title-row"><button v-if="selectedStep" class="role-badge editable-role" :class="`role-${selectedStep.role}`" type="button" title="点击修改角色" @click="beginFieldEdit('role')">{{ selectedRoleLabel }}</button><span v-else class="role-badge role-exit">分流出口</span><span>点击字段直接修改</span></div>
             <h3><button type="button" title="点击修改名称" @click="beginFieldEdit('label')">{{ selected.label }}</button></h3>
             <dl>
               <div v-if="editingField === 'label'" class="inline-field-row inline-name-editor"><dt>名称</dt><dd class="inline-field-editor"><input ref="editorControl" v-model="draftValue" aria-label="名称" maxlength="180" @keydown.enter.prevent="saveField" /><span><button type="button" :disabled="saving" @click="cancelFieldEdit"><X :size="13" />取消</button><button type="button" :disabled="saving" @click="saveField"><Check :size="13" />保存</button></span></dd></div>
@@ -273,8 +341,8 @@ onUnmounted(() => window.removeEventListener('keydown', onKey))
             </dl>
             <p v-if="selected.asset_linked" class="asset-linked"><Network :size="13" />已引用共享资产；这里的修改只保存到当前线路，不影响其他线路或全局资产。</p>
             <p v-if="error" class="form-error inline-field-error">{{ error }}</p>
-            <section class="route-neighbors"><strong>直接关系</strong><button v-if="upstream" type="button" @click="selectStep(upstream)"><ArrowUp :size="13" />上游：{{ upstream.label }}</button><span v-else>没有直接上游</span><button v-if="downstream" type="button" @click="selectStep(downstream)"><ArrowDown :size="13" />下游：{{ downstream.label }}</button><span v-else>没有直接下游</span></section>
-            <section class="route-relation-actions"><strong>当前线路关系</strong><div><button type="button" :disabled="selectedIndex <= 0 || saving" title="向上移动" @click="moveSelected(-1)"><ArrowUp :size="14" /></button><button type="button" :disabled="selectedIndex >= localRoute.steps.length - 1 || saving" title="向下移动" @click="moveSelected(1)"><ArrowDown :size="14" /></button><button type="button" :disabled="saving" title="添加下游节点" @click="addDownstream"><Plus :size="14" /></button><button class="danger-icon" type="button" :disabled="localRoute.steps.length <= 1 || saving" title="移除当前线路节点" @click="removeSelected"><Trash2 :size="14" /></button></div></section>
+            <section v-if="selectedStep" class="route-neighbors"><strong>直接关系</strong><button v-if="upstream" type="button" @click="selectStep(upstream)"><ArrowUp :size="13" />上游：{{ upstream.label }}</button><span v-else>没有直接上游</span><button v-if="downstream" type="button" @click="selectStep(downstream)"><ArrowDown :size="13" />下游：{{ downstream.label }}</button><span v-else>没有直接下游</span></section>
+            <section v-if="selectedStep" class="route-relation-actions"><strong>当前线路关系</strong><div><button type="button" :disabled="selectedIndex <= 0 || saving" title="向上移动" @click="moveSelected(-1)"><ArrowUp :size="14" /></button><button type="button" :disabled="selectedIndex >= localRoute.steps.length - 1 || saving" title="向下移动" @click="moveSelected(1)"><ArrowDown :size="14" /></button><button type="button" :disabled="saving" title="添加下游节点" @click="addDownstream"><Plus :size="14" /></button><button class="danger-icon" type="button" :disabled="localRoute.steps.length <= 1 || saving" title="移除当前线路节点" @click="removeSelected"><Trash2 :size="14" /></button></div></section>
           </template>
           <div v-else class="empty-state small-empty"><strong>点击节点查看详情</strong></div>
         </aside>

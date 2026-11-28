@@ -42,7 +42,7 @@ async function chooseCreationMode(page: Page, mode: '表单创建' | '关系图�
 
 async function addFormStep(modal: Locator, role: string, name: string, address: string, port?: string) {
   await modal.locator('.add-step-control select').selectOption(role)
-  await modal.locator('.add-step-control').getByRole('button', { name: '添加' }).click()
+  await modal.locator('.add-step-control').getByRole('button', { name: '添加节点' }).click()
   const step = modal.locator('.step-editor-card').last()
   await step.getByLabel('名称 *').fill(name)
   await step.getByLabel(role === 'ix' ? '域名' : 'IP / 地址').fill(address)
@@ -63,15 +63,21 @@ async function createWithForm(page: Page) {
   await first.getByRole('spinbutton', { name: '端口' }).fill('24101')
   await addFormStep(modal, 'ix', 'E2E_TEST 示例交换点 B-A', 'qix-a.example.test')
   await addFormStep(modal, 'landing', 'E2E_TEST 示例落地 EA', '198.51.100.141', '443')
-  await addFormStep(modal, 'exit', 'E2E_TEST 香港出口A', '203.0.113.141', '8443')
+  const split = modal.locator('.split-config-editor')
+  await split.getByLabel('分流模式').selectOption('ai')
+  await split.getByRole('button', { name: '添加出口' }).click()
+  const output = split.locator('.split-output-card').last()
+  await output.getByLabel('出口名称 *').fill('E2E_TEST 香港出口A')
+  await output.getByLabel('IP / 地址').fill('203.0.113.141')
+  await output.getByRole('spinbutton', { name: '端口' }).fill('8443')
   await modal.getByRole('button', { name: '预览线路' }).click()
-  await expect(modal.getByLabel('线路创建预览')).toContainText('示例入口A → E2E_TEST 示例交换点 B-A → E2E_TEST 示例落地 EA → E2E_TEST 香港出口A')
+  await expect(modal.getByLabel('线路创建预览')).toContainText('示例入口A → E2E_TEST 示例交换点 B-A → E2E_TEST 示例落地 EA')
   await page.screenshot({ path: `${evidenceDir}/task4-desktop-form-preview.png`, fullPage: false })
   await modal.getByRole('button', { name: '确认创建线路' }).click()
   await expect(page.locator('.business-route-record').filter({ hasText: formRouteName })).toBeVisible()
 }
 
-async function addGraphNode(dialog: Locator, role: '前置' | 'IX' | '落地' | '出口', name: string, address: string, port?: string) {
+async function addGraphNode(dialog: Locator, role: '前置' | 'IX' | '落地', name: string, address: string, port?: string) {
   await dialog.locator('.graph-create-toolbar').getByRole('button', { name: role, exact: true }).click()
   const inspector = dialog.locator('.graph-create-inspector')
   await inspector.getByLabel('名称 *', { exact: true }).fill(name)
@@ -91,10 +97,16 @@ async function createWithGraph(page: Page) {
   await addGraphNode(dialog, '前置', 'E2E_TEST 示例入口B', '192.0.2.151', '25101')
   await addGraphNode(dialog, 'IX', 'E2E_TEST 示例交换点 B-B', 'qix-b.example.test')
   await addGraphNode(dialog, '落地', 'E2E_TEST 示例落地 EB', '198.51.100.151', '443')
-  await addGraphNode(dialog, '出口', 'E2E_TEST 香港出口B', '203.0.113.151', '9443')
+  const split = inspector.locator('.graph-split-config')
+  await split.getByLabel('分流模式').selectOption('ai')
+  await split.getByRole('button', { name: '添加出口' }).click()
+  const output = split.locator('.graph-split-output').last()
+  await output.getByLabel('出口名称 *').fill('E2E_TEST 香港出口B')
+  await output.getByLabel('IP / 地址').fill('203.0.113.151')
+  await output.getByRole('spinbutton', { name: '端口' }).fill('9443')
 
   await expect(dialog.getByRole('img', { name: '端口关系图' })).toBeVisible()
-  for (const targetName of ['E2E_TEST 示例入口B', 'E2E_TEST 示例交换点 B-B', 'E2E_TEST 示例落地 EB']) {
+  for (const targetName of ['E2E_TEST 示例入口B', 'E2E_TEST 示例交换点 B-B']) {
     await dialog.getByRole('button', { name: `选择节点 ${targetName}` }).click()
     await inspector.getByRole('button', { name: '建立连线' }).click()
   }
@@ -173,7 +185,9 @@ test.describe.serial('v1.2.x task 4 dual route creation', () => {
     await page.reload()
     await expect(page.locator('.active-query')).toContainText(graphRouteName)
     record = page.locator('.business-route-record').filter({ hasText: graphRouteName }).first()
-    await expect(record).toContainText('示例入口B → E2E_TEST 示例交换点 B-B → E2E_TEST 示例落地 EB → E2E_TEST 香港出口B')
+    await expect(record.locator('.ordered-route-path')).toContainText('示例入口B')
+    await expect(record.locator('.ordered-route-path')).not.toContainText('E2E_TEST 香港出口B')
+    await expect(record.locator('.route-split-summary')).toContainText('E2E_TEST 香港出口B')
     if (!(await record.getAttribute('class'))?.includes('expanded')) await record.locator('.route-summary-row').click()
     await record.getByRole('button', { name: '关系图', exact: true }).click()
     dialog = page.getByRole('dialog', { name: new RegExp(graphRouteName) })

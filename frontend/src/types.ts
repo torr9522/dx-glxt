@@ -34,7 +34,7 @@ export interface SearchResult {
 export interface BusinessRouteStep {
   id: string
   position: number
-  role: 'entry' | 'ix' | 'landing' | 'exit' | 'other'
+  role: 'entry' | 'ix' | 'landing' | 'other'
   role_label: string
   label: string
   host_id?: string | null
@@ -43,6 +43,24 @@ export interface BusinessRouteStep {
   domain: string
   port: number | null
   protocol: 'tcp' | 'udp' | 'tcp_udp' | null
+  panel_id?: string | null
+  panel_name?: string | null
+  aliases: string
+  notes: string
+  asset_linked: boolean
+}
+
+export interface BusinessRouteSplitOutput {
+  id: string
+  position: number
+  landing_position: number | null
+  label: string
+  host_id?: string | null
+  endpoint_id?: string | null
+  address: string
+  domain: string
+  port: number | null
+  protocol: BusinessRouteStep['protocol']
   panel_id?: string | null
   panel_name?: string | null
   aliases: string
@@ -61,11 +79,26 @@ export interface BusinessRoute {
   notes: string
   extra: Record<string, string>
   steps: BusinessRouteStep[]
+  split_outputs: BusinessRouteSplitOutput[]
   people: Array<{ id: string; name: string; notes: string }>
   path_summary: string
   is_demo: boolean
   created_at: string | null
   updated_at: string | null
+}
+
+export interface BusinessRouteSplitOutputInput {
+  landing_position: number | null
+  label: string
+  host_id?: string | null
+  endpoint_id?: string | null
+  address: string
+  domain: string
+  port: number | null
+  protocol: BusinessRouteStep['protocol']
+  panel_id?: string | null
+  aliases: string
+  notes: string
 }
 
 export interface BusinessRouteStepInput {
@@ -94,6 +127,7 @@ export interface BusinessRoutePayload {
   person_ids: string[]
   new_person_names: string[]
   steps: BusinessRouteStepInput[]
+  split_outputs: BusinessRouteSplitOutputInput[]
 }
 
 export interface BusinessRouteSearchResult {

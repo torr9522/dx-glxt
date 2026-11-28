@@ -48,10 +48,9 @@ async function createRoute(page: Page, suffix: string, person: string, expiry: s
   for (const [role, name, address, port] of [
     ['ix', '示例交换点 B', 'qix.example.test', ''],
     ['landing', '示例落地 E', '198.51.100.20', '443'],
-    ['exit', '示例出口 A', '203.0.113.30', '8443'],
   ] as const) {
     await modal.locator('.add-step-control select').selectOption(role)
-    await modal.locator('.add-step-control').getByRole('button', { name: '添加' }).click()
+    await modal.locator('.add-step-control').getByRole('button', { name: '添加节点' }).click()
     const step = modal.locator('.step-editor-card').last()
     await step.getByLabel('名称 *').fill(name)
     if (role === 'ix') await step.getByLabel('域名').fill(address)
@@ -59,6 +58,13 @@ async function createRoute(page: Page, suffix: string, person: string, expiry: s
     if (port) await step.getByRole('spinbutton', { name: '端口' }).fill(port)
     await step.getByLabel('别名').fill(role === 'ix' ? '前海中转' : `${name}别名`)
   }
+  const split = modal.locator('.split-config-editor')
+  await split.getByRole('button', { name: '添加出口' }).click()
+  const output = split.locator('.split-output-card').last()
+  await output.getByLabel('出口名称 *').fill('示例出口 A')
+  await output.getByLabel('IP / 地址').fill('203.0.113.30')
+  await output.getByRole('spinbutton', { name: '端口' }).fill('8443')
+  await output.getByLabel('别名').fill('示例出口 A别名')
   await modal.getByRole('button', { name: '添加字段' }).click()
   await modal.locator('.extra-editor input').nth(0).fill('商家名称')
   await modal.locator('.extra-editor input').nth(1).fill('E2E_TEST_VENDOR')
@@ -98,7 +104,8 @@ test.describe.serial('DX-GLXT v1.2 line-centric real UI', () => {
     const zhang = page.locator('.business-route-record').filter({ hasText: 'E2E_TEST 示例用户甲 示例出口 A' }).first()
     if (!(await zhang.getAttribute('class'))?.includes('expanded')) await zhang.locator('.route-summary-row').click()
     await expect(zhang.locator('.ordered-route-path')).toContainText('示例入口')
-    await expect(zhang.locator('.ordered-route-path')).toContainText('示例出口 A')
+    await expect(zhang.locator('.ordered-route-path')).not.toContainText('示例出口 A')
+    await expect(zhang.locator('.route-split-summary')).toContainText('示例出口 A')
     await zhang.getByRole('button', { name: '编辑', exact: true }).click()
     const editor = page.getByRole('dialog', { name: /编辑完整线路/ })
     await editor.getByLabel('到期时间').fill('2028-05-06')

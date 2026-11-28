@@ -3,7 +3,7 @@ import uuid
 from sqlalchemy import Engine
 
 
-SCHEMA_VERSION = 3
+SCHEMA_VERSION = 4
 
 
 def run_migrations(engine: Engine) -> None:
@@ -195,5 +195,83 @@ def run_migrations(engine: Engine) -> None:
                     )
             cursor.execute("INSERT OR IGNORE INTO schema_migrations(version) VALUES (3)")
             connection.commit()
+        if current < 4:
+            route_steps_exists = cursor.execute(
+                "SELECT 1 FROM sqlite_master WHERE type='table' AND name='route_steps'"
+            ).fetchone()
+            if route_steps_exists:
+                cursor.executescript(
+                    """
+                    CREATE TABLE IF NOT EXISTS route_split_outputs (
+                        id VARCHAR(36) NOT NULL PRIMARY KEY,
+                        route_id VARCHAR(36) NOT NULL,
+                        position INTEGER NOT NULL,
+                        landing_position INTEGER,
+                        label VARCHAR(180) NOT NULL DEFAULT '',
+                        host_id VARCHAR(36),
+                        endpoint_id VARCHAR(36),
+                        address VARCHAR(255) NOT NULL DEFAULT '',
+                        domain VARCHAR(255) NOT NULL DEFAULT '',
+                        port INTEGER,
+                        protocol VARCHAR(16),
+                        panel_id VARCHAR(36),
+                        aliases TEXT NOT NULL DEFAULT '',
+                        notes TEXT NOT NULL DEFAULT '',
+                        created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                        updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                        CONSTRAINT uq_route_split_output_position UNIQUE (route_id, position),
+                        FOREIGN KEY(route_id) REFERENCES routes(id) ON DELETE CASCADE,
+                        FOREIGN KEY(host_id) REFERENCES hosts(id) ON DELETE RESTRICT,
+                        FOREIGN KEY(endpoint_id) REFERENCES endpoints(id) ON DELETE RESTRICT,
+                        FOREIGN KEY(panel_id) REFERENCES panels(id) ON DELETE RESTRICT
+                    );
+                    CREATE INDEX IF NOT EXISTS ix_route_split_outputs_route_id ON route_split_outputs (route_id);
+                    CREATE INDEX IF NOT EXISTS ix_route_split_outputs_host_id ON route_split_outputs (host_id);
+                    CREATE INDEX IF NOT EXISTS ix_route_split_outputs_endpoint_id ON route_split_outputs (endpoint_id);
+                    CREATE INDEX IF NOT EXISTS ix_route_split_outputs_port ON route_split_outputs (port);
+                    CREATE INDEX IF NOT EXISTS ix_route_split_outputs_panel_id ON route_split_outputs (panel_id);
+                    """
+                )
+                route_ids = [row[0] for row in cursor.execute("SELECT id FROM routes").fetchall()]
+                existing_output_count = cursor.execute("SELECT COUNT(*) FROM route_split_outputs").fetchone()[0]
+                migrated_count = 0
+                for route_id in route_ids:
+                    rows = cursor.execute(
+                        """
+                        SELECT id, position, role, label, host_id, endpoint_id, address, domain,
+                               port, protocol, panel_id, aliases, notes, created_at, updated_at
+                        FROM route_steps WHERE route_id=? ORDER BY position
+                        """,
+                        (route_id,),
+                    ).fetchall()
+                    base_rows = [row for row in rows if row[2] != "exit"]
+                    exit_rows = [row for row in rows if row[2] == "exit"]
+                    new_positions = {row[1]: position for position, row in enumerate(base_rows)}
+                    for output_position, row in enumerate(exit_rows):
+                        preceding_landings = [base for base in base_rows if base[2] == "landing" and base[1] < row[1]]
+                        landing_position = new_positions[max(preceding_landings, key=lambda value: value[1])[1]] if preceding_landings else None
+                        cursor.execute(
+                            """
+                            INSERT INTO route_split_outputs
+                            (id, route_id, position, landing_position, label, host_id, endpoint_id,
+                             address, domain, port, protocol, panel_id, aliases, notes, created_at, updated_at)
+                            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                            """,
+                            (row[0], route_id, output_position, landing_position, *row[3:]),
+                        )
+                        migrated_count += 1
+                    if exit_rows:
+                        cursor.execute("DELETE FROM route_steps WHERE route_id=? AND role='exit'", (route_id,))
+                        for position, row in enumerate(base_rows):
+                            cursor.execute("UPDATE route_steps SET position=? WHERE id=?", (-(position + 1), row[0]))
+                        for position, row in enumerate(base_rows):
+                            cursor.execute("UPDATE route_steps SET position=? WHERE id=?", (position, row[0]))
+                if existing_output_count + migrated_count != cursor.execute("SELECT COUNT(*) FROM route_split_outputs").fetchone()[0]:
+                    raise RuntimeError("Split output migration row count mismatch")
+            cursor.execute("INSERT OR IGNORE INTO schema_migrations(version) VALUES (4)")
+            connection.commit()
+            violations = cursor.execute("PRAGMA foreign_key_check").fetchall()
+            if violations:
+                raise RuntimeError(f"Foreign key check failed after split output migration: {violations[:3]}")
     finally:
         connection.close()

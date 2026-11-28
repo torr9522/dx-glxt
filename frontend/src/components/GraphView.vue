@@ -73,10 +73,13 @@ function syncGraphData() {
       const node = cy!.getElementById(endpoint.id)
       node.data('label', endpointLabel(endpoint))
       node.data('color', roleColors[endpoint.host?.role || 'other'])
+      node.data('purpose', endpoint.purpose)
       node.data('focus', endpoint.id === props.focusId ? 'yes' : 'no')
     }
     for (const connection of props.edges) {
-      cy!.getElementById(connection.id).data('label', connection.verification_status === 'verified' ? '' : '待核实')
+      const edge = cy!.getElementById(connection.id)
+      edge.data('label', connection.verification_status === 'verified' ? '' : '待核实')
+      edge.data('forward_type', connection.forward_type)
     }
   })
 }
@@ -88,8 +91,8 @@ function renderGraph() {
   cy = cytoscape({
     container: container.value,
     elements: [
-      ...props.nodes.map((node) => ({ data: { id: node.id, label: endpointLabel(node), color: roleColors[node.host?.role || 'other'], focus: node.id === props.focusId ? 'yes' : 'no' } })),
-      ...props.edges.map((edge) => ({ data: { id: edge.id, source: edge.upstream_endpoint_id, target: edge.downstream_endpoint_id, label: edge.verification_status === 'verified' ? '' : '待核实' } })),
+      ...props.nodes.map((node) => ({ data: { id: node.id, label: endpointLabel(node), purpose: node.purpose, color: roleColors[node.host?.role || 'other'], focus: node.id === props.focusId ? 'yes' : 'no' } })),
+      ...props.edges.map((edge) => ({ data: { id: edge.id, source: edge.upstream_endpoint_id, target: edge.downstream_endpoint_id, forward_type: edge.forward_type, label: edge.verification_status === 'verified' ? '' : '待核实' } })),
     ],
     style: [
       { selector: 'node', style: { 'background-color': 'data(color)', label: 'data(label)', color: '#26332e', 'font-size': '10px', 'text-wrap': 'wrap', 'text-max-width': '100px', 'text-valign': 'bottom', 'text-margin-y': '7px', width: '28px', height: '28px', 'border-width': '3px', 'border-color': '#fff', 'shadow-blur': '10px', 'shadow-opacity': .12, 'shadow-color': '#15231e' } },
