@@ -15,8 +15,13 @@ let resizeObserver: ResizeObserver | null = null
 const roleColors: Record<string, string> = { entry: '#2e6751', ix: '#4d75a3', landing: '#9b6b3d', exit: '#8c5574', other: '#6e7772' }
 
 function endpointLabel(node: Endpoint) {
-  const name = node.host?.name || node.host_name || '未命名节点'
-  return node.port == null ? name : `${name}\n:${node.port}`
+  const name = (node.host?.name || node.host_name || '').trim()
+  const address = (node.host?.address || '').trim()
+  const addressWithPort = address ? `${address}${node.port == null ? '' : `:${node.port}`}` : ''
+  if (name && addressWithPort) return `${name}\n${addressWithPort}`
+  if (name) return name
+  if (addressWithPort) return addressWithPort
+  return '未命名节点'
 }
 
 function fitAll() {

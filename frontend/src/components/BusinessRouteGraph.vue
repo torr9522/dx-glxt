@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
-import { ArrowDown, ArrowUp, Check, Edit3, Network, Plus, Trash2, X } from 'lucide-vue-next'
+import { Check, Edit3, Network, X } from 'lucide-vue-next'
 import { api, put } from '../api'
 import type { BusinessRoute, BusinessRoutePayload, BusinessRouteSplitOutput, BusinessRouteSplitOutputInput, BusinessRouteStep, BusinessRouteStepInput, Connection, Endpoint, Panel } from '../types'
 import GraphView from './GraphView.vue'
@@ -34,8 +34,6 @@ const selectedRoleLabel = computed(() => selectedStep.value?.role_label || '分�
 const selectedGraphFocus = computed(() => selectedOutput.value
   ? `route-graph-output-${selectedOutputIndex.value}`
   : `route-graph-step-${Math.max(selectedIndex.value, 0)}`)
-const upstream = computed(() => selectedIndex.value > 0 ? localRoute.value.steps[selectedIndex.value - 1] : null)
-const downstream = computed(() => selectedIndex.value >= 0 && selectedIndex.value < localRoute.value.steps.length - 1 ? localRoute.value.steps[selectedIndex.value + 1] : null)
 const fieldValue = computed(() => {
   if (!selected.value || !editingField.value) return ''
   if (editingField.value === 'asset') return selected.value.endpoint_id || ''
@@ -242,59 +240,6 @@ async function saveField() {
   }
 }
 
-async function addDownstream() {
-  if (selectedIndex.value < 0) return
-  if (!discardPendingChange()) return
-  const steps = localRoute.value.steps.map(stepInput)
-  steps.splice(selectedIndex.value + 1, 0, {
-    role: 'other', label: '新下游节点', host_id: null, endpoint_id: null, address: '', domain: '', port: null,
-    protocol: null, panel_id: null, aliases: '', notes: '',
-  })
-  const outputs = localRoute.value.split_outputs.map(outputInput).map((output) => ({
-    ...output,
-    landing_position: output.landing_position != null && output.landing_position > selectedIndex.value ? output.landing_position + 1 : output.landing_position,
-  }))
-  const saved = await persistRoute(routePayload(steps, outputs), { type: 'step', index: selectedIndex.value + 1 })
-  if (saved) beginFieldEdit('label')
-}
-
-async function removeSelected() {
-  if (selectedIndex.value < 0 || localRoute.value.steps.length <= 1 || !selectedStep.value) return
-  if (!discardPendingChange()) return
-  if (!window.confirm(`从当前线路移除“${selectedStep.value.label}”？\n\n只删除当前线路中的节点引用，不删除全局资产或其他线路中的节点。`)) return
-  const steps = localRoute.value.steps.map(stepInput)
-  steps.splice(selectedIndex.value, 1)
-  const outputs = localRoute.value.split_outputs.map(outputInput).map((output) => ({
-    ...output,
-    landing_position: output.landing_position === selectedIndex.value
-      ? null
-      : output.landing_position != null && output.landing_position > selectedIndex.value
-        ? output.landing_position - 1
-        : output.landing_position,
-  }))
-  await persistRoute(routePayload(steps, outputs), { type: 'step', index: Math.max(0, selectedIndex.value - 1) })
-}
-
-async function moveSelected(offset: number) {
-  if (!discardPendingChange()) return
-  const from = selectedIndex.value
-  const target = from + offset
-  if (from < 0 || target < 0 || target >= localRoute.value.steps.length) return
-  const steps = localRoute.value.steps.map(stepInput)
-  const originalIds = localRoute.value.steps.map((step) => step.id)
-  const movedIds = [...originalIds]
-  const [movedId] = movedIds.splice(from, 1)
-  movedIds.splice(target, 0, movedId)
-  const [step] = steps.splice(from, 1)
-  steps.splice(target, 0, step)
-  const outputs = localRoute.value.split_outputs.map(outputInput).map((output) => {
-    if (output.landing_position == null) return output
-    const landingId = originalIds[output.landing_position]
-    return { ...output, landing_position: landingId ? movedIds.indexOf(landingId) : null }
-  })
-  await persistRoute(routePayload(steps, outputs), { type: 'step', index: target })
-}
-
 function onKey(event: KeyboardEvent) {
   if (event.key !== 'Escape') return
   if (editingField.value) cancelFieldEdit()
@@ -341,8 +286,6 @@ onUnmounted(() => window.removeEventListener('keydown', onKey))
             </dl>
             <p v-if="selected.asset_linked" class="asset-linked"><Network :size="13" />已引用共享资产；这里的修改只保存到当前线路，不影响其他线路或全局资产。</p>
             <p v-if="error" class="form-error inline-field-error">{{ error }}</p>
-            <section v-if="selectedStep" class="route-neighbors"><strong>直接关系</strong><button v-if="upstream" type="button" @click="selectStep(upstream)"><ArrowUp :size="13" />上游：{{ upstream.label }}</button><span v-else>没有直接上游</span><button v-if="downstream" type="button" @click="selectStep(downstream)"><ArrowDown :size="13" />下游：{{ downstream.label }}</button><span v-else>没有直接下游</span></section>
-            <section v-if="selectedStep" class="route-relation-actions"><strong>当前线路关系</strong><div><button type="button" :disabled="selectedIndex <= 0 || saving" title="向上移动" @click="moveSelected(-1)"><ArrowUp :size="14" /></button><button type="button" :disabled="selectedIndex >= localRoute.steps.length - 1 || saving" title="向下移动" @click="moveSelected(1)"><ArrowDown :size="14" /></button><button type="button" :disabled="saving" title="添加下游节点" @click="addDownstream"><Plus :size="14" /></button><button class="danger-icon" type="button" :disabled="localRoute.steps.length <= 1 || saving" title="移除当前线路节点" @click="removeSelected"><Trash2 :size="14" /></button></div></section>
           </template>
           <div v-else class="empty-state small-empty"><strong>点击节点查看详情</strong></div>
         </aside>

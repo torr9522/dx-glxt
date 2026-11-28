@@ -31,6 +31,17 @@ async function graphPositions(dialog: Locator) {
   })
 }
 
+async function selectGraphNode(page: Page, dialog: Locator, id: string, touch = false) {
+  const canvas = dialog.locator('.graph-canvas')
+  const box = await canvas.boundingBox()
+  const position = (await graphPositions(dialog)).find((item) => item.id === id)
+  expect(box).not.toBeNull()
+  expect(position).toBeTruthy()
+  if (!box || !position) return
+  if (touch) await page.touchscreen.tap(box.x + position.x, box.y + position.y)
+  else await page.mouse.click(box.x + position.x, box.y + position.y)
+}
+
 function fieldRow(inspector: Locator, label: string) {
   return inspector.locator('dt', { hasText: label }).locator('..')
 }
@@ -83,7 +94,9 @@ test.describe.serial('v1.2.x task 2 graph inline editor', () => {
     expect(Math.abs((preserved?.x || 0) - (moved?.x || 0))).toBeLessThan(2)
     expect(Math.abs((preserved?.y || 0) - (moved?.y || 0))).toBeLessThan(2)
 
-    await inspector.getByRole('button', { name: /下游：.*示例交换点 B/ }).click()
+    await expect(inspector).not.toContainText('直接关系')
+    await expect(inspector).not.toContainText('当前线路关系')
+    await selectGraphNode(page, dialog, 'route-graph-step-1')
     await expect(inspector.getByRole('heading', { name: '[DEMO] 示例交换点 B' })).toBeVisible()
     await expect(dialog.locator('.graph-canvas').evaluate((element) => {
       const cy = (element as HTMLElement & { _cyreg?: { cy?: { nodes: (selector: string) => { id: () => string } } } })._cyreg?.cy
@@ -94,7 +107,7 @@ test.describe.serial('v1.2.x task 2 graph inline editor', () => {
     await fieldRow(inspector, '备注').getByRole('button', { name: '保存' }).click()
     await expect(inspector).toContainText('E2E_TEST_GRAPH_IX_NOTE')
 
-    await inspector.getByRole('button', { name: /下游：/ }).click()
+    await selectGraphNode(page, dialog, 'route-graph-step-2')
     const landingName = await inspector.locator('h3').innerText()
     await inspector.locator('h3 button').click()
     await inspector.getByLabel('名称').fill('E2E_TEST_CANCELLED_NAME')
@@ -121,25 +134,16 @@ test.describe.serial('v1.2.x task 2 graph inline editor', () => {
     await fieldRow(inspector, '别名').getByRole('button', { name: '保存' }).click()
     await expect(inspector).toContainText('E2E_TEST_RETAINED_INPUT')
 
-    await inspector.getByRole('button', { name: /上游：.*示例交换点 B/ }).click()
+    await selectGraphNode(page, dialog, 'route-graph-step-1')
     await expect(inspector.getByRole('heading', { name: '[DEMO] 示例交换点 B' })).toBeVisible()
-    await inspector.getByRole('button', { name: /下游：.*示例落地 D/ }).click()
+    await selectGraphNode(page, dialog, 'route-graph-step-2')
     await expect(inspector.getByRole('heading', { name: landingName })).toBeVisible()
-
-    await inspector.getByRole('button', { name: '添加下游节点' }).click()
-    await expect(inspector.getByLabel('名称')).toBeVisible()
-    await inspector.getByLabel('名称').fill('E2E_TEST 临时下游')
-    await inspector.getByLabel('名称').press('Enter')
-    await expect(inspector.getByRole('heading', { name: 'E2E_TEST 临时下游' })).toBeVisible()
-    page.once('dialog', (confirm) => confirm.accept())
-    await inspector.getByRole('button', { name: '移除当前线路节点' }).click()
-    await expect(inspector.getByRole('heading', { name: 'E2E_TEST 临时下游' })).toHaveCount(0)
 
     await page.screenshot({ path: `${evidenceDir}/task2-desktop-graph-inspector.png`, fullPage: false })
     await dialog.getByRole('button', { name: '关闭关系图' }).click()
     dialog = await openGraph(page, '[DEMO] 示例交换点 B → 示例区域 F')
     await expect(dialog.locator('.route-graph-inspector')).toContainText('192.0.2.77')
-    await dialog.locator('.route-graph-inspector').getByRole('button', { name: /下游：.*示例交换点 B/ }).click()
+    await selectGraphNode(page, dialog, 'route-graph-step-1')
     await expect(dialog.locator('.route-graph-inspector')).toContainText('E2E_TEST_GRAPH_IX_NOTE')
     await dialog.getByRole('button', { name: '关闭关系图' }).click()
 
@@ -160,7 +164,7 @@ test.describe.serial('v1.2.x task 2 graph inline editor', () => {
     await inspector.getByLabel('IP / 地址').fill('192.0.2.250')
     await fieldRow(inspector, 'IP / 地址').getByRole('button', { name: '取消' }).tap()
     await expect(inspector).not.toContainText('192.0.2.250')
-    await inspector.getByRole('button', { name: /下游：/ }).tap()
+    await selectGraphNode(page, dialog, 'route-graph-step-1', true)
     await expect(inspector.getByRole('heading', { name: '[DEMO] 示例交换点 B' })).toBeVisible()
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
     expect(overflow).toBeLessThanOrEqual(1)
