@@ -140,7 +140,8 @@ test.describe('v1.2.4 task 03 hidden IP identity hints', () => {
     const canvas = graph.getByRole('img', { name: '端口关系图' })
     const mappedNode = await canvas.evaluate((element, targetIp) => {
       const cy = (element as HTMLElement & { _cyreg?: { cy?: any } })._cyreg?.cy
-      const node = cy?.nodes().filter((item: any) => String(item.data('label')).includes(targetIp))[0]
+      const matches = cy?.nodes().filter((item: any) => String(item.data('label')).includes(targetIp))
+      const node = matches?.[matches.length - 1]
       return node ? { label: String(node.data('label')), position: node.renderedPosition() } : null
     }, mappedIp)
     expect(mappedNode?.label).toContain('ⓘ')

@@ -17,6 +17,7 @@ const canvasIdentity = computed(() => canvasHint.value
   : null)
 let cy: Core | null = null
 let resizeObserver: ResizeObserver | null = null
+let suppressFocusCenter: string | null = null
 
 const roleColors: Record<string, string> = { entry: '#2e6751', ix: '#4d75a3', landing: '#9b6b3d', exit: '#8c5574', other: '#6e7772' }
 
@@ -139,6 +140,7 @@ function renderGraph() {
     cy?.stop(true, false)
     cy?.nodes().removeClass('selected')
     event.target.addClass('selected')
+    suppressFocusCenter = id
     emit('select', endpoint)
     const position = event.target.renderedPosition()
     showCanvasHint(endpoint, position.x, position.y)
@@ -174,6 +176,11 @@ watch(() => [props.nodes, props.edges], syncGraphData, { deep: true })
 watch(identities, syncGraphData, { deep: true })
 watch(() => props.focusId, (value) => {
   syncGraphData()
+  if (value === suppressFocusCenter) {
+    suppressFocusCenter = null
+    return
+  }
+  suppressFocusCenter = null
   centerNode(value)
 })
 onBeforeUnmount(() => {
