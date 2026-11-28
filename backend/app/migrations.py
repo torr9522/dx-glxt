@@ -4,7 +4,7 @@ import uuid
 from sqlalchemy import Engine
 
 
-SCHEMA_VERSION = 6
+SCHEMA_VERSION = 7
 
 
 def run_migrations(engine: Engine) -> None:
@@ -343,5 +343,26 @@ def run_migrations(engine: Engine) -> None:
             violations = cursor.execute("PRAGMA foreign_key_check").fetchall()
             if violations:
                 raise RuntimeError(f"Foreign key check failed after route order migration: {violations[:3]}")
+        if current < 7:
+            cursor.executescript(
+                """
+                CREATE TABLE IF NOT EXISTS ip_identities (
+                    id VARCHAR(36) NOT NULL PRIMARY KEY,
+                    ip_address VARCHAR(45) NOT NULL,
+                    server_name VARCHAR(160) NOT NULL,
+                    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                    updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+                );
+                CREATE UNIQUE INDEX IF NOT EXISTS ix_ip_identities_ip_address
+                    ON ip_identities (ip_address);
+                CREATE INDEX IF NOT EXISTS ix_ip_identities_server_name
+                    ON ip_identities (server_name);
+                """
+            )
+            cursor.execute("INSERT OR IGNORE INTO schema_migrations(version) VALUES (7)")
+            connection.commit()
+            violations = cursor.execute("PRAGMA foreign_key_check").fetchall()
+            if violations:
+                raise RuntimeError(f"Foreign key check failed after IP identity migration: {violations[:3]}")
     finally:
         connection.close()

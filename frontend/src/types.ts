@@ -7,6 +7,7 @@ export interface AuthState {
 
 export interface Panel { id: string; name: string; software: string; ownership: string; notes: string; is_demo: boolean }
 export interface Host { id: string; name: string; address: string; region: string; provider: string; aliases: string; role: string; notes: string; is_demo: boolean }
+export interface IpIdentity { id: string; ip_address: string; server_name: string; created_at: string; updated_at: string }
 export interface Endpoint { id: string; host_id?: string; host_name?: string; port: number | null; protocol: string | null; purpose: string; service_name: string; panel_id?: string | null; panel_name?: string | null; notes: string; status: string; split_mode?: 'ai' | 'full_proxy' | null; is_demo: boolean; host?: { id: string; name: string; address: string; region: string; provider?: string; aliases?: string; role: string; notes?: string }; panel?: { id: string; name: string; software?: string } | null }
 export interface Connection { id: string; upstream_endpoint_id: string; downstream_endpoint_id: string; upstream_label?: string; downstream_label?: string; panel_id?: string | null; panel_name?: string | null; panel?: { id: string; name: string } | null; forward_type: string; description: string; verification_status: string; is_demo: boolean }
 export interface Route { id: string; name: string; notes: string; status: string; connection_ids: string[]; connection_labels: string[]; is_demo: boolean }

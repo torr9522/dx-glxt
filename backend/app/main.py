@@ -33,9 +33,9 @@ from .business_routes import router as business_routes_router
 from .database import Base, SessionLocal, engine
 from .graph import possible_paths, search_relationships
 from .migrations import run_migrations
-from .models import Assignment, Connection, Endpoint, Host, LoginSession, Panel, Person, Route, RouteConnection, RoutePerson, RouteSplitOutput, RouteStep, User
+from .models import Assignment, Connection, Endpoint, Host, IpIdentity, LoginSession, Panel, Person, Route, RouteConnection, RoutePerson, RouteSplitOutput, RouteStep, User
 from .route_order import next_route_sort_order
-from .schemas import AssignmentInput, ConnectionInput, Credentials, EndpointInput, HostInput, ImportPayload, PanelInput, PersonInput, RouteInput, RouteWizardInput, SetupInput, WizardNodeInput
+from .schemas import AssignmentInput, ConnectionInput, Credentials, EndpointInput, HostInput, ImportPayload, IpIdentityInput, PanelInput, PersonInput, RouteInput, RouteWizardInput, SetupInput, WizardNodeInput
 from .seed import load_demo_data
 
 request_logger = logging.getLogger("uvicorn.error")
@@ -160,6 +160,16 @@ def panel_json(item: Panel) -> dict:
 
 def host_json(item: Host) -> dict:
     return {"id": item.id, "name": item.name, "address": item.address, "region": item.region, "provider": item.provider, "aliases": item.aliases, "role": item.role, "notes": item.notes, "is_demo": item.is_demo}
+
+
+def ip_identity_json(item: IpIdentity) -> dict:
+    return {
+        "id": item.id,
+        "ip_address": item.ip_address,
+        "server_name": item.server_name,
+        "created_at": item.created_at,
+        "updated_at": item.updated_at,
+    }
 
 
 def endpoint_json(item: Endpoint) -> dict:
@@ -342,6 +352,33 @@ def delete_host(item_id: str, _session: LoginSession = Depends(require_csrf), db
     count = db.scalar(select(func.count()).select_from(Endpoint).where(Endpoint.host_id == item_id))
     ensure_no_dependencies(count, f"仍包含 {count} 个端口，请先处理端口")
     return delete_item(db, item)
+
+
+@app.get("/api/ip-identities")
+def list_ip_identities(_session: LoginSession = Depends(get_current_session), db: Session = Depends(get_db)):
+    items = db.scalars(select(IpIdentity).order_by(IpIdentity.ip_address)).all()
+    return [ip_identity_json(item) for item in items]
+
+
+@app.post("/api/ip-identities", status_code=201)
+def create_ip_identity(payload: IpIdentityInput, _session: LoginSession = Depends(require_csrf), db: Session = Depends(get_db)):
+    item = IpIdentity(**payload.model_dump())
+    db.add(item)
+    commit_or_conflict(db, "该 IP 已存在，请编辑原记录")
+    return ip_identity_json(item)
+
+
+@app.put("/api/ip-identities/{item_id}")
+def update_ip_identity(item_id: str, payload: IpIdentityInput, _session: LoginSession = Depends(require_csrf), db: Session = Depends(get_db)):
+    item = get_or_404(db, IpIdentity, item_id)
+    apply_values(item, payload.model_dump())
+    commit_or_conflict(db, "该 IP 已存在，请编辑原记录")
+    return ip_identity_json(item)
+
+
+@app.delete("/api/ip-identities/{item_id}")
+def delete_ip_identity(item_id: str, _session: LoginSession = Depends(require_csrf), db: Session = Depends(get_db)):
+    return delete_item(db, get_or_404(db, IpIdentity, item_id))
 
 
 @app.get("/api/endpoints")

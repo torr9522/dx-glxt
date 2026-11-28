@@ -8,7 +8,7 @@ from typing import Any
 from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
-from .models import Assignment, Connection, Endpoint, Host, Panel, Person, Route, RouteConnection, RoutePerson, RouteSplitOutput, RouteStep
+from .models import Assignment, Connection, Endpoint, Host, IpIdentity, Panel, Person, Route, RouteConnection, RoutePerson, RouteSplitOutput, RouteStep
 from .route_order import ROUTE_SORT_STEP, next_route_sort_order
 
 
@@ -16,12 +16,13 @@ BACKUP_DIR = Path(os.getenv("LINEATLAS_BACKUP_DIR", Path(__file__).resolve().par
 BACKUP_DIR.mkdir(parents=True, exist_ok=True)
 
 
-TABLES = [Panel, Host, Endpoint, Connection, Route, RouteConnection, RouteStep, RouteSplitOutput, Person, RoutePerson, Assignment]
+TABLES = [Panel, Host, IpIdentity, Endpoint, Connection, Route, RouteConnection, RouteStep, RouteSplitOutput, Person, RoutePerson, Assignment]
 
 
 def export_data(db: Session) -> dict[str, Any]:
     panels = db.scalars(select(Panel)).all()
     hosts = db.scalars(select(Host)).all()
+    ip_identities = db.scalars(select(IpIdentity).order_by(IpIdentity.ip_address)).all()
     endpoints = db.scalars(select(Endpoint)).all()
     connections = db.scalars(select(Connection)).all()
     routes = db.scalars(select(Route).order_by(Route.sort_order, Route.id)).all()
@@ -40,6 +41,7 @@ def export_data(db: Session) -> dict[str, Any]:
         "exported_at": datetime.now(timezone.utc).isoformat(),
         "panels": [{**common(x), "name": x.name, "software": x.software, "ownership": x.ownership} for x in panels],
         "hosts": [{**common(x), "name": x.name, "address": x.address, "region": x.region, "provider": x.provider, "aliases": x.aliases, "role": x.role} for x in hosts],
+        "ip_identities": [{"id": x.id, "ip_address": x.ip_address, "server_name": x.server_name} for x in ip_identities],
         "endpoints": [{**common(x), "host_id": x.host_id, "port": x.port, "protocol": x.protocol, "purpose": x.purpose, "service_name": x.service_name, "panel_id": x.panel_id, "status": x.status, "split_mode": x.split_mode} for x in endpoints],
         "connections": [{"id": x.id, "upstream_endpoint_id": x.upstream_endpoint_id, "downstream_endpoint_id": x.downstream_endpoint_id, "panel_id": x.panel_id, "forward_type": x.forward_type, "description": x.description, "verification_status": x.verification_status, "is_demo": x.is_demo} for x in connections],
         "routes": [{**common(x), "name": x.name, "status": x.status, "expires_on": x.expires_on.isoformat() if x.expires_on else None, "tags": x.tags, "source": x.source, "split_mode": x.split_mode, "extra_data": x.extra_data, "sort_order": x.sort_order, "connection_ids": [s.connection_id for s in sorted(x.segments, key=lambda s: s.position)]} for x in routes],
@@ -72,6 +74,8 @@ def _add_current(db: Session, payload: dict[str, Any]) -> dict[str, Any]:
         db.add(Panel(**{key: item.get(key) for key in ("id", "name", "software", "ownership", "notes", "is_demo") if key in item}))
     for item in payload.get("hosts", []):
         db.add(Host(**{key: item.get(key) for key in ("id", "name", "address", "region", "provider", "aliases", "role", "notes", "is_demo") if key in item}))
+    for item in payload.get("ip_identities", []):
+        db.add(IpIdentity(**{key: item.get(key) for key in ("id", "ip_address", "server_name") if key in item}))
     db.flush()
     for item in payload.get("endpoints", []):
         db.add(Endpoint(**{key: item.get(key) for key in ("id", "host_id", "port", "protocol", "purpose", "service_name", "panel_id", "notes", "status", "split_mode", "is_demo") if key in item}))

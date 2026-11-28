@@ -44,6 +44,13 @@ class Host(Base, TimestampMixin):
     endpoints: Mapped[list["Endpoint"]] = relationship(back_populates="host")
 
 
+class IpIdentity(Base, TimestampMixin):
+    __tablename__ = "ip_identities"
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=uid)
+    ip_address: Mapped[str] = mapped_column(String(45), unique=True, index=True)
+    server_name: Mapped[str] = mapped_column(String(160), index=True)
+
+
 class Endpoint(Base, TimestampMixin):
     __tablename__ = "endpoints"
     __table_args__ = (UniqueConstraint("host_id", "port", "protocol", name="uq_endpoint_host_port_protocol"),)

@@ -1,4 +1,5 @@
 from datetime import date
+from ipaddress import ip_address
 from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
@@ -23,6 +24,27 @@ class HostInput(BaseModel):
     aliases: str = ""
     role: Literal["entry", "ix", "landing", "exit", "other"] = "other"
     notes: str = ""
+
+
+class IpIdentityInput(BaseModel):
+    ip_address: str = Field(min_length=1, max_length=45)
+    server_name: str = Field(min_length=1, max_length=160)
+
+    @field_validator("ip_address")
+    @classmethod
+    def normalize_ip_address(cls, value: str) -> str:
+        try:
+            return str(ip_address(value.strip()))
+        except ValueError as exc:
+            raise ValueError("请输入有效的 IPv4 或 IPv6 地址") from exc
+
+    @field_validator("server_name")
+    @classmethod
+    def normalize_server_name(cls, value: str) -> str:
+        normalized = value.strip()
+        if not normalized:
+            raise ValueError("服务器名称不能为空")
+        return normalized
 
 
 class EndpointInput(BaseModel):

@@ -1,24 +1,24 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { ArrowDown, ArrowUp, Cable, CircleUserRound, Edit3, GitFork, LoaderCircle, MonitorCog, Network, Plus, Route as RouteIcon, Search, Server, Trash2, TriangleAlert, X } from 'lucide-vue-next'
+import { ArrowDown, ArrowUp, Cable, CircleUserRound, Edit3, GitFork, LoaderCircle, MonitorCog, Network, Plus, Route as RouteIcon, ScanSearch, Search, Server, Trash2, TriangleAlert, X } from 'lucide-vue-next'
 import { api, post, put, remove } from '../api'
-import type { Assignment, Connection, Endpoint, Host, Panel, Person, Route } from '../types'
+import type { Assignment, Connection, Endpoint, Host, IpIdentity, Panel, Person, Route } from '../types'
 
-type Kind = 'panels' | 'hosts' | 'endpoints' | 'connections' | 'routes' | 'persons' | 'assignments'
+type Kind = 'panels' | 'hosts' | 'ip-identities' | 'endpoints' | 'connections' | 'routes' | 'persons' | 'assignments'
 const tabs: Array<{ key: Kind; label: string; icon: unknown }> = [
-  { key: 'panels', label: '面板', icon: MonitorCog }, { key: 'hosts', label: '服务器', icon: Server }, { key: 'endpoints', label: '端口', icon: Network },
+  { key: 'panels', label: '面板', icon: MonitorCog }, { key: 'hosts', label: '服务器', icon: Server }, { key: 'ip-identities', label: 'IP 识别库', icon: ScanSearch }, { key: 'endpoints', label: '端口', icon: Network },
   { key: 'connections', label: '转发关系', icon: GitFork }, { key: 'routes', label: '完整线路', icon: RouteIcon }, { key: 'persons', label: '使用者', icon: CircleUserRound }, { key: 'assignments', label: '使用者分配', icon: Cable },
 ]
 const active = ref<Kind>('hosts')
 const route = useRoute(); const router = useRouter()
-const panels = ref<Panel[]>([]); const hosts = ref<Host[]>([]); const endpoints = ref<Endpoint[]>([]); const connections = ref<Connection[]>([]); const routes = ref<Route[]>([]); const persons = ref<Person[]>([]); const assignments = ref<Assignment[]>([])
+const panels = ref<Panel[]>([]); const hosts = ref<Host[]>([]); const ipIdentities = ref<IpIdentity[]>([]); const endpoints = ref<Endpoint[]>([]); const connections = ref<Connection[]>([]); const routes = ref<Route[]>([]); const persons = ref<Person[]>([]); const assignments = ref<Assignment[]>([])
 const modalOpen = ref(false); const editingId = ref(''); const error = ref(''); const saving = ref(false); const routeSegments = ref<string[]>([])
 const candidatePaths = ref<string[][]>([]); const pathMessage = ref('')
 const loading = ref(true); const loadError = ref(''); const reviewPending = ref(false)
 const form = reactive<Record<string, any>>({})
 
-const records = computed<any[]>(() => ({ panels: panels.value, hosts: hosts.value, endpoints: endpoints.value, connections: connections.value, routes: routes.value, persons: persons.value, assignments: assignments.value }[active.value]))
+const records = computed<any[]>(() => ({ panels: panels.value, hosts: hosts.value, 'ip-identities': ipIdentities.value, endpoints: endpoints.value, connections: connections.value, routes: routes.value, persons: persons.value, assignments: assignments.value }[active.value]))
 const activeLabel = computed(() => tabs.find((tab) => tab.key === active.value)?.label || '')
 const selectedEndpointHost = computed(() => hosts.value.find((item) => item.id === form.host_id))
 const endpointLabel = (id: string) => { const item = endpoints.value.find((value) => value.id === id); return item ? `${item.host_name}${item.port == null ? '' : `:${item.port}`}${item.purpose || item.protocol ? ` · ${item.purpose || item.protocol}` : ''}` : '未知端口' }
@@ -27,8 +27,8 @@ const connectionLabel = (id: string) => { const item = connections.value.find((v
 async function refreshAll() {
   loading.value = true; loadError.value = ''
   try {
-    [panels.value, hosts.value, endpoints.value, connections.value, routes.value, persons.value, assignments.value] = await Promise.all([
-      api<Panel[]>('/api/panels'), api<Host[]>('/api/hosts'), api<Endpoint[]>('/api/endpoints'), api<Connection[]>('/api/connections'), api<Route[]>('/api/routes'), api<Person[]>('/api/persons'), api<Assignment[]>('/api/assignments'),
+    [panels.value, hosts.value, ipIdentities.value, endpoints.value, connections.value, routes.value, persons.value, assignments.value] = await Promise.all([
+      api<Panel[]>('/api/panels'), api<Host[]>('/api/hosts'), api<IpIdentity[]>('/api/ip-identities'), api<Endpoint[]>('/api/endpoints'), api<Connection[]>('/api/connections'), api<Route[]>('/api/routes'), api<Person[]>('/api/persons'), api<Assignment[]>('/api/assignments'),
     ])
   } catch (reason) { loadError.value = reason instanceof Error ? reason.message : '数据加载失败' }
   finally { loading.value = false }
@@ -37,6 +37,7 @@ async function refreshAll() {
 function defaults(kind: Kind) {
   if (kind === 'panels') return { name: '', software: '', ownership: 'owned', notes: '' }
   if (kind === 'hosts') return { name: '', address: '', region: '', provider: '', aliases: '', role: 'other', notes: '' }
+  if (kind === 'ip-identities') return { ip_address: '', server_name: '' }
   if (kind === 'endpoints') return { host_id: '', port: '', protocol: '', purpose: '', service_name: '', panel_id: '', notes: '', status: 'active', split_mode: '' }
   if (kind === 'connections') return { upstream_endpoint_id: '', downstream_endpoint_id: '', panel_id: '', forward_type: 'port_forward', description: '', verification_status: 'pending' }
   if (kind === 'routes') return { name: '', notes: '', status: 'active' }
@@ -70,7 +71,7 @@ async function submit() {
   try {
     const body: Record<string, any> = {}
     const keys: Record<Kind, string[]> = {
-      panels: ['name', 'software', 'ownership', 'notes'], hosts: ['name', 'address', 'region', 'provider', 'aliases', 'role', 'notes'], endpoints: ['host_id', 'port', 'protocol', 'purpose', 'service_name', 'panel_id', 'notes', 'status', 'split_mode'],
+      panels: ['name', 'software', 'ownership', 'notes'], hosts: ['name', 'address', 'region', 'provider', 'aliases', 'role', 'notes'], 'ip-identities': ['ip_address', 'server_name'], endpoints: ['host_id', 'port', 'protocol', 'purpose', 'service_name', 'panel_id', 'notes', 'status', 'split_mode'],
       connections: ['upstream_endpoint_id', 'downstream_endpoint_id', 'panel_id', 'forward_type', 'description', 'verification_status'], routes: ['name', 'notes', 'status'], persons: ['name', 'notes'], assignments: ['person_id', 'endpoint_id', 'route_id', 'notes'],
     }
     keys[active.value].forEach((key) => { body[key] = form[key] })
@@ -86,7 +87,7 @@ async function submit() {
 }
 
 async function deleteRecord(item: any) {
-  if (!confirm(`删除“${item.name || item.upstream_label || item.person_name || item.endpoint_label}”？有关联时系统会拒绝删除。`)) return
+  if (!confirm(`删除“${item.ip_address || item.name || item.upstream_label || item.person_name || item.endpoint_label}”？${active.value === 'ip-identities' ? '只会删除辅助识别信息，不会影响线路。' : '有关联时系统会拒绝删除。'}`)) return
   try { await remove(`/api/${active.value}/${item.id}`); await refreshAll() } catch (reason) { alert(reason instanceof Error ? reason.message : '删除失败') }
 }
 
@@ -94,11 +95,13 @@ function cellTitle(item: any) {
   if (active.value === 'connections') return item.upstream_label
   if (active.value === 'assignments') return item.person_name
   if (active.value === 'endpoints') return `${item.host_name}${item.port == null ? '' : `:${item.port}`}`
+  if (active.value === 'ip-identities') return item.ip_address
   return item.name
 }
 function cellDetail(item: any) {
   if (active.value === 'panels') return [item.software, item.ownership === 'owned' ? '自有' : item.ownership === 'shared' ? '拼车' : '第三方'].filter(Boolean).join(' · ')
   if (active.value === 'hosts') return [item.region, item.address, item.provider].filter(Boolean).join(' · ')
+  if (active.value === 'ip-identities') return item.server_name
   if (active.value === 'endpoints') return [item.protocol?.replace('_', '+').toUpperCase(), item.purpose, item.panel_name, item.split_mode === 'ai' ? 'AI 分流' : item.split_mode === 'full_proxy' ? '全流量分流' : ''].filter(Boolean).join(' · ')
   if (active.value === 'connections') return `→ ${item.downstream_label} · ${item.verification_status === 'verified' ? '已核实' : item.verification_status === 'inactive' ? '已失效' : '待核实'}`
   if (active.value === 'routes') return item.connection_labels.join(' / ')
@@ -124,7 +127,7 @@ onMounted(async () => { await refreshAll(); applyRouteState() })
     <header class="view-header compact"><div><p class="kicker">DATA MANAGEMENT</p><h1>手工建立真实关系</h1><p>辅助维护全局资产与底层关系；日常业务线路请在线路总览中新增和编辑。</p></div><div class="header-actions"><button class="button primary" type="button" :disabled="loading || Boolean(loadError)" @click="openCreate"><Plus :size="16" /> 新增{{ activeLabel }}</button></div></header>
     <div class="manager-layout">
       <nav class="manager-tabs">
-        <button v-for="tab in tabs" :key="tab.key" type="button" :class="{ active: active === tab.key }" @click="selectTab(tab.key)"><component :is="tab.icon" :size="16" /><span>{{ tab.label }}</span><b>{{ loading ? '…' : ({ panels: panels.length, hosts: hosts.length, endpoints: endpoints.length, connections: connections.length, routes: routes.length, persons: persons.length, assignments: assignments.length } as Record<Kind, number>)[tab.key] }}</b></button>
+        <button v-for="tab in tabs" :key="tab.key" type="button" :class="{ active: active === tab.key }" @click="selectTab(tab.key)"><component :is="tab.icon" :size="16" /><span>{{ tab.label }}</span><b>{{ loading ? '…' : ({ panels: panels.length, hosts: hosts.length, 'ip-identities': ipIdentities.length, endpoints: endpoints.length, connections: connections.length, routes: routes.length, persons: persons.length, assignments: assignments.length } as Record<Kind, number>)[tab.key] }}</b></button>
       </nav>
       <article class="panel records-panel">
         <header><div><h2>{{ activeLabel }}管理</h2><p>{{ loading ? '正在加载数据' : loadError ? '加载失败' : `${records.length} 条记录` }}</p></div><button class="icon-text-button" type="button" :disabled="loading || Boolean(loadError)" @click="openCreate"><Plus :size="15" /> 新增</button></header>
@@ -154,6 +157,10 @@ onMounted(async () => { await refreshAll(); applyRouteState() })
             <div class="form-grid"><label><span>IP / 域名</span><input v-model="form.address" /></label><label><span>节点角色</span><select v-model="form.role"><option value="entry">前置</option><option value="ix">IX 中转</option><option value="landing">落地</option><option value="exit">出口</option><option value="other">其他</option></select></label></div>
             <div class="form-grid"><label><span>地区</span><input v-model="form.region" /></label><label><span>服务商</span><input v-model="form.provider" /></label></div><label><span>别名（用逗号分隔）</span><input v-model="form.aliases" /></label>
           </template>
+          <template v-else-if="active === 'ip-identities'">
+            <label><span>IP 地址 *</span><input v-model="form.ip_address" required inputmode="text" autocomplete="off" placeholder="IPv4 或 IPv6" /></label>
+            <label><span>服务器名称 *</span><input v-model="form.server_name" required autocomplete="off" /></label>
+          </template>
           <template v-else-if="active === 'endpoints'">
             <label><span>所属服务器 *</span><select v-model="form.host_id" required><option value="">请选择服务器</option><option v-for="item in hosts" :key="item.id" :value="item.id">{{ item.name }}</option></select></label>
             <div class="form-grid"><label><span>端口号{{ selectedEndpointHost?.role === 'ix' ? '（IX 可不填）' : ' *' }}</span><input v-model="form.port" type="number" min="1" max="65535" :required="selectedEndpointHost?.role !== 'ix'" /></label><label><span>协议</span><select v-model="form.protocol"><option value="">未填写</option><option value="tcp_udp">TCP + UDP</option><option value="tcp">TCP</option><option value="udp">UDP</option></select></label></div>
@@ -179,7 +186,7 @@ onMounted(async () => { await refreshAll(); applyRouteState() })
             <label><span>具体 Endpoint *</span><select v-model="form.endpoint_id" required><option value="">请选择 Endpoint</option><option v-for="item in endpoints" :key="item.id" :value="item.id">{{ endpointLabel(item.id) }}</option></select></label>
             <label><span>确认线路</span><select v-model="form.route_id"><option value="">不绑定线路</option><option v-for="item in routes" :key="item.id" :value="item.id">{{ item.name }}</option></select></label>
           </template>
-          <label v-if="!['connections'].includes(active)"><span>备注</span><textarea v-model="form.notes"></textarea></label>
+          <label v-if="!['connections', 'ip-identities'].includes(active)"><span>备注</span><textarea v-model="form.notes"></textarea></label>
           <div v-if="reviewPending && active === 'connections'" class="relation-review"><strong>请确认有向关系</strong><span>上游：{{ endpointLabel(form.upstream_endpoint_id) }}</span><i>↓</i><span>下游：{{ endpointLabel(form.downstream_endpoint_id) }}</span><p>只有再次点击“确认并保存”才会建立关系。</p></div>
           <div v-if="reviewPending && active === 'assignments'" class="relation-review"><strong>请确认使用者分配</strong><span>使用者：{{ persons.find(item => item.id === form.person_id)?.name }}</span><span>Endpoint：{{ endpointLabel(form.endpoint_id) }}</span><span v-if="form.route_id">线路：{{ routes.find(item => item.id === form.route_id)?.name }}</span><p>只有再次点击“确认并保存”才会建立分配。</p></div>
           <div v-if="error" class="form-error">{{ error }}</div>

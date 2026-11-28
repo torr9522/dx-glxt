@@ -53,12 +53,103 @@ def flatten_tree(node: dict):
 
 def test_authentication_csrf_and_private_access(client: TestClient):
     assert client.get("/api/hosts").status_code == 401
+    assert client.get("/api/ip-identities").status_code == 401
     csrf = setup_admin(client, load_demo=False)
     assert client.get("/api/hosts").status_code == 200
     assert client.post("/api/hosts", json={"name": "x"}).status_code == 403
     created = client.post("/api/hosts", headers=headers(csrf), json={"name": "测试主机", "role": "other"})
     assert created.status_code == 201
     assert client.post("/api/auth/setup", json={"username": "other", "password": "Another-password-9021"}).status_code == 409
+
+
+def test_ip_identity_crud_normalizes_addresses_and_enforces_unique_ip(client: TestClient):
+    csrf = setup_admin(client, load_demo=False)
+    created = client.post(
+        "/api/ip-identities",
+        headers=headers(csrf),
+        json={"ip_address": "192.0.2.121", "server_name": "  example server alpha  "},
+    )
+    assert created.status_code == 201, created.text
+    assert created.json()["ip_address"] == "192.0.2.121"
+    assert created.json()["server_name"] == "example server alpha"
+
+    ipv6 = client.post(
+        "/api/ip-identities",
+        headers=headers(csrf),
+        json={"ip_address": "2001:0db8:0:0:0:0:0:1", "server_name": "example server alpha"},
+    )
+    assert ipv6.status_code == 201, ipv6.text
+    assert ipv6.json()["ip_address"] == "2001:db8::1"
+
+    duplicate = client.post(
+        "/api/ip-identities",
+        headers=headers(csrf),
+        json={"ip_address": "192.0.2.121", "server_name": "冲突名称"},
+    )
+    assert duplicate.status_code == 409
+    assert duplicate.json()["detail"] == "该 IP 已存在，请编辑原记录"
+    assert client.post(
+        "/api/ip-identities",
+        headers=headers(csrf),
+        json={"ip_address": "not-an-ip", "server_name": "无效"},
+    ).status_code == 422
+
+    updated = client.put(
+        f"/api/ip-identities/{created.json()['id']}",
+        headers=headers(csrf),
+        json={"ip_address": "192.0.2.121", "server_name": "ExampleCloud server"},
+    )
+    assert updated.status_code == 200, updated.text
+    assert updated.json()["server_name"] == "ExampleCloud server"
+    assert [item["ip_address"] for item in get_json(client, "/api/ip-identities")] == [
+        "192.0.2.121",
+        "2001:db8::1",
+    ]
+
+
+def test_ip_identity_delete_does_not_modify_business_route(client: TestClient):
+    csrf = setup_admin(client, load_demo=False)
+    route_payload = business_payload("E2E_TEST IP 映射隔离", "E2E_TEST IP 用户", "2029-10-01")
+    route_payload["steps"][2]["address"] = "192.0.2.121"
+    route = client.post("/api/business-routes", headers=headers(csrf), json=route_payload)
+    assert route.status_code == 201, route.text
+    identity = client.post(
+        "/api/ip-identities",
+        headers=headers(csrf),
+        json={"ip_address": "192.0.2.121", "server_name": "example server alpha"},
+    )
+    assert identity.status_code == 201, identity.text
+
+    deleted = client.delete(f"/api/ip-identities/{identity.json()['id']}", headers=headers(csrf))
+    assert deleted.status_code == 200, deleted.text
+    assert get_json(client, "/api/ip-identities") == []
+    preserved = next(item for item in get_json(client, "/api/business-routes") if item["id"] == route.json()["id"])
+    assert preserved["steps"][2]["address"] == "192.0.2.121"
+
+
+def test_ip_identity_backup_round_trip_and_old_backup_compatibility(client: TestClient):
+    csrf = setup_admin(client, load_demo=False)
+    identity = client.post(
+        "/api/ip-identities",
+        headers=headers(csrf),
+        json={"ip_address": "192.0.2.121", "server_name": "example server alpha"},
+    )
+    assert identity.status_code == 201, identity.text
+    exported = get_json(client, "/api/backup/export")
+    assert exported["ip_identities"] == [{
+        "id": identity.json()["id"],
+        "ip_address": "192.0.2.121",
+        "server_name": "example server alpha",
+    }]
+    restored = client.post("/api/backup/import", headers=headers(csrf), json={"data": exported, "mode": "replace"})
+    assert restored.status_code == 200, restored.text
+    assert get_json(client, "/api/ip-identities")[0]["server_name"] == "example server alpha"
+
+    old_backup = dict(exported)
+    old_backup.pop("ip_identities")
+    restored_old = client.post("/api/backup/import", headers=headers(csrf), json={"data": old_backup, "mode": "replace"})
+    assert restored_old.status_code == 200, restored_old.text
+    assert get_json(client, "/api/ip-identities") == []
 
 
 def test_login_failure_success_cookie_and_session_restore(client: TestClient):
@@ -390,7 +481,7 @@ def test_schema_v2_migration_preserves_old_endpoint_rows(tmp_path: Path):
         assert migrated.exec_driver_sql("SELECT COUNT(*) FROM endpoints").scalar_one() == 1
         assert migrated.exec_driver_sql("PRAGMA integrity_check").scalar_one() == "ok"
         assert migrated.exec_driver_sql("PRAGMA foreign_key_check").all() == []
-        assert migrated.exec_driver_sql("SELECT MAX(version) FROM schema_migrations").scalar_one() == 6
+        assert migrated.exec_driver_sql("SELECT MAX(version) FROM schema_migrations").scalar_one() == 7
 
 
 def business_payload(name: str, person: str, expiry: str, note: str = ""):
@@ -672,7 +763,7 @@ def test_schema_v3_migration_backfills_ordered_steps_and_people(tmp_path: Path):
     migration_engine = create_engine(f"sqlite:///{database}")
     run_migrations(migration_engine)
     with migration_engine.connect() as migrated:
-        assert migrated.exec_driver_sql("SELECT MAX(version) FROM schema_migrations").scalar_one() == 6
+        assert migrated.exec_driver_sql("SELECT MAX(version) FROM schema_migrations").scalar_one() == 7
         route_count = migrated.exec_driver_sql("SELECT COUNT(*) FROM routes").scalar_one()
         assert migrated.exec_driver_sql("SELECT COUNT(DISTINCT route_id) FROM route_steps").scalar_one() == route_count
         assert migrated.exec_driver_sql("SELECT COUNT(*) FROM route_people").scalar_one() >= 1
@@ -702,7 +793,7 @@ def test_schema_v4_migration_separates_explicit_exit_steps(tmp_path: Path):
             )
     run_migrations(migration_engine)
     with migration_engine.connect() as migrated:
-        assert migrated.exec_driver_sql("SELECT MAX(version) FROM schema_migrations").scalar_one() == 6
+        assert migrated.exec_driver_sql("SELECT MAX(version) FROM schema_migrations").scalar_one() == 7
         assert migrated.exec_driver_sql("SELECT role FROM route_steps ORDER BY position").scalars().all() == ["entry", "ix", "landing"]
         output = migrated.exec_driver_sql("SELECT id, landing_position, label FROM route_split_outputs").one()
         assert tuple(output) == ("step-3", 2, "出口")
@@ -749,7 +840,7 @@ def test_schema_v5_migration_separates_protocol_transport_panel_and_user_notes(t
             "SELECT protocol_type, transport, notes FROM route_split_outputs WHERE id='unknown'"
         ).one()
         assert tuple(unknown) == ("自定义协议", "quic", "")
-        assert migrated.exec_driver_sql("SELECT MAX(version) FROM schema_migrations").scalar_one() == 6
+        assert migrated.exec_driver_sql("SELECT MAX(version) FROM schema_migrations").scalar_one() == 7
         assert migrated.exec_driver_sql("PRAGMA integrity_check").scalar_one() == "ok"
         assert migrated.exec_driver_sql("PRAGMA foreign_key_check").all() == []
 
@@ -777,6 +868,34 @@ def test_schema_v6_migration_freezes_previous_visible_route_order(tmp_path: Path
             "SELECT id, sort_order FROM routes ORDER BY sort_order, id"
         ).all()
         assert order == [("newest", 1000), ("middle", 2000), ("older", 3000)]
-        assert migrated.exec_driver_sql("SELECT MAX(version) FROM schema_migrations").scalar_one() == 6
+        assert migrated.exec_driver_sql("SELECT MAX(version) FROM schema_migrations").scalar_one() == 7
+        assert migrated.exec_driver_sql("PRAGMA integrity_check").scalar_one() == "ok"
+        assert migrated.exec_driver_sql("PRAGMA foreign_key_check").all() == []
+
+
+def test_schema_v7_migration_adds_independent_ip_identity_library(tmp_path: Path):
+    database = tmp_path / "schema6-ip-identities.sqlite3"
+    connection = sqlite3.connect(database)
+    connection.executescript(
+        """
+        CREATE TABLE schema_migrations (version INTEGER PRIMARY KEY, applied_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP);
+        INSERT INTO schema_migrations(version) VALUES (6);
+        CREATE TABLE routes (id VARCHAR(36) PRIMARY KEY, name VARCHAR(180) NOT NULL);
+        INSERT INTO routes VALUES ('route-1','保留线路');
+        """
+    )
+    connection.commit()
+    connection.close()
+
+    migration_engine = create_engine(f"sqlite:///{database}")
+    run_migrations(migration_engine)
+    with migration_engine.connect() as migrated:
+        assert migrated.exec_driver_sql("SELECT MAX(version) FROM schema_migrations").scalar_one() == 7
+        columns = {row[1] for row in migrated.exec_driver_sql("PRAGMA table_info(ip_identities)").all()}
+        assert columns == {"id", "ip_address", "server_name", "created_at", "updated_at"}
+        indexes = migrated.exec_driver_sql("PRAGMA index_list(ip_identities)").all()
+        assert any(row[1] == "ix_ip_identities_ip_address" and row[2] == 1 for row in indexes)
+        assert any(row[1] == "ix_ip_identities_server_name" and row[2] == 0 for row in indexes)
+        assert migrated.exec_driver_sql("SELECT name FROM routes").scalar_one() == "保留线路"
         assert migrated.exec_driver_sql("PRAGMA integrity_check").scalar_one() == "ok"
         assert migrated.exec_driver_sql("PRAGMA foreign_key_check").all() == []
