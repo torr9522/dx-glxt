@@ -161,9 +161,10 @@ test.describe.serial('v1.2.x task 4 dual route creation', () => {
     await record.getByRole('button', { name: '关系图', exact: true }).click()
     let dialog = page.getByRole('dialog', { name: new RegExp(graphRouteName) })
     const graphInspector = dialog.locator('.route-graph-inspector')
-    await graphInspector.getByRole('button', { name: '编辑节点' }).click()
+    const notesRow = graphInspector.locator('dt', { hasText: '备注' }).locator('..')
+    await notesRow.getByRole('button').click()
     await graphInspector.getByLabel('备注', { exact: true }).fill('E2E_TEST 图创建线路经图编辑')
-    await graphInspector.getByRole('button', { name: '保存节点' }).click()
+    await notesRow.getByRole('button', { name: '保存' }).click()
     await expect(graphInspector).toContainText('E2E_TEST 图创建线路经图编辑')
     await dialog.getByRole('button', { name: '关闭关系图' }).click()
 

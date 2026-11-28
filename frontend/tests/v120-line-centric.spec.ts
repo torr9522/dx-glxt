@@ -26,6 +26,9 @@ async function authenticate(page: Page) {
 
 async function createRoute(page: Page, suffix: string, person: string, expiry: string) {
   await page.getByRole('button', { name: '新建线路' }).click()
+  const chooser = page.getByRole('dialog', { name: '选择新建线路方式' })
+  await expect(chooser).toBeVisible()
+  await chooser.getByRole('button', { name: /表单创建/ }).click()
   const modal = page.locator('.route-editor-modal')
   await expect(modal).toBeVisible()
   await modal.getByLabel('线路名称 *').fill(`E2E_TEST ${suffix} 示例出口 A`)
@@ -59,7 +62,9 @@ async function createRoute(page: Page, suffix: string, person: string, expiry: s
   await modal.getByRole('button', { name: '添加字段' }).click()
   await modal.locator('.extra-editor input').nth(0).fill('商家名称')
   await modal.locator('.extra-editor input').nth(1).fill('E2E_TEST_VENDOR')
-  await modal.getByRole('button', { name: '保存线路' }).click()
+  await modal.getByRole('button', { name: '预览线路' }).click()
+  await expect(modal.getByLabel('线路创建预览')).toBeVisible()
+  await modal.getByRole('button', { name: '确认创建线路' }).click()
   await expect(page.locator('.business-route-record').filter({ hasText: `E2E_TEST ${suffix} 示例出口 A` })).toBeVisible()
 }
 
@@ -126,7 +131,8 @@ test.describe.serial('DX-GLXT v1.2 line-centric real UI', () => {
     await page.goForward()
     await expect(page).toHaveURL(/\/manage/)
     await page.getByRole('link', { name: '线路总览' }).click()
-    await page.getByRole('button', { name: '返回全部线路' }).click()
+    await expect(page).toHaveURL(/\/routes$/)
+    await expect(page.locator('.active-query')).toHaveCount(0)
 
     const protectedDemo = page.locator('.business-route-record').filter({ hasText: '[DEMO] 示例交换点 A → 示例出口 A' }).first()
     await protectedDemo.locator('.route-summary-row').click()
