@@ -12,6 +12,8 @@ os.environ["LINEATLAS_COOKIE_SECURE"] = "false"
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine, func, select
+from sqlalchemy.exc import OperationalError
+from sqlalchemy.orm import Session
 
 from backend.app.database import Base, SessionLocal, engine
 from backend.app.main import app
@@ -57,6 +59,39 @@ def test_authentication_csrf_and_private_access(client: TestClient):
     created = client.post("/api/hosts", headers=headers(csrf), json={"name": "测试主机", "role": "other"})
     assert created.status_code == 201
     assert client.post("/api/auth/setup", json={"username": "other", "password": "Another-password-9021"}).status_code == 409
+
+
+def test_login_failure_success_cookie_and_session_restore(client: TestClient):
+    csrf = setup_admin(client, load_demo=False)
+    logout = client.post("/api/auth/logout", headers=headers(csrf))
+    assert logout.status_code == 200
+    assert client.get("/api/auth/status").json() == {"setup_required": False, "authenticated": False}
+
+    failed = client.post("/api/auth/login", json={"username": "admin", "password": "Wrong-password-8472"})
+    assert failed.status_code == 401
+    assert failed.json() == {"detail": "用户名或密码错误"}
+
+    logged_in = client.post("/api/auth/login", json={"username": "admin", "password": "Test-only-password-8472"})
+    assert logged_in.status_code == 200
+    assert logged_in.json()["setup_required"] is False
+    assert logged_in.json()["authenticated"] is True
+    assert logged_in.json()["username"] == "admin"
+    assert logged_in.json()["csrf_token"]
+    assert "HttpOnly" in logged_in.headers["set-cookie"]
+    assert "SameSite=strict" in logged_in.headers["set-cookie"]
+
+    restored = client.get("/api/auth/status")
+    assert restored.status_code == 200
+    assert restored.json()["authenticated"] is True
+    assert restored.json()["username"] == "admin"
+
+
+def test_request_id_is_sanitized_and_echoed(client: TestClient):
+    supplied = client.get("/api/health", headers={"X-Request-ID": "audit-request-1234"})
+    assert supplied.headers["x-request-id"] == "audit-request-1234"
+    generated = client.get("/api/health", headers={"X-Request-ID": "invalid value with spaces"})
+    assert generated.headers["x-request-id"] != "invalid value with spaces"
+    assert len(generated.headers["x-request-id"]) == 36
 
 
 def test_search_18080_keeps_same_port_on_different_hosts_separate(client: TestClient):
@@ -377,6 +412,69 @@ def business_payload(name: str, person: str, expiry: str, note: str = ""):
             {"role": "exit", "label": "示例出口 A", "address": "203.0.113.30", "port": 8443, "protocol": "tcp", "notes": "最终出口"},
         ],
     }
+
+
+def test_business_route_list_empty_and_response_contract(client: TestClient):
+    csrf = setup_admin(client, load_demo=False)
+    empty = client.get("/api/business-routes")
+    assert empty.status_code == 200
+    assert empty.json() == []
+
+    created = client.post(
+        "/api/business-routes",
+        headers=headers(csrf),
+        json=business_payload("E2E_TEST CONTRACT", "E2E_TEST CONTRACT PERSON", "2028-08-08"),
+    )
+    assert created.status_code == 201, created.text
+    item = client.get("/api/business-routes").json()[0]
+    assert set(item) == {
+        "id", "name", "status", "expires_on", "tags", "source", "split_mode", "notes", "extra",
+        "steps", "people", "path_summary", "is_demo", "created_at", "updated_at",
+    }
+    assert set(item["steps"][0]) == {
+        "id", "position", "role", "role_label", "label", "host_id", "endpoint_id", "address",
+        "domain", "port", "protocol", "panel_id", "panel_name", "aliases", "notes", "asset_linked",
+    }
+    assert set(item["people"][0]) == {"id", "name", "notes"}
+    assert isinstance(item["steps"], list) and isinstance(item["people"], list)
+
+
+def test_business_route_query_exception_returns_500(client: TestClient, monkeypatch: pytest.MonkeyPatch):
+    setup_admin(client, load_demo=False)
+    original_scalars = Session.scalars
+
+    def fail_route_query(self, statement, *args, **kwargs):
+        if "FROM routes" in str(statement):
+            raise OperationalError("SELECT routes", {}, RuntimeError("isolated query failure"))
+        return original_scalars(self, statement, *args, **kwargs)
+
+    monkeypatch.setattr(Session, "scalars", fail_route_query)
+    with TestClient(app, raise_server_exceptions=False) as failure_client:
+        failure_client.cookies.update(client.cookies)
+        response = failure_client.get("/api/business-routes", headers={"X-Request-ID": "db-failure-test-1234"})
+    assert response.status_code == 500
+    assert response.headers["x-request-id"] == "db-failure-test-1234"
+    assert response.json() == {
+        "detail": "服务暂时不可用，请稍后重试",
+        "request_id": "db-failure-test-1234",
+    }
+    assert "isolated query failure" not in response.text
+
+
+def test_auth_database_exception_returns_500_without_internal_details(client: TestClient, monkeypatch: pytest.MonkeyPatch):
+    setup_admin(client, load_demo=False)
+    original_scalar = Session.scalar
+
+    def fail_auth_query(self, statement, *args, **kwargs):
+        if "FROM users" in str(statement):
+            raise OperationalError("SELECT users", {}, RuntimeError("isolated auth failure"))
+        return original_scalar(self, statement, *args, **kwargs)
+
+    monkeypatch.setattr(Session, "scalar", fail_auth_query)
+    with TestClient(app, raise_server_exceptions=False) as failure_client:
+        response = failure_client.get("/api/auth/status")
+    assert response.status_code == 500
+    assert "isolated auth failure" not in response.text
 
 
 def test_business_routes_keep_same_path_records_independent_and_searchable(client: TestClient):

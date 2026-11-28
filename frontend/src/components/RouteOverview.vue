@@ -2,7 +2,8 @@
 import { computed, nextTick, onActivated, onDeactivated, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { AlertCircle, FileText, ListFilter, LoaderCircle, Network, Plus, RotateCcw, Search, UserRound, Waypoints, X } from 'lucide-vue-next'
-import { api, remove } from '../api'
+import { api, isCancelledRequest, remove } from '../api'
+import { parseBusinessRoutes, parseBusinessRouteSearchResult } from '../contracts'
 import type { BusinessRoute, BusinessRouteSearchResult } from '../types'
 import BusinessRouteEditor from './BusinessRouteEditor.vue'
 import BusinessRouteGraph from './BusinessRouteGraph.vue'
@@ -15,19 +16,22 @@ const routes = ref<BusinessRoute[]>([])
 const searchResult = ref<BusinessRouteSearchResult | null>(null)
 const input = ref('')
 const submitted = ref('')
-const loading = ref(true)
+const loadState = ref<'loading' | 'success' | 'error'>('loading')
 const searching = ref(false)
-const error = ref('')
+const loadError = ref('')
+const searchError = ref('')
 const statusFilter = ref('all')
 const sortBy = ref('updated_desc')
 const viewMode = ref<'routes' | 'people'>('routes')
 const editingId = ref<string | null>(null)
 const creationMode = ref<'choose' | 'form' | 'graph' | null>(null)
 const graphRoute = ref<BusinessRoute | null>(null)
+let routesController: AbortController | null = null
+let searchController: AbortController | null = null
 
 const expandedId = computed(() => typeof currentRoute.query.route === 'string' ? currentRoute.query.route : '')
-const sourceRoutes = computed(() => submitted.value && searchResult.value
-  ? searchResult.value.results.map((item) => item.route)
+const sourceRoutes = computed(() => submitted.value
+  ? searchResult.value?.results.map((item) => item.route) || []
   : routes.value)
 const filteredRoutes = computed(() => {
   const values = sourceRoutes.value.filter((item) => statusFilter.value === 'all' || item.status === statusFilter.value)
@@ -63,23 +67,42 @@ function updateRoute(saved: BusinessRoute) {
 }
 
 async function loadRoutes() {
-  loading.value = true
-  error.value = ''
-  try { routes.value = await api<BusinessRoute[]>('/api/business-routes') }
-  catch (caught) { error.value = caught instanceof Error ? caught.message : '线路加载失败' }
-  finally { loading.value = false }
+  routesController?.abort()
+  const controller = new AbortController()
+  routesController = controller
+  loadState.value = 'loading'
+  loadError.value = ''
+  try {
+    routes.value = await api<BusinessRoute[]>('/api/business-routes', { signal: controller.signal, parse: parseBusinessRoutes })
+    if (routesController === controller) loadState.value = 'success'
+  } catch (caught) {
+    if (isCancelledRequest(caught)) return
+    if (routesController === controller) {
+      loadError.value = caught instanceof Error ? caught.message : '线路加载失败'
+      loadState.value = 'error'
+    }
+  }
 }
 
 async function search(query: string) {
+  searchController?.abort()
+  const controller = new AbortController()
+  searchController = controller
   submitted.value = query.trim()
   input.value = submitted.value
   searchResult.value = null
-  if (!submitted.value) return
+  searchError.value = ''
+  if (!submitted.value) { searching.value = false; return }
   searching.value = true
-  error.value = ''
-  try { searchResult.value = await api<BusinessRouteSearchResult>(`/api/business-routes/search/all?q=${encodeURIComponent(submitted.value)}`) }
-  catch (caught) { error.value = caught instanceof Error ? caught.message : '搜索失败' }
-  finally { searching.value = false }
+  try {
+    const result = await api<BusinessRouteSearchResult>(`/api/business-routes/search/all?q=${encodeURIComponent(submitted.value)}`, { signal: controller.signal, parse: parseBusinessRouteSearchResult })
+    if (searchController === controller) searchResult.value = result
+  } catch (caught) {
+    if (isCancelledRequest(caught)) return
+    if (searchController === controller) searchError.value = caught instanceof Error ? caught.message : '搜索失败'
+  } finally {
+    if (searchController === controller) searching.value = false
+  }
 }
 
 async function submitSearch() {
@@ -99,13 +122,13 @@ async function openRoute(id: string, replace = false) {
 
 async function deleteRoute(route: BusinessRoute) {
   if (!window.confirm(`确认删除业务线路“${route.name}”？\n\n只删除这条业务记录，不删除引用的全局资产。`)) return
-  error.value = ''
+  loadError.value = ''
   try {
     await remove(`/api/business-routes/${route.id}`)
     routes.value = routes.value.filter((item) => item.id !== route.id)
     if (searchResult.value) searchResult.value.results = searchResult.value.results.filter((item) => item.route.id !== route.id)
     if (expandedId.value === route.id) await router.replace({ query: { ...currentRoute.query, route: undefined } })
-  } catch (caught) { error.value = caught instanceof Error ? caught.message : '删除失败' }
+  } catch (caught) { loadError.value = caught instanceof Error ? caught.message : '删除失败' }
 }
 
 function saveScroll() { sessionStorage.setItem('dx-glxt:routes-scroll', String(window.scrollY)) }
@@ -114,7 +137,11 @@ function restoreScroll() { requestAnimationFrame(() => window.scrollTo(0, Number
 watch(() => currentRoute.query.q, (value) => { void search(typeof value === 'string' ? value : '') }, { immediate: true })
 watch(() => currentRoute.query.view, (value) => { viewMode.value = value === 'people' ? 'people' : 'routes' }, { immediate: true })
 onMounted(async () => { await loadRoutes(); restoreScroll(); window.addEventListener('scroll', saveScroll, { passive: true }) })
-onUnmounted(() => window.removeEventListener('scroll', saveScroll))
+onUnmounted(() => {
+  routesController?.abort()
+  searchController?.abort()
+  window.removeEventListener('scroll', saveScroll)
+})
 onActivated(restoreScroll)
 onDeactivated(saveScroll)
 </script>
@@ -133,13 +160,17 @@ onDeactivated(saveScroll)
     <div class="route-controls">
       <div class="segmented route-view-toggle" aria-label="线路视图"><button type="button" :class="{ active: viewMode === 'routes' }" @click="setView('routes')"><Waypoints :size="14" />按线路</button><button type="button" :class="{ active: viewMode === 'people' }" @click="setView('people')"><UserRound :size="14" />按使用者</button></div>
       <div class="route-filter-controls"><label><ListFilter :size="14" /><select v-model="statusFilter"><option value="all">全部状态</option><option value="active">使用中</option><option value="standby">备用</option><option value="inactive">停用</option></select></label><label><select v-model="sortBy"><option value="updated_desc">最近更新</option><option value="name_asc">名称排序</option><option value="expiry_asc">到期时间</option></select></label></div>
-      <span class="route-count">{{ filteredRoutes.length }} 条线路</span>
+      <span class="route-count">{{ loadState === 'loading' ? '读取中' : loadState === 'error' && !routes.length ? '加载失败' : searching ? '搜索中' : `${filteredRoutes.length} 条线路` }}</span>
     </div>
 
     <p v-if="submitted" class="active-query"><span>当前搜索：<strong>{{ submitted }}</strong></span><span v-if="searchResult">{{ searchResult.total }} 条业务线路</span><button type="button" @click="clearSearch">返回全部线路</button></p>
-    <p v-if="error" class="form-error route-page-error"><AlertCircle :size="15" />{{ error }} <button type="button" @click="loadRoutes"><RotateCcw :size="13" />重试</button></p>
+    <p v-if="searchError" class="form-error route-page-error"><AlertCircle :size="15" />{{ searchError }} <button type="button" @click="search(submitted)"><RotateCcw :size="13" />重试搜索</button></p>
+    <p v-else-if="loadError && routes.length" class="form-error route-page-error"><AlertCircle :size="15" />{{ loadError }} <button type="button" @click="loadRoutes"><RotateCcw :size="13" />重试读取</button></p>
 
-    <div v-if="loading" class="state-panel loading-state"><LoaderCircle :size="25" /><strong>正在读取线路库</strong><p>加载完成前不会显示空数据状态。</p></div>
+    <div v-if="loadState === 'loading'" class="state-panel loading-state"><LoaderCircle :size="25" /><strong>正在读取线路库</strong><p>加载完成前不会显示空数据状态。</p></div>
+    <div v-else-if="loadState === 'error' && !routes.length" class="state-panel error-state" role="alert"><AlertCircle :size="27" /><strong>线路列表读取失败</strong><p>{{ loadError }}</p><button class="button primary" type="button" @click="loadRoutes"><RotateCcw :size="15" />重新读取</button></div>
+    <div v-else-if="searching" class="state-panel loading-state"><LoaderCircle :size="25" /><strong>正在搜索线路</strong><p>搜索完成后会显示准确结果。</p></div>
+    <div v-else-if="searchError" class="state-panel error-state" role="alert"><AlertCircle :size="27" /><strong>线路搜索失败</strong><p>当前搜索词已保留，可以直接重试。</p></div>
     <div v-else-if="!filteredRoutes.length" class="state-panel panel"><Waypoints :size="27" /><strong>{{ submitted ? '没有找到匹配线路' : '还没有业务线路' }}</strong><p>{{ submitted ? '换一个端口、名称、使用者或备注试试。' : '新建第一条线路，知道多少就先记录多少。' }}</p><button v-if="!submitted" class="button primary" type="button" @click="creationMode = 'choose'"><Plus :size="15" />新建线路</button></div>
 
     <template v-else-if="viewMode === 'routes'">

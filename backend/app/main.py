@@ -1,5 +1,9 @@
 import json
+import logging
 import os
+import re
+import time
+import uuid
 from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Any
@@ -33,6 +37,9 @@ from .models import Assignment, Connection, Endpoint, Host, LoginSession, Panel,
 from .schemas import AssignmentInput, ConnectionInput, Credentials, EndpointInput, HostInput, ImportPayload, PanelInput, PersonInput, RouteInput, RouteWizardInput, SetupInput, WizardNodeInput
 from .seed import load_demo_data
 
+request_logger = logging.getLogger("uvicorn.error")
+REQUEST_ID_PATTERN = re.compile(r"^[A-Za-z0-9._-]{8,128}$")
+
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
@@ -49,18 +56,49 @@ app.include_router(business_routes_router)
 
 @app.middleware("http")
 async def security_headers(request: Request, call_next):
-    response = await call_next(request)
+    supplied_request_id = request.headers.get("X-Request-ID", "")
+    request_id = supplied_request_id if REQUEST_ID_PATTERN.fullmatch(supplied_request_id) else str(uuid.uuid4())
+    started = time.monotonic()
+    try:
+        response = await call_next(request)
+    except Exception:
+        request_logger.exception(
+            "request_id=%s method=%s path=%s failed_ms=%.1f",
+            request_id,
+            request.method,
+            request.url.path,
+            (time.monotonic() - started) * 1000,
+        )
+        response = JSONResponse(
+            status_code=500,
+            content={"detail": "服务暂时不可用，请稍后重试", "request_id": request_id},
+        )
+    response.headers["X-Request-ID"] = request_id
     response.headers["X-Content-Type-Options"] = "nosniff"
     response.headers["X-Frame-Options"] = "DENY"
     response.headers["Referrer-Policy"] = "same-origin"
     response.headers["Permissions-Policy"] = "camera=(), microphone=(), geolocation=()"
     if request.url.path.startswith("/api/"):
         response.headers["Cache-Control"] = "no-store"
+    if request.url.path.startswith("/api/"):
+        request_logger.info(
+            "request_id=%s method=%s path=%s status=%s duration_ms=%.1f",
+            request_id,
+            request.method,
+            request.url.path,
+            response.status_code,
+            (time.monotonic() - started) * 1000,
+        )
     return response
 
 
 def auth_payload(session: LoginSession) -> dict[str, Any]:
-    return {"authenticated": True, "username": session.user.username, "csrf_token": session.csrf_token}
+    return {
+        "setup_required": False,
+        "authenticated": True,
+        "username": session.user.username,
+        "csrf_token": session.csrf_token,
+    }
 
 
 @app.get("/api/health")

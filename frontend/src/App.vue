@@ -1,33 +1,67 @@
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
+import { onMounted, onUnmounted, ref } from 'vue'
 import { RouterLink, RouterView, useRoute, useRouter } from 'vue-router'
-import { Archive, Database, LogOut, Network, Route as RouteIcon, ShieldCheck } from 'lucide-vue-next'
-import { api, post, setCsrfToken } from './api'
+import { AlertCircle, Archive, Database, LogOut, Network, RotateCcw, Route as RouteIcon, ShieldCheck } from 'lucide-vue-next'
+import { api, isCancelledRequest, post, setCsrfToken } from './api'
+import { parseAuthState } from './contracts'
 import type { AuthState } from './types'
 import AuthView from './components/AuthView.vue'
 
 const auth = ref<AuthState | null>(null)
-const loading = ref(true)
+const initialization = ref<'initializing' | 'ready' | 'error'>('initializing')
+const initializationError = ref('')
+const authNotice = ref('')
 const route = useRoute()
 const router = useRouter()
+let initializationController: AbortController | null = null
 const navItems = [
   { key: 'routes' as const, label: '线路总览', icon: RouteIcon },
   { key: 'manage' as const, label: '数据管理', icon: Database },
   { key: 'backup' as const, label: '备份恢复', icon: Archive },
 ]
-function authenticated(state: AuthState) { auth.value = state; setCsrfToken(state.csrf_token) }
+function authenticated(state: AuthState) { auth.value = state; authNotice.value = ''; setCsrfToken(state.csrf_token) }
 async function logout() { await post('/api/auth/logout'); auth.value = { setup_required: false, authenticated: false }; setCsrfToken(''); await router.replace({ name: 'routes' }) }
 
-onMounted(async () => {
-  try { auth.value = await api<AuthState>('/api/auth/status'); setCsrfToken(auth.value.csrf_token) }
-  catch { auth.value = { setup_required: false, authenticated: false } }
-  finally { loading.value = false }
+async function restoreAuthentication() {
+  initializationController?.abort()
+  const controller = new AbortController()
+  initializationController = controller
+  initialization.value = 'initializing'
+  initializationError.value = ''
+  try {
+    auth.value = await api<AuthState>('/api/auth/status', { signal: controller.signal, parse: parseAuthState })
+    setCsrfToken(auth.value.csrf_token)
+    initialization.value = 'ready'
+  } catch (reason) {
+    if (isCancelledRequest(reason)) return
+    initializationError.value = reason instanceof Error ? reason.message : '无法恢复登录状态'
+    initialization.value = 'error'
+  }
+}
+
+function requireAuthentication(event: Event) {
+  const detail = event instanceof CustomEvent && typeof event.detail === 'string' ? event.detail : '登录状态已失效'
+  auth.value = { setup_required: false, authenticated: false }
+  authNotice.value = detail
+  setCsrfToken('')
+  initialization.value = 'ready'
+  void router.replace({ name: 'routes' })
+}
+
+onMounted(() => {
+  window.addEventListener('dx-glxt:auth-required', requireAuthentication)
+  void restoreAuthentication()
+})
+onUnmounted(() => {
+  initializationController?.abort()
+  window.removeEventListener('dx-glxt:auth-required', requireAuthentication)
 })
 </script>
 
 <template>
-  <div v-if="loading" class="boot-screen"><span class="brand-mark"><Network :size="22" /></span><p>正在打开私人线路库…</p></div>
-  <AuthView v-else-if="!auth?.authenticated" :setup-required="Boolean(auth?.setup_required)" @authenticated="authenticated" />
+  <div v-if="initialization === 'initializing'" class="boot-screen"><span class="brand-mark"><Network :size="22" /></span><p>正在打开私人线路库…</p></div>
+  <div v-else-if="initialization === 'error'" class="boot-screen boot-error" role="alert"><span><AlertCircle :size="22" /></span><strong>无法打开私人线路库</strong><p>{{ initializationError }}</p><button class="button primary" type="button" @click="restoreAuthentication"><RotateCcw :size="15" />重试</button></div>
+  <AuthView v-else-if="!auth?.authenticated" :setup-required="Boolean(auth?.setup_required)" :initial-error="authNotice" @authenticated="authenticated" />
   <div v-else class="app-shell">
     <aside class="sidebar">
       <div class="brand-lockup"><span class="brand-mark"><Network :size="20" /></span><div><strong>DX-GLXT</strong><small>私人线路关系库</small></div></div>

@@ -1,33 +1,35 @@
 <script setup lang="ts">
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
 import { Eye, EyeOff, LockKeyhole, Network } from 'lucide-vue-next'
 import { post, setCsrfToken } from '../api'
+import { parseAuthState } from '../contracts'
 import type { AuthState } from '../types'
 
-const props = defineProps<{ setupRequired: boolean }>()
+const props = defineProps<{ setupRequired: boolean; initialError?: string }>()
 const emit = defineEmits<{ authenticated: [state: AuthState] }>()
 const username = ref('')
 const password = ref('')
 const loadDemo = ref(false)
 const showPassword = ref(false)
-const loading = ref(false)
+const submitState = ref<'idle' | 'submitting' | 'success' | 'error'>('idle')
 const error = ref('')
+const loading = computed(() => submitState.value === 'submitting')
 
 async function submit() {
   error.value = ''
-  loading.value = true
+  submitState.value = 'submitting'
   try {
     const path = props.setupRequired ? '/api/auth/setup' : '/api/auth/login'
     const body = props.setupRequired
       ? { username: username.value, password: password.value, load_demo: loadDemo.value }
       : { username: username.value, password: password.value }
-    const result = await post<AuthState>(path, body)
+    const result = await post<AuthState>(path, body, { parse: parseAuthState })
     setCsrfToken(result.csrf_token)
+    submitState.value = 'success'
     emit('authenticated', { ...result, setup_required: false })
   } catch (reason) {
     error.value = reason instanceof Error ? reason.message : '操作失败'
-  } finally {
-    loading.value = false
+    submitState.value = 'error'
   }
 }
 </script>
@@ -55,8 +57,8 @@ async function submit() {
         <label><span>用户名</span><input v-model="username" autocomplete="username" minlength="3" required /></label>
         <label><span>密码</span><div class="password-input"><input v-model="password" :type="showPassword ? 'text' : 'password'" :autocomplete="setupRequired ? 'new-password' : 'current-password'" minlength="12" required /><button type="button" :aria-label="showPassword ? '隐藏密码' : '显示密码'" :title="showPassword ? '隐藏密码' : '显示密码'" @click="showPassword = !showPassword"><EyeOff v-if="showPassword" :size="17" /><Eye v-else :size="17" /></button></div></label>
         <label v-if="setupRequired" class="checkbox-row"><input v-model="loadDemo" type="checkbox" /><span>载入明确标记为 DEMO 的验收数据</span></label>
-        <div v-if="error" class="form-error">{{ error }}</div>
-        <button class="button primary wide" type="submit" :disabled="loading">{{ loading ? '处理中…' : setupRequired ? '创建并进入' : '安全登录' }}</button>
+        <div v-if="error || initialError" class="form-error">{{ error || initialError }}</div>
+        <button class="button primary wide" type="submit" :disabled="loading || submitState === 'success'">{{ loading ? '处理中…' : setupRequired ? '创建并进入' : '安全登录' }}</button>
         <small>会话使用 HttpOnly 安全 Cookie，业务数据不会公开访问。</small>
       </form>
     </section>

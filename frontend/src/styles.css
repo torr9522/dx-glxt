@@ -28,6 +28,9 @@ h1, h2, h3, p { margin-top: 0; }
 button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible, summary:focus-visible { outline: 3px solid rgba(22, 119, 255, .24); outline-offset: 2px; }
 
 .boot-screen { min-height: 100vh; display: grid; place-items: center; align-content: center; gap: 12px; color: var(--muted); }
+.boot-error > span { width: 42px; height: 42px; display: grid; place-items: center; color: var(--danger); background: #faece9; border-radius: 7px; }
+.boot-error strong { color: #334155; font-size: 16px; }
+.boot-error p { max-width: min(440px, calc(100vw - 40px)); margin: 0; font-size: 13px; line-height: 1.6; text-align: center; }
 .brand-mark { width: 36px; height: 36px; flex: 0 0 auto; display: grid; place-items: center; color: #fff; background: var(--green); border-radius: 7px 7px 7px 2px; }
 .brand-lockup { display: flex; align-items: center; gap: 11px; }
 .brand-lockup strong, .brand-lockup small { display: block; }
