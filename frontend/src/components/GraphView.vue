@@ -19,8 +19,6 @@ let cy: Core | null = null
 let resizeObserver: ResizeObserver | null = null
 let suppressFocusCenter: string | null = null
 
-const roleColors: Record<string, string> = { entry: '#2e6751', ix: '#4d75a3', landing: '#9b6b3d', exit: '#8c5574', other: '#6e7772' }
-
 function endpointLabel(node: Endpoint) {
   const name = (node.host?.name || node.host_name || '').trim()
   const address = (node.host?.address || '').trim()
@@ -100,7 +98,6 @@ function syncGraphData() {
     for (const endpoint of props.nodes) {
       const node = cy!.getElementById(endpoint.id)
       node.data('label', endpointLabel(endpoint))
-      node.data('color', roleColors[endpoint.host?.role || 'other'])
       node.data('purpose', endpoint.purpose)
       node.data('focus', endpoint.id === props.focusId ? 'yes' : 'no')
     }
@@ -119,14 +116,15 @@ function renderGraph() {
   cy = cytoscape({
     container: container.value,
     elements: [
-      ...props.nodes.map((node) => ({ data: { id: node.id, label: endpointLabel(node), purpose: node.purpose, color: roleColors[node.host?.role || 'other'], focus: node.id === props.focusId ? 'yes' : 'no' } })),
+      ...props.nodes.map((node) => ({ data: { id: node.id, label: endpointLabel(node), purpose: node.purpose, focus: node.id === props.focusId ? 'yes' : 'no' } })),
       ...props.edges.map((edge) => ({ data: { id: edge.id, source: edge.upstream_endpoint_id, target: edge.downstream_endpoint_id, forward_type: edge.forward_type, label: edge.verification_status === 'verified' ? '' : '待核实' } })),
     ],
     style: [
-      { selector: 'node', style: { 'background-color': 'data(color)', label: 'data(label)', color: '#26332e', 'font-size': '10px', 'text-wrap': 'wrap', 'text-max-width': '100px', 'text-valign': 'bottom', 'text-margin-y': '7px', width: '28px', height: '28px', 'border-width': '3px', 'border-color': '#fff', 'shadow-blur': '10px', 'shadow-opacity': .12, 'shadow-color': '#15231e' } },
-      { selector: 'node[focus = "yes"]', style: { width: '40px', height: '40px', 'border-color': '#b9d85e', 'border-width': '5px' } },
-      { selector: 'node.selected', style: { 'border-color': '#1677ff', 'border-width': '6px', 'overlay-color': '#1677ff', 'overlay-opacity': .08, 'overlay-padding': '8px' } },
-      { selector: 'edge', style: { width: '1.6px', 'line-color': '#aebbb5', 'target-arrow-color': '#71847b', 'target-arrow-shape': 'triangle', 'curve-style': 'bezier', label: 'data(label)', 'font-size': '8px', color: '#b06043', 'text-background-color': '#fff', 'text-background-opacity': 1, 'text-background-padding': '2px' } },
+      { selector: 'node', style: { 'background-color': '#DBEAFE', label: 'data(label)', color: '#1E3A5F', 'font-size': '10px', 'text-wrap': 'wrap', 'text-max-width': '100px', 'text-valign': 'bottom', 'text-margin-y': '7px', width: '28px', height: '28px', 'border-width': '3px', 'border-color': '#93C5FD', 'shadow-blur': '10px', 'shadow-opacity': .12, 'shadow-color': '#64748B' } },
+      { selector: 'node.hovered', style: { 'background-color': '#EFF6FF', 'border-color': '#60A5FA', 'border-width': '4px' } },
+      { selector: 'node[focus = "yes"]', style: { width: '40px', height: '40px', 'border-color': '#60A5FA', 'border-width': '5px' } },
+      { selector: 'node.selected', style: { 'background-color': '#2563EB', color: '#FFFFFF', 'border-color': '#1D4ED8', 'border-width': '6px', 'overlay-color': '#2563EB', 'overlay-opacity': .08, 'overlay-padding': '8px', 'text-background-color': '#2563EB', 'text-background-opacity': 1, 'text-background-padding': '2px' } },
+      { selector: 'edge', style: { width: '1.6px', 'line-color': '#94A3B8', 'target-arrow-color': '#64748B', 'target-arrow-shape': 'triangle', 'curve-style': 'bezier', label: 'data(label)', 'font-size': '8px', color: '#64748B', 'text-background-color': '#fff', 'text-background-opacity': 1, 'text-background-padding': '2px' } },
     ] as cytoscape.Stylesheet[],
     layout: { name: 'dagre', rankDir: mobile ? 'TB' : 'LR', nodeSep: mobile ? 34 : 40, rankSep: mobile ? 62 : 80, padding: 30 } as cytoscape.LayoutOptions,
     minZoom: .35,
@@ -147,12 +145,16 @@ function renderGraph() {
   })
   cy.on('mouseover', 'node', (event) => {
     if (!window.matchMedia('(hover: hover)').matches) return
+    event.target.addClass('hovered')
     const endpoint = props.nodes.find((item) => item.id === event.target.id())
     const position = event.target.renderedPosition()
     if (endpoint) showCanvasHint(endpoint, position.x, position.y)
   })
-  cy.on('mouseout', 'node', () => {
-    if (window.matchMedia('(hover: hover)').matches) hideCanvasHint()
+  cy.on('mouseout', 'node', (event) => {
+    if (window.matchMedia('(hover: hover)').matches) {
+      event.target.removeClass('hovered')
+      hideCanvasHint()
+    }
   })
   cy.on('tap', (event) => { if (event.target === cy) hideCanvasHint() })
   cy.on('pan zoom', hideCanvasHint)
