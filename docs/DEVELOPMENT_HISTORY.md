@@ -98,4 +98,8 @@
 
 ## First public publication
 
-首次公开发布在 v1.2.6 之后增加知识库、CI 和历史脱敏，不改变 v1.2.6 运行逻辑。原始私有历史通过离线 Bundle 保存；公开历史删除私人原型并用 TEST-NET/虚构值替换真实环境信息。公开仓库状态以 `CURRENT_BASELINE.md` 为准。
+首次公开发布在 v1.2.6 之后增加知识库、CI 和历史脱敏，不改变 v1.2.6 运行逻辑。原始私有历史通过离线 Bundle 保存；公开历史删除私人原型并用 TEST-NET/虚构值替换真实环境信息。
+
+首次 GitHub CI 暴露出一个迁移测试依赖本机绝对 evidence 路径；本地“全新克隆”仍能看到同机路径，所以没有提前暴露。`b8da78a` / `fix/031-public-ci-migration-fixture` 改为在临时目录构造纯虚构 schema 2 数据并真实迁移到 schema 7，恢复 43 PASS，让测试真正独立于旧会话和私人文件。
+
+公开仓库状态、安全设置和未解决依赖告警以 `CURRENT_BASELINE.md` 为准。

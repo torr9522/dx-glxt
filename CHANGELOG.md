@@ -2,6 +2,12 @@
 
 本文件只记录可由 Git 历史和 Annotated Tag 核验的正式节点。日期采用仓库中的提交/Tag 日期。
 
+## Unreleased publication maintenance — 2026-11-30
+
+- 建立完整知识库、最小 GitHub Actions CI 和公开安全边界。
+- 首次公开前重写历史中的生产标识/私人原型，同时保留提交拓扑和 Annotated Tag。
+- `fix/031-public-ci-migration-fixture` 移除迁移测试对私人绝对路径/数据库的依赖，改用纯虚构临时 fixture。
+
 ## v1.2.6 — 2026-11-30
 
 - 提升 IP 识别库的字号、间距和触摸目标。

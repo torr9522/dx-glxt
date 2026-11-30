@@ -9,7 +9,12 @@ Updated: 2026-11-30 (Asia/Shanghai)
 - Private pre-public release Commit: `b3e42d83b04d644881074d9902f5d1276fdeee67`.
 - Public sanitized equivalent Commit: `720e30ee73ae077c1cc291405dabd1f2da50f0c7`.
 - Local branch: `main`.
-- GitHub first publication: **pending at this documentation checkpoint**. Do not claim remote publication until repository creation, push and clean-clone verification complete.
+- Public repository: `https://github.com/torr9522/dx-glxt`.
+- Visibility / default branch: Public / `main`.
+- Published release Commit: `720e30ee73ae077c1cc291405dabd1f2da50f0c7` (`release/v1.2.6`).
+- Latest tested public-main code checkpoint before this status-only documentation update: `b8da78a08f170c91bb5b87b5f32319678604fcb3`.
+- Remote branches: only `main`.
+- Published Annotated Tags: 40 (27 feature, 4 fix, 9 release).
 
 The Commit ID changed because first-publication history cleanup replaced production identifiers and removed a private prototype. A verified offline Bundle and mapping are intentionally outside this public repository. Tag names/messages and development topology are preserved.
 
@@ -57,7 +62,17 @@ The private formal delivery report recorded:
 
 The ignored local `evidence/` directory contains authenticated Playwright traces and is deliberately not publishable. A full local scan found generic-token signatures only inside those ignored traces; raw evidence remains private per retention policy.
 
-Clean-clone and GitHub CI results remain pending until the remote publication steps actually run.
+## Public remote verification
+
+- GitHub Actions CI on `b8da78a...`: backend success, frontend success.
+- The first CI run failed honestly because one migration test referenced a private absolute fixture path. `fix/031-public-ci-migration-fixture` replaced it with a synthetic schema 2 database; the rerun passed all 43 tests.
+- Fresh public clone: required source/docs/locks present, one remote branch, published Tags visible, forbidden private files 0, Gitleaks 0, dependency installation PASS, backend 43 PASS, frontend build PASS.
+- Secret Scanning and Push Protection: enabled.
+- Dependabot alerts and Dependency Graph/SBOM: enabled.
+- Non-provider secret patterns and validity checks: requested but the repository API still reports disabled.
+- Automatic Dependabot security updates/fixes: disabled after they created remote branches; alerts remain enabled and no dependency PR was merged.
+
+The commit containing this paragraph is intentionally not self-referential; use `git rev-parse origin/main` for the exact current main object and compare it with the remote during handoff.
 
 ## Known limitations
 
@@ -66,6 +81,7 @@ Clean-clone and GitHub CI results remain pending until the remote publication st
 - Accounting has no external notifications, payments, automatic renewal, external sync or key-rotation UI.
 - Login rate limiting is in-process and intended for the current private deployment scale.
 - No formal open-source license has been selected.
+- GitHub currently reports 23 open dependency alerts (12 high, 5 moderate, 6 low). They were not auto-upgraded because dependency upgrades were outside the first-publication scope; review them in a dedicated, tested dependency task.
 
 ## Next recommendations
 
