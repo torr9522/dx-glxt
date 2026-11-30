@@ -60,7 +60,6 @@ async function createRoute(page: Page, suffix: string, person: string, expiry: s
     await step.getByLabel('别名').fill(role === 'ix' ? '前海中转' : `${name}别名`)
   }
   const split = modal.locator('.split-config-editor')
-  await split.getByRole('button', { name: '添加出口' }).click()
   const output = split.locator('.split-output-card').last()
   await output.getByLabel('出口名称 *').fill('示例出口 A')
   await output.getByLabel('IP / 地址').fill('203.0.113.30')

@@ -90,6 +90,25 @@ const peoplePreview = computed(() => [
 
 function addStep() { form.steps.push(blankStep(addRole.value)) }
 function addOutput() { form.split_outputs.push(blankOutput()) }
+function handleSplitModeChange() {
+  if (form.split_mode && !form.split_outputs.length) addOutput()
+}
+function outputHasContent(output: EditorOutput) {
+  return Boolean(
+    output.label.trim()
+    || output.host_id
+    || output.endpoint_id
+    || output.address.trim()
+    || output.domain.trim()
+    || (typeof output.port === 'number' && Number.isFinite(output.port))
+    || output.protocol_type.trim()
+    || output.transport
+    || output.panel_id
+    || output.panel_name.trim()
+    || output.aliases.trim()
+    || output.notes.trim(),
+  )
+}
 function removeStep(index: number) {
   if (form.steps.length <= 1) return
   form.steps.splice(index, 1)
@@ -112,6 +131,7 @@ function moveStep(index: number, offset: number) {
 function addExtra() { form.extra.push({ key: `extra-${++keyIndex}`, name: '', value: '' }) }
 
 function payload(): BusinessRoutePayload {
+  const savedOutputs = form.split_outputs.filter(outputHasContent)
   return {
     name: form.name.trim(),
     status: form.status as BusinessRoute['status'],
@@ -128,7 +148,7 @@ function payload(): BusinessRoutePayload {
       label: step.label.trim(),
       port: typeof step.port === 'number' && Number.isFinite(step.port) ? step.port : null,
     })),
-    split_outputs: form.split_outputs.map(({ key: _key, normalized_ip: _normalizedIp, original_address: _originalAddress, ...output }) => ({
+    split_outputs: savedOutputs.map(({ key: _key, normalized_ip: _normalizedIp, original_address: _originalAddress, ...output }) => ({
       ...output,
       label: output.label.trim(),
       port: typeof output.port === 'number' && Number.isFinite(output.port) ? output.port : null,
@@ -138,10 +158,12 @@ function payload(): BusinessRoutePayload {
 
 async function save() {
   error.value = ''
+  const savedOutputs = form.split_outputs.filter(outputHasContent)
   if (!form.name.trim()) { error.value = '请填写线路名称'; return }
   if (form.steps.some((step) => !step.label.trim() && !step.endpoint_id && !step.host_id)) { error.value = '每个线路步骤都需要名称或资产引用'; return }
-  if (form.split_outputs.some((output) => !output.label.trim() && !output.endpoint_id && !output.host_id)) { error.value = '每个分流出口都需要名称或资产引用'; return }
-  if (form.split_outputs.length && !form.split_mode) { error.value = '添加分流出口后必须选择 AI 分流或全流量分流'; return }
+  if (savedOutputs.some((output) => !output.label.trim() && !output.endpoint_id && !output.host_id)) { error.value = '每个分流出口都需要名称或资产引用'; return }
+  if (savedOutputs.length && !form.split_mode) { error.value = '添加分流出口后必须选择 AI 分流或全流量分流'; return }
+  if (form.steps.filter((step) => step.role === 'landing').length > 1 && savedOutputs.some((output) => output.landing_position == null)) { error.value = '存在多个落地节点时，请为每个分流出口选择归属落地入口'; return }
   if (!props.route && props.previewRequired && !previewing.value) {
     previewing.value = true
     return
@@ -155,6 +177,8 @@ async function save() {
   } catch (caught) { error.value = caught instanceof Error ? caught.message : '保存失败' }
   finally { saving.value = false }
 }
+
+if (form.split_mode && !form.split_outputs.length) addOutput()
 
 onMounted(async () => {
   try {
@@ -207,12 +231,13 @@ watch(form, () => { previewing.value = false }, { deep: true })
     </section>
 
     <section class="editor-section split-config-editor">
-      <header><div><strong>分流配置</strong><span>出口独立于基础链路，不改变节点顺序</span></div><button class="button secondary small" type="button" @click="addOutput"><Plus :size="14" />添加出口</button></header>
-      <label><span>分流模式</span><select v-model="form.split_mode"><option value="">未配置</option><option value="ai">AI 分流</option><option value="full_proxy">全流量分流（链式代理）</option></select></label>
-      <p v-if="!form.split_outputs.length" class="split-config-empty">尚未记录分流出口，基础链路会独立保存。</p>
-      <article v-for="(output, index) in form.split_outputs" :key="output.key" class="step-editor-card split-output-card">
+      <header><div><strong>分流配置</strong><span>出口独立于基础链路，不改变节点顺序</span></div><button class="button secondary small" type="button" :disabled="!form.split_mode" @click="addOutput"><Plus :size="14" />添加其他出口</button></header>
+      <label><span>分流模式</span><select v-model="form.split_mode" @change="handleSplitModeChange"><option value="">未配置</option><option value="ai">AI 分流</option><option value="full_proxy">全流量分流（链式代理）</option></select></label>
+      <p v-if="!form.split_mode" class="split-config-empty">选择分流模式后，将自动展开第一张出口配置卡片。</p>
+      <article v-for="(output, index) in form.split_mode ? form.split_outputs : []" :key="output.key" class="step-editor-card split-output-card">
         <div class="step-editor-head"><b>{{ index + 1 }}</b><strong>分流出口</strong><div><button type="button" title="删除分流出口" @click="form.split_outputs.splice(index, 1)"><Trash2 :size="14" /></button></div></div>
         <label v-if="form.steps.filter((step) => step.role === 'landing').length" class="asset-select"><span>归属落地入口</span><select v-model.number="output.landing_position"><option :value="null">未指定</option><option v-for="(step, stepIndex) in form.steps" v-show="step.role === 'landing'" :key="step.key" :value="stepIndex">{{ step.label || `落地节点 ${stepIndex + 1}` }}</option></select></label>
+        <p v-else class="split-config-empty">当前基础链路没有落地节点，无法指定归属落地入口。</p>
         <div class="form-grid step-fields">
           <label><span>出口名称 *</span><input v-model="output.label" placeholder="例如：示例出口 A" /></label>
           <div class="ip-editor-field"><label><span>IP / 地址</span><input v-model="output.address" placeholder="可选" /></label><IpIdentityHint :address="output.address" :normalized-ip="output.address === output.original_address ? output.normalized_ip : null" /></div>

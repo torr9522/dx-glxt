@@ -34,7 +34,7 @@ async function cleanupExistingRoutes(page: Page) {
 }
 
 async function chooseCreationMode(page: Page, mode: '表单创建' | '关系图创建') {
-  await page.getByRole('button', { name: '新建线路' }).click()
+  await page.getByRole('button', { name: '新建线路' }).first().click()
   const chooser = page.getByRole('dialog', { name: '选择新建线路方式' })
   await expect(chooser).toContainText('同一份业务线路数据')
   await chooser.getByRole('button', { name: new RegExp(mode) }).click()
@@ -65,7 +65,6 @@ async function createWithForm(page: Page) {
   await addFormStep(modal, 'landing', 'E2E_TEST 示例落地 EA', '198.51.100.141', '443')
   const split = modal.locator('.split-config-editor')
   await split.getByLabel('分流模式').selectOption('ai')
-  await split.getByRole('button', { name: '添加出口' }).click()
   const output = split.locator('.split-output-card').last()
   await output.getByLabel('出口名称 *').fill('E2E_TEST 香港出口A')
   await output.getByLabel('IP / 地址').fill('203.0.113.141')
@@ -205,7 +204,7 @@ test.describe.serial('v1.2.x task 4 dual route creation', () => {
   test('mobile exposes both modes and supports touch graph creation controls', async ({ page }, testInfo) => {
     test.skip(testInfo.project.name !== 'mobile-chromium', 'mobile-only')
     await authenticate(page)
-    await page.getByRole('button', { name: '新建线路' }).tap()
+    await page.getByRole('button', { name: '新建线路' }).first().tap()
     const chooser = page.getByRole('dialog', { name: '选择新建线路方式' })
     await expect(chooser.getByRole('button', { name: /表单创建/ })).toBeVisible()
     await expect(chooser.getByRole('button', { name: /关系图创建/ })).toBeVisible()

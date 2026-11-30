@@ -42,7 +42,7 @@ test.describe('v1.2.3 task 02 independent split configuration', () => {
       await expect(page.locator('.business-route-record').filter({ hasText: routeName })).toHaveCount(0)
     }
 
-    await page.getByRole('button', { name: '新建线路' }).click()
+    await page.getByRole('button', { name: '新建线路' }).first().click()
     await page.getByRole('dialog', { name: '选择新建线路方式' }).getByRole('button', { name: /表单创建/ }).click()
     let editor = page.getByRole('dialog', { name: '表单创建线路' })
     await editor.getByLabel('线路名称 *').fill(routeName)
@@ -55,7 +55,6 @@ test.describe('v1.2.3 task 02 independent split configuration', () => {
 
     const split = editor.locator('.split-config-editor')
     await split.getByLabel('分流模式').selectOption('ai')
-    await split.getByRole('button', { name: '添加出口' }).click()
     const output = split.locator('.split-output-card').last()
     await output.getByLabel('出口名称 *').fill('E2E_TEST 示例出口 A')
     await output.getByLabel('IP / 地址').fill('203.0.113.201')

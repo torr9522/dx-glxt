@@ -39,7 +39,7 @@ test.describe('v1.2.3 task 04 free route fields', () => {
       await expect(page.locator('.business-route-record').filter({ hasText: routeName })).toHaveCount(0)
     }
 
-    await page.getByRole('button', { name: '新建线路' }).click()
+    await page.getByRole('button', { name: '新建线路' }).first().click()
     await page.getByRole('dialog', { name: '选择新建线路方式' }).getByRole('button', { name: /表单创建/ }).click()
     const editor = page.getByRole('dialog', { name: '表单创建线路' })
     await editor.getByLabel('线路名称 *').fill(routeName)
@@ -70,7 +70,6 @@ test.describe('v1.2.3 task 04 free route fields', () => {
 
     const split = editor.locator('.split-config-editor')
     await split.getByLabel('分流模式').selectOption('ai')
-    await split.getByRole('button', { name: '添加出口' }).click()
     const output = split.locator('.split-output-card')
     await output.getByLabel('出口名称 *').fill('E2E_TEST 自由字段出口')
     await output.getByLabel('协议 / 转发类型').fill('GOST 多端口')

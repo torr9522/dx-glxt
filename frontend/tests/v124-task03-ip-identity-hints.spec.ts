@@ -91,7 +91,6 @@ test.describe('v1.2.4 task 03 hidden IP identity hints', () => {
     await landing.getByLabel('IP / 地址').fill(unmappedIp)
     await landing.getByRole('spinbutton', { name: '端口' }).fill('443')
     await editor.getByLabel('分流模式').selectOption('ai')
-    await editor.getByRole('button', { name: '添加出口' }).click()
     const output = editor.locator('.split-output-card')
     await output.getByLabel('出口名称 *').fill('E2E_TEST 映射出口')
     await output.getByLabel('IP / 地址').fill(mappedIp)
