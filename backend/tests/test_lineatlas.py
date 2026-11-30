@@ -18,6 +18,7 @@ from sqlalchemy.orm import Session
 
 from backend.app.database import Base, SessionLocal, engine
 from backend.app.accounting_database import AccountingBase, AccountingSessionLocal, accounting_engine
+from backend.app.accounting_migrations import run_accounting_migrations
 from backend.app.accounting_models import Merchant, Resource
 from backend.app.main import app
 from backend.app.migrations import run_migrations
@@ -1012,6 +1013,7 @@ def accounting_resource_payload(name: str, **overrides):
         "address": "203.0.113.26",
         "domain": "resource.example.test",
         "purchase_amount": "88.50",
+        "estimated_cny": "638.25",
         "currency": "USD",
         "billing_cycle": "年付",
         "purchase_date": "2026-11-01",
@@ -1023,6 +1025,57 @@ def accounting_resource_payload(name: str, **overrides):
     }
     payload.update(overrides)
     return payload
+
+
+def test_accounting_schema_v2_adds_nullable_estimated_cny_without_data_loss(tmp_path: Path):
+    database = tmp_path / "accounting-schema1.sqlite3"
+    connection = sqlite3.connect(database)
+    connection.executescript(
+        """
+        PRAGMA foreign_keys=ON;
+        CREATE TABLE accounting_schema_migrations (
+          version INTEGER PRIMARY KEY, applied_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+        );
+        INSERT INTO accounting_schema_migrations(version) VALUES (1);
+        CREATE TABLE merchants (
+          id VARCHAR(36) PRIMARY KEY, name VARCHAR(160) NOT NULL, name_key VARCHAR(160) NOT NULL,
+          created_at DATETIME NOT NULL, updated_at DATETIME NOT NULL
+        );
+        CREATE TABLE resources (
+          id VARCHAR(36) PRIMARY KEY, name VARCHAR(180) NOT NULL,
+          merchant_id VARCHAR(36) REFERENCES merchants(id) ON DELETE RESTRICT,
+          acquisition_method VARCHAR(160) NOT NULL, address VARCHAR(255) NOT NULL,
+          domain VARCHAR(255) NOT NULL, purchase_amount NUMERIC(14, 2),
+          currency VARCHAR(24) NOT NULL, billing_cycle VARCHAR(80) NOT NULL,
+          purchase_date DATE, expires_on DATE, renewal_url VARCHAR(1000) NOT NULL,
+          account VARCHAR(320) NOT NULL, password_ciphertext TEXT NOT NULL,
+          notes TEXT NOT NULL, sort_order INTEGER NOT NULL,
+          created_at DATETIME NOT NULL, updated_at DATETIME NOT NULL
+        );
+        INSERT INTO resources VALUES (
+          'resource-legacy','保留资源',NULL,'','','',36.90,'USD','年付','2026-01-02','2027-01-02',
+          '','','','保留备注',1000,CURRENT_TIMESTAMP,CURRENT_TIMESTAMP
+        );
+        """
+    )
+    connection.commit()
+    connection.close()
+
+    migration_engine = create_engine(f"sqlite:///{database}")
+    run_accounting_migrations(migration_engine)
+    run_accounting_migrations(migration_engine)
+    with migration_engine.connect() as migrated:
+        assert migrated.exec_driver_sql(
+            "SELECT MAX(version) FROM accounting_schema_migrations"
+        ).scalar_one() == 2
+        columns = {row[1] for row in migrated.exec_driver_sql("PRAGMA table_info(resources)").all()}
+        assert "estimated_cny" in columns
+        preserved = migrated.exec_driver_sql(
+            "SELECT name, purchase_amount, currency, estimated_cny, notes FROM resources WHERE id='resource-legacy'"
+        ).one()
+        assert tuple(preserved) == ("保留资源", 36.9, "USD", None, "保留备注")
+        assert migrated.exec_driver_sql("PRAGMA integrity_check").scalar_one() == "ok"
+        assert migrated.exec_driver_sql("PRAGMA foreign_key_check").all() == []
 
 
 def test_accounting_is_private_independent_and_encrypts_credentials(client: TestClient):
@@ -1037,6 +1090,7 @@ def test_accounting_is_private_independent_and_encrypts_credentials(client: Test
     assert created.status_code == 201, created.text
     resource_id = created.json()["id"]
     assert created.json()["merchant_name"] == "ExampleCloud"
+    assert created.json()["estimated_cny"] == "638.25"
     assert created.json()["has_password"] is True
     assert "password" not in created.json()
 
@@ -1047,7 +1101,55 @@ def test_accounting_is_private_independent_and_encrypts_credentials(client: Test
     assert "renewal_url" not in listed[0]
     detail = get_json(client, f"/api/accounting/resources/{resource_id}")
     assert detail["account"] == "private-account@example.test"
+    assert detail["purchase_date"] == "2026-11-01"
+    assert detail["currency"] == "USD"
+    assert detail["estimated_cny"] == "638.25"
     assert "password" not in detail
+
+    updated = client.put(
+        f"/api/accounting/resources/{resource_id}",
+        headers=headers(csrf),
+        json=accounting_resource_payload(
+            "示例资源 A", purchase_date="2026-12-02", expires_on="2027-12-03",
+            currency="HKD", estimated_cny="702.10", password="",
+        ),
+    )
+    assert updated.status_code == 200, updated.text
+    assert updated.json()["purchase_date"] == "2026-12-02"
+    assert updated.json()["expires_on"] == "2027-12-03"
+    assert updated.json()["currency"] == "HKD"
+    assert updated.json()["estimated_cny"] == "702.10"
+
+    invalid_currency = client.post(
+        "/api/accounting/resources",
+        headers=headers(csrf),
+        json=accounting_resource_payload("不支持币种", currency="AUD", password=""),
+    )
+    assert invalid_currency.status_code == 422
+    with AccountingSessionLocal() as db:
+        stored = db.get(Resource, resource_id)
+        stored.currency = "AUD"
+        db.commit()
+    preserved_legacy_currency = client.put(
+        f"/api/accounting/resources/{resource_id}",
+        headers=headers(csrf),
+        json=accounting_resource_payload("示例资源 A", currency="AUD", password=""),
+    )
+    assert preserved_legacy_currency.status_code == 200, preserved_legacy_currency.text
+    assert preserved_legacy_currency.json()["currency"] == "AUD"
+    rejected_new_legacy_currency = client.put(
+        f"/api/accounting/resources/{resource_id}",
+        headers=headers(csrf),
+        json=accounting_resource_payload("示例资源 A", currency="CAD", password=""),
+    )
+    assert rejected_new_legacy_currency.status_code == 422
+    nullable_amount = client.post(
+        "/api/accounting/resources",
+        headers=headers(csrf),
+        json=accounting_resource_payload("无预估人民币", estimated_cny=None, account="", password=""),
+    )
+    assert nullable_amount.status_code == 201, nullable_amount.text
+    assert nullable_amount.json()["estimated_cny"] is None
 
     assert client.post(f"/api/accounting/resources/{resource_id}/password/reveal").status_code == 403
     revealed = client.post(f"/api/accounting/resources/{resource_id}/password/reveal", headers=headers(csrf))
@@ -1058,7 +1160,7 @@ def test_accounting_is_private_independent_and_encrypts_credentials(client: Test
         stored = db.get(Resource, resource_id)
         assert stored.password_ciphertext
         assert "Secret-resource-password-126" not in stored.password_ciphertext
-        assert db.scalar(select(func.count()).select_from(Resource)) == 1
+        assert db.scalar(select(func.count()).select_from(Resource)) == 2
     with SessionLocal() as db:
         assert db.scalar(select(func.count()).select_from(Route)) == 0
 
@@ -1160,6 +1262,6 @@ def test_accounting_backup_restore_is_independent(client: TestClient):
     assert [item["name"] for item in get_json(client, "/api/accounting/resources")] == ["备份资源"]
     assert [item["name"] for item in get_json(client, "/api/hosts")] == ["线路库保留主机"]
     with accounting_engine.connect() as connection:
-        assert connection.exec_driver_sql("SELECT MAX(version) FROM accounting_schema_migrations").scalar_one() == 1
+        assert connection.exec_driver_sql("SELECT MAX(version) FROM accounting_schema_migrations").scalar_one() == 2
         assert connection.exec_driver_sql("PRAGMA integrity_check").scalar_one() == "ok"
         assert connection.exec_driver_sql("PRAGMA foreign_key_check").all() == []

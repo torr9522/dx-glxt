@@ -38,6 +38,7 @@ class Resource(AccountingBase, AccountingTimestampMixin):
     address: Mapped[str] = mapped_column(String(255), default="", index=True)
     domain: Mapped[str] = mapped_column(String(255), default="", index=True)
     purchase_amount: Mapped[Decimal | None] = mapped_column(Numeric(14, 2), nullable=True, default=None)
+    estimated_cny: Mapped[Decimal | None] = mapped_column(Numeric(14, 2), nullable=True, default=None)
     currency: Mapped[str] = mapped_column(String(24), default="")
     billing_cycle: Mapped[str] = mapped_column(String(80), default="")
     purchase_date: Mapped[date | None] = mapped_column(nullable=True, default=None)

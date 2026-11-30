@@ -87,6 +87,7 @@ async function openEditor(resource?: AccountingResource) {
 async function saved() {
   editorOpen.value = false
   editing.value = null
+  expandedId.value = ''
   details.value = {}
   await load()
 }

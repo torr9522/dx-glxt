@@ -38,7 +38,7 @@ async function createResource(page: Page, values: { name: string; merchant?: str
   await dialog.getByLabel('资源名称 *').fill(values.name)
   if (values.merchant) await dialog.getByLabel('商家').fill(values.merchant)
   if (values.address) await dialog.getByLabel('IP / 地址').fill(values.address)
-  if (values.expiry) await dialog.getByLabel('到期时间').fill(values.expiry)
+  if (values.expiry) await dialog.getByLabel('到期日期', { exact: true }).fill(values.expiry)
   if (values.account) await dialog.getByLabel('账号').fill(values.account)
   if (values.password) await dialog.locator('input[type="password"]').fill(values.password)
   await dialog.getByRole('button', { name: '新增资源' }).click()

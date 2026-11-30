@@ -4,6 +4,9 @@ from decimal import Decimal
 from pydantic import BaseModel, Field, field_validator
 
 
+SUPPORTED_CURRENCIES = {"CNY", "USD", "HKD", "JPY", "EUR", "GBP", "SGD"}
+
+
 def normalize_required(value: str) -> str:
     normalized = value.strip()
     if not normalized:
@@ -28,6 +31,7 @@ class ResourceInput(BaseModel):
     address: str = Field(default="", max_length=255)
     domain: str = Field(default="", max_length=255)
     purchase_amount: Decimal | None = Field(default=None, ge=0, max_digits=14, decimal_places=2)
+    estimated_cny: Decimal | None = Field(default=None, ge=0, max_digits=14, decimal_places=2)
     currency: str = Field(default="", max_length=24)
     billing_cycle: str = Field(default="", max_length=80)
     purchase_date: date | None = None
@@ -50,3 +54,8 @@ class ResourceInput(BaseModel):
     @classmethod
     def normalize_text(cls, value: str) -> str:
         return value.strip()
+
+    @field_validator("currency")
+    @classmethod
+    def normalize_currency(cls, value: str) -> str:
+        return value.strip().upper()

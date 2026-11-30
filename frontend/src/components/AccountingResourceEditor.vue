@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { reactive, ref } from 'vue'
-import { Eye, EyeOff } from 'lucide-vue-next'
+import { computed, reactive, ref } from 'vue'
+import { CalendarDays, Eye, EyeOff } from 'lucide-vue-next'
 import { post, put } from '../api'
 import type { AccountingMerchant, AccountingResource } from '../types'
 
@@ -9,6 +9,13 @@ const emit = defineEmits<{ saved: [resource: AccountingResource]; cancel: [] }>(
 const saving = ref(false)
 const error = ref('')
 const showPassword = ref(false)
+const purchaseDatePicker = ref<HTMLInputElement | null>(null)
+const expiryDatePicker = ref<HTMLInputElement | null>(null)
+const supportedCurrencies = ['CNY', 'USD', 'HKD', 'JPY', 'EUR', 'GBP', 'SGD'] as const
+const legacyCurrency = computed(() => {
+  const value = props.resource?.currency || ''
+  return value && !supportedCurrencies.includes(value as typeof supportedCurrencies[number]) ? value : ''
+})
 
 const form = reactive({
   name: props.resource?.name || '',
@@ -17,6 +24,7 @@ const form = reactive({
   address: props.resource?.address || '',
   domain: props.resource?.domain || '',
   purchase_amount: props.resource?.purchase_amount || '',
+  estimated_cny: props.resource?.estimated_cny || '',
   currency: props.resource?.currency || '',
   billing_cycle: props.resource?.billing_cycle || '',
   purchase_date: props.resource?.purchase_date || '',
@@ -28,9 +36,29 @@ const form = reactive({
   notes: props.resource?.notes || '',
 })
 
+function validIsoDate(value: string) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false
+  const [year, month, day] = value.split('-').map(Number)
+  if (year < 1000 || month < 1 || month > 12 || day < 1) return false
+  return day <= new Date(Date.UTC(year, month, 0)).getUTCDate()
+}
+
+function openDatePicker(picker: HTMLInputElement | null) {
+  if (!picker) return
+  if (typeof picker.showPicker === 'function') picker.showPicker()
+  else picker.click()
+}
+
+function applyPickedDate(field: 'purchase_date' | 'expires_on', event: Event) {
+  form[field] = (event.target as HTMLInputElement).value
+}
+
 async function save() {
   error.value = ''
   if (!form.name.trim()) { error.value = '请填写资源名称'; return }
+  if (form.purchase_date && !validIsoDate(form.purchase_date)) { error.value = '购买日期必须是有效的 YYYY-MM-DD 日期'; return }
+  if (form.expires_on && !validIsoDate(form.expires_on)) { error.value = '到期日期必须是有效的 YYYY-MM-DD 日期'; return }
+  if (form.currency && !supportedCurrencies.includes(form.currency as typeof supportedCurrencies[number]) && form.currency !== legacyCurrency.value) { error.value = '货币必须从固定选项中选择'; return }
   saving.value = true
   const payload = {
     ...form,
@@ -38,6 +66,7 @@ async function save() {
     merchant_id: null,
     merchant_name: form.merchant_name.trim(),
     purchase_amount: form.purchase_amount === '' ? null : form.purchase_amount,
+    estimated_cny: form.estimated_cny === '' ? null : form.estimated_cny,
     purchase_date: form.purchase_date || null,
     expires_on: form.expires_on || null,
   }
@@ -70,10 +99,11 @@ async function save() {
       <header><strong>购买与到期</strong><span>未记录的字段可以留空</span></header>
       <div class="form-grid">
         <label><span>购买金额</span><input v-model="form.purchase_amount" type="number" min="0" step="0.01" placeholder="可选" /></label>
-        <label><span>货币</span><input v-model="form.currency" maxlength="24" placeholder="例如：USD、CNY" /></label>
+        <label><span>货币</span><select v-model="form.currency"><option value="">未记录</option><option v-if="legacyCurrency" :value="legacyCurrency">旧值：{{ legacyCurrency }}（兼容保留）</option><option v-for="currency in supportedCurrencies" :key="currency" :value="currency">{{ currency }}</option></select></label>
+        <label><span>预估人民币</span><input v-model="form.estimated_cny" type="number" min="0" step="0.01" placeholder="例如：268.00" /></label>
         <label><span>付款周期</span><input v-model="form.billing_cycle" list="accounting-cycle-suggestions" maxlength="80" placeholder="月付、年付、一次性或自定义" /></label>
-        <label><span>购买日期</span><input v-model="form.purchase_date" type="date" /></label>
-        <label><span>到期时间</span><input v-model="form.expires_on" type="date" /></label>
+        <div class="date-form-field"><label for="accounting-purchase-date">购买日期</label><div class="date-entry"><input id="accounting-purchase-date" v-model="form.purchase_date" type="text" inputmode="numeric" maxlength="10" placeholder="YYYY-MM-DD" autocomplete="off" /><button type="button" aria-label="选择购买日期" title="选择购买日期" @click="openDatePicker(purchaseDatePicker)"><CalendarDays :size="17" /></button><input ref="purchaseDatePicker" class="native-date-picker" type="date" tabindex="-1" aria-hidden="true" :value="form.purchase_date" @input="applyPickedDate('purchase_date', $event)" /></div></div>
+        <div class="date-form-field"><label for="accounting-expiry-date">到期日期</label><div class="date-entry"><input id="accounting-expiry-date" v-model="form.expires_on" type="text" inputmode="numeric" maxlength="10" placeholder="YYYY-MM-DD" autocomplete="off" /><button type="button" aria-label="选择到期日期" title="选择到期日期" @click="openDatePicker(expiryDatePicker)"><CalendarDays :size="17" /></button><input ref="expiryDatePicker" class="native-date-picker" type="date" tabindex="-1" aria-hidden="true" :value="form.expires_on" @input="applyPickedDate('expires_on', $event)" /></div></div>
         <label><span>续费网站</span><input v-model="form.renewal_url" type="url" maxlength="1000" placeholder="https://…" /></label>
       </div>
     </section>

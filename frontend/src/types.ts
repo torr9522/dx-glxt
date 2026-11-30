@@ -169,6 +169,7 @@ export interface AccountingResource {
   address: string
   domain: string
   purchase_amount: string | null
+  estimated_cny: string | null
   currency: string
   billing_cycle: string
   purchase_date: string | null

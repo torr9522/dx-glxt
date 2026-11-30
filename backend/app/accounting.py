@@ -10,7 +10,7 @@ from sqlalchemy.orm import Session, joinedload
 from .accounting_backup import create_accounting_backup, list_accounting_backups, restore_accounting_backup
 from .accounting_database import get_accounting_db
 from .accounting_models import Merchant, Resource
-from .accounting_schemas import MerchantInput, ResourceInput
+from .accounting_schemas import SUPPORTED_CURRENCIES, MerchantInput, ResourceInput
 from .auth import get_current_session, require_csrf
 from .credential_crypto import CredentialDecryptionError, decrypt_password, encrypt_password
 from .models import LoginSession
@@ -63,6 +63,7 @@ def resource_json(item: Resource, *, detail: bool = False) -> dict:
         "address": item.address,
         "domain": item.domain,
         "purchase_amount": amount_json(item.purchase_amount),
+        "estimated_cny": amount_json(item.estimated_cny),
         "currency": item.currency,
         "billing_cycle": item.billing_cycle,
         "purchase_date": item.purchase_date,
@@ -111,6 +112,11 @@ def resolve_merchant(db: Session, merchant_id: str | None, merchant_name: str) -
 
 def resource_values(payload: ResourceInput) -> dict:
     return payload.model_dump(exclude={"merchant_id", "merchant_name", "password", "clear_password"})
+
+
+def validate_currency(currency: str, *, legacy_currency: str = "") -> None:
+    if currency and currency not in SUPPORTED_CURRENCIES and currency != legacy_currency:
+        raise HTTPException(status_code=422, detail="货币必须从固定选项中选择")
 
 
 def commit_or_conflict(db: Session, message: str) -> None:
@@ -189,6 +195,7 @@ def get_resource(item_id: str, _session: LoginSession = Depends(get_current_sess
 
 @router.post("/resources", status_code=201)
 def create_resource(payload: ResourceInput, _session: LoginSession = Depends(require_csrf), db: Session = Depends(get_accounting_db)):
+    validate_currency(payload.currency)
     merchant = resolve_merchant(db, payload.merchant_id, payload.merchant_name)
     maximum = db.scalar(select(func.max(Resource.sort_order))) or 0
     item = Resource(**resource_values(payload), merchant_id=merchant.id if merchant else None, sort_order=maximum + SORT_STEP)
@@ -202,6 +209,7 @@ def create_resource(payload: ResourceInput, _session: LoginSession = Depends(req
 @router.put("/resources/{item_id}")
 def update_resource(item_id: str, payload: ResourceInput, _session: LoginSession = Depends(require_csrf), db: Session = Depends(get_accounting_db)):
     item = load_resource(db, item_id)
+    validate_currency(payload.currency, legacy_currency=item.currency)
     merchant = resolve_merchant(db, payload.merchant_id, payload.merchant_name)
     for key, value in resource_values(payload).items():
         setattr(item, key, value)
