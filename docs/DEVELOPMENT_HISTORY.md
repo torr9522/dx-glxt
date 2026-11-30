@@ -1,0 +1,101 @@
+# Development history
+
+本历史来自 Git Commit、Annotated Tag、源码和 v1.2.6 本地交付报告。无法由证据确认的动机或日期会明确标注。Commit ID 为首次公开前脱敏重写后的公开历史 ID。
+
+## v1.0 baseline — 关系管理起点
+
+- 问题/原设计：初始 LineAtlas 以 Panel、Host、Endpoint、Connection、Route、Person、Assignment 关系为中心。
+- 方案：建立可运行基线、认证、关系搜索、路径与图形查看。
+- Commit：`e986f40`；Tag：`baseline/v1.0.0`。
+- 限制：仓库没有 `release/v1.0.0`；更早发布过程未能从现有证据确认。
+
+## v1.1.0 — 搜索、导航、管理和品牌
+
+1. `8bdc363` / `feature/001-assignment-partial-search`：Assignment 备注进入搜索，端口支持前缀匹配。
+2. `1b75bc1` / `feature/002-optional-fields-wizard-api`：可选 IX、schema 2、JSON 往返和事务线路向导。
+3. `6b21fc5` / `feature/003-search-navigation-graph`：URL 搜索状态、历史导航、节点检查和图恢复控制。
+4. `042301a` / `feature/004-management-workflow`：明确加载/失败状态、安全表单和保存前审阅。
+5. `779c221` / `feature/005-dx-glxt-light-theme`：从历史品牌转为 DX-GLXT 白底浅蓝视觉。
+
+`release/v1.1.0` 指向 `85afbbe`。QA Tag 记录了隔离桌面/手机回归，但 QA Tag 不属于公开功能/正式 Tag 发布集合。
+
+## v1.1.0-patch1 — 使用者搜索上下文
+
+- 问题：使用者/Assignment 搜索未充分展示直接分配端点的上下文。
+- 方案：`c2f78e1` / `feature/006-person-search-context` 扩展直接上下文并默认展开相关线路。
+- 正式节点：`2d1a00f` / `release/v1.1.0-patch1`。
+
+## v1.2.0 — 自由画布停止与业务线路中心化
+
+- 曾尝试：`161b90d` / `feature/007-v120-canvas-data-model` 引入自由画布/卡片模型。
+- 决策：下一提交 `003987b` 明确 Revert。自由画布没有进入正式版本；原因的完整产品讨论未能从 Git 单独确认，最终源码显示主线改为业务线路中心化。
+- 数据方案：`96451d6` / `feature/008-v120-line-centric-data` 增加 Route 业务字段、有序 RouteStep、RoutePerson 和兼容迁移。
+- UI 方案：`c6d9968` / `feature/009-v120-route-workspace` 让线路总览成为主工作区，提供按线路/按使用者、展开编辑、全局搜索和按需 Cytoscape 图。
+- 测试：当时 Tag 证据记录 23 个后端测试及桌面/手机回归。
+- 正式节点：`2a78eec` / `release/v1.2.0`，schema 3。
+- 取舍：保留旧 Connection/Assignment/API/JSON 兼容，不强制合并全局资产。
+
+## v1.2.1 — 首页、图编辑和入口收敛
+
+- `99db283` / feature 010：清理首页残留搜索状态并改善线路可读性。
+- `dd1812d` / feature 011：关系图内联编辑、替换和顺序控制。
+- `ed74ac6` / feature 012：移除不可达搜索组件和重复旧向导 UI，明确页面入口。
+- `823ca9a` / feature 013：表单与关系图两种线路创建入口。
+- `748f4ed` / fix 014：更新节点后保留手动拖动布局。
+- Tag：`release/v1.2.1` 指向 `67716ef`；Tag 日期为 2026-11-26。历史 Tag 消息提到当时生产部署受主机存储恢复影响；更多细节不在公开证据中推断。
+
+## v1.2.2 — 请求生命周期和关系图直接编辑
+
+- 问题：启动/API 失败可能长时间无反馈，旧响应可能覆盖新状态；图中修改需绕行完整编辑器。
+- `03a65f8` / feature 015：有界请求生命周期、超时/取消与错误展示。
+- `c15166f` / feature 016：关系图检查器直接编辑节点字段。
+- 正式节点：`e9a8cb5` / `release/v1.2.2`。
+
+## v1.2.3 — 完整线路编辑模型成熟
+
+- `715e89c` / feature 017：完整线路编辑在独立弹窗中进行。
+- `8d303a5` / feature 018：基础链路和分流出口分表/分区，出口可归属落地并支持多个。
+- `f669f38` / feature 019：统一关系图标签并简化检查器。
+- `5862d3c` / feature 020：节点字段自由填写，协议/转发类型、传输、来源面板和用户备注分离。
+- `196ef9f` / feature 021：使用 `sort_order` 固定添加顺序，编辑不重排。
+- 正式节点：`c48c69a` / `release/v1.2.3`。
+
+## v1.2.4 — 端口引用清理与 IP 身份
+
+- `93b45d4` / feature 022：移除全局 Endpoint 引用选择器，避免录入前理解复杂资产结构；后端兼容保留。
+- `1f7defd` / feature 023：独立 IPIdentity 表和 CRUD。
+- `f0990a6` / feature 024：卡片/图中的隐藏式 IP 服务器名称提示，且不污染搜索和节点 label。
+- `7e21db4` / fix 025、`e51854f` / fix 026：手机 Tooltip 关闭、图焦点和触摸保持修复。
+- 正式节点：`e51854f` / `release/v1.2.4`，线路 schema 7。
+
+## v1.2.5 — 关系图浅蓝视觉
+
+- 问题：关系图多色节点与网站白底浅蓝主题不统一。
+- 方案：`fd6d7d2` / feature 027 统一默认、Hover、选中、边和箭头色；不改变 Cytoscape 布局/交互。
+- 正式节点：`44ece9b` / `release/v1.2.5`。
+
+## v1.2.6 — 可读性、分流草稿与独立记账
+
+### IP 识别视觉
+
+- `8a9e9d8` / feature 028。
+- 局部增大标题、IP、服务器名称、行高和触摸目标；不改全站字体或数据。
+
+### AI/全流量分流自动展开
+
+- `0c1fdbb` / feature 029。
+- 选择模式后立即创建纯前端空草稿；已有出口不重复；完全空草稿保存时过滤；多出口和无损模式切换保留。
+
+### 独立记账系统
+
+- `add3239` / feature 030。
+- 分组导航和通用 ViewToggle；Merchant/Resource；按服务器/按商家；资源搜索、CRUD、到期提醒。
+- 新建独立 accounting.db schema 1、Engine/Session/迁移/备份；没有线路外键。
+- 密码使用 Fernet；列表和搜索不返回密码，只有 CSRF 保护的主动 reveal。
+- 当时完整报告记录 43 个后端测试、桌面/手机触摸 PASS、双库 integrity/FK PASS；真实 iOS Safari NOT TESTED。
+
+正式节点：`167795c` / `release/v1.2.6`。首次公开前的私人历史中该同义提交 ID 为 `b3e42d83b04d644881074d9902f5d1276fdeee67`；因清除生产信息而重写为公开 ID，功能与 Tag 语义不变。
+
+## First public publication
+
+首次公开发布在 v1.2.6 之后增加知识库、CI 和历史脱敏，不改变 v1.2.6 运行逻辑。原始私有历史通过离线 Bundle 保存；公开历史删除私人原型并用 TEST-NET/虚构值替换真实环境信息。公开仓库状态以 `CURRENT_BASELINE.md` 为准。

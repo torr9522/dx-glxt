@@ -1,0 +1,47 @@
+name: Bug report
+description: Report a reproducible DX-GLXT defect without private environment data
+title: "[Bug]: "
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: Do not include real IPs, domains, topology, credentials, databases, Cookies, Sessions, logs or screenshots containing private data.
+  - type: input
+    id: version
+    attributes:
+      label: Version or Commit
+      placeholder: v1.2.6 or a public Commit ID
+    validations:
+      required: true
+  - type: textarea
+    id: behavior
+    attributes:
+      label: Actual behavior
+      description: Use fictional or TEST-NET examples only.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected behavior
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: Reproduction steps
+    validations:
+      required: true
+  - type: dropdown
+    id: surface
+    attributes:
+      label: Area
+      options:
+        - Line system
+        - Accounting system
+        - Authentication/security
+        - Backup/restore
+        - Installation/deployment documentation
+        - Other
+    validations:
+      required: true

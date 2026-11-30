@@ -1,0 +1,61 @@
+# Accounting system
+
+The accounting system is a lightweight server-resource ledger, not an order, invoice, payment or automatic renewal platform.
+
+## Business model
+
+One Resource equals one independently acquired resource. It has its own amount, cycle, dates, account, password, renewal URL and notes. Editing one resource never changes another resource from the same Merchant.
+
+Merchant and acquisition method are separate. For example, a fictional Merchant can be `ExampleCloud` while acquisition method is `forum transfer`.
+
+## Merchant
+
+- Free-form name, normalized with trim+casefold for uniqueness.
+- Create in Merchant manager or directly from Resource editor.
+- Rename updates grouped display without moving Resource order.
+- A referenced Merchant cannot be deleted; reassign or unlink Resources first.
+- Resources without Merchant appear in `未指定商家`.
+
+## Resource fields
+
+Required: name.
+
+Optional: Merchant, acquisition method, IP/address, domain, purchase amount, currency, billing cycle, purchase date, expiry date, renewal URL, account, password and notes. Billing cycle UI provides common choices but the model allows custom text.
+
+Notes only store user text; structured values are not auto-appended.
+
+## Views and search
+
+- By server: each Resource is an independent row in fixed creation order.
+- By Merchant: stable Merchant groups, Resources inside each group retain creation order.
+- Both views use the same API data and shared `ViewToggle` UI.
+
+Search covers name, Merchant, acquisition method, address, domain, account, renewal URL and notes. Password is deliberately excluded.
+
+## Due dates
+
+Natural dates are interpreted in `Asia/Shanghai`:
+
+- before today: expired;
+- today: today;
+- 1–7 days ahead, inclusive: within seven days;
+- 8+ days: future;
+- empty: unrecorded and excluded from due totals.
+
+Overview alerts link back to the corresponding Resource.
+
+## Password lifecycle
+
+The editor hides password input by default. Saving a non-empty password encrypts it with Fernet; an empty edit preserves existing ciphertext unless `clear_password` is true. Lists expose only `has_password`. A user must trigger the CSRF-protected reveal endpoint to view/copy plaintext.
+
+No password appears in search, normal detail API, logs or Console. The database and Fernet key must be backed up and restored together.
+
+## Data and backup isolation
+
+Accounting uses `accounting.db`, `AccountingSessionLocal`, schema 1 and its own migration table. It has no Route/Host/Endpoint/IPIdentity reference. Its backup API only accepts `accounting-db-*.sqlite3`; line backup/restore cannot overwrite it.
+
+Initial installation creates no Merchant or Resource and never copies line data. DEMO accounting data exists only in isolated tests.
+
+## Deliberately out of scope
+
+No external billing API, panel sync, invoice/payment ledger, email/SMS/push reminder, automatic renewal/payment or complex financial analytics.

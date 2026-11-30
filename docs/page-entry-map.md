@@ -2,7 +2,7 @@
 
 Updated: 2026-11-24
 
-DX-GLXT has three authenticated top-level pages. Dialogs and expanded rows stay inside their owning page; there is no standalone editor route.
+DX-GLXT has four authenticated top-level pages. Dialogs and expanded rows stay inside their owning page; there is no standalone editor route.
 
 ## `/routes` - 线路总览
 
@@ -32,7 +32,22 @@ The old `建立线路` wizard was removed from this page because it duplicated t
 
 Entry: desktop sidebar or mobile bottom navigation `备份恢复`.
 
-Purpose: create server snapshots, export/import JSON and restore a selected snapshot. No unrelated route editor opens from this page.
+Purpose: manage two clearly separated areas: line JSON/snapshots and accounting SQLite backups. Restoring either system never overwrites the other database. No unrelated route editor opens from this page.
+
+## `/accounting` - 资源总览
+
+Entry: desktop grouped sidebar `记账系统 / 资源总览` or mobile bottom navigation `记账`.
+
+- `按服务器 / 按商家` uses the shared `ViewToggle` component and one Resource dataset.
+- `新增资源` and row edit actions open a dedicated modal.
+- Merchant management is a dedicated modal; referenced merchants cannot be deleted.
+- Due alerts focus and expand the matching resource.
+
+## Grouped navigation
+
+- `线路系统` owns `/routes` and `/manage` and can collapse on desktop.
+- `记账系统` owns `/accounting` and can collapse on desktop.
+- `/backup` remains a global entry outside both systems.
 
 ## Redirects and removed UI
 

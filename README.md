@@ -1,56 +1,103 @@
-# DX-GLXT v1.2
+# DX-GLXT
 
-DX-GLXT 是私人业务线路记录库，历史名称为 LineAtlas。它只保存用户或用户安排的 AI 手工录入的数据，不连接转发面板、订阅、代理核心或外部节点 API。
+DX-GLXT 是一个私人线路与服务器资源管理系统。线路系统用于手工记录业务线路、基础链路、分流出口、使用者和 IP 身份信息；记账系统用于独立管理服务器资源、商家、费用、账号和到期提醒。
 
-## 产品模型
+所有业务信息均由用户手工维护。项目不连接转发面板、订阅、代理核心或外部节点 API，不自动同步外部数据，也不控制代理运行。
 
-- 首页默认展示全部业务线路，一行代表一条独立业务记录。
-- 相同物理路径可以建立多条线路，分别保存使用者、到期时间、状态、标签和备注。
-- 首页支持按线路和按使用者两种视图，两种视图读取同一份 Route 数据。
-- 点击线路后按顺序展开完整链路；普通修改直接在展开区域完成。
-- 线路步骤可以引用已有 Host/Endpoint，也可以只记录当前已知的名称、IP、域名或端口。
-- 全局搜索覆盖线路、使用者、节点、端口、IP、域名、面板、协议、标签、别名、备注和自定义补充信息。
-- Cytoscape.js 仅用于按需打开的辅助关系图，不是录入线路的前置条件。
+当前稳定版本为 **v1.2.6**。运行目录、环境变量和部分兼容接口仍使用历史名称 `lineatlas`。
 
-## 架构
+## 核心能力
 
-- Vue 3 + TypeScript + Vue Router 前端。
-- Cytoscape.js + dagre 辅助关系图。
-- FastAPI + SQLAlchemy 后端。
-- SQLite schema 3，启用外键约束和 WAL。
-- Argon2id 密码哈希、服务端不透明会话、HttpOnly/Secure/SameSite Cookie、CSRF 校验。
-- Caddy HTTPS 反向代理，应用只监听本机地址。
+- 一条记录代表一条独立业务线路；相同路径可有多条不同业务记录。
+- 按线路 / 按使用者查看同一份线路数据，支持全局搜索和固定添加顺序。
+- 有序基础链路与分流出口分开存储；AI 分流和全流量分流均支持多出口。
+- Cytoscape.js 关系图用于辅助查看和直接编辑，不是录入前置条件。
+- 独立 IP 识别库提供隐藏式 Tooltip，不改变线路搜索或节点文本。
+- 一条记账记录代表一个独立购买资源；支持按服务器 / 按商家查看。
+- 资源 CRUD、到期提醒、搜索和 Fernet 加密的凭据保存。
+- 线路与记账使用不同 SQLite 文件、Engine、Session、迁移和备份恢复流程。
 
-运行层为兼容现有部署继续保留 `lineatlas` 目录、环境变量、systemd 服务名称和 `lineatlas.v1` JSON 格式；这些兼容标识不代表产品品牌。
+## 技术栈
 
-## 数据兼容
+- 前端：Vue 3、TypeScript、Vite、Vue Router、Cytoscape.js、Playwright。
+- 后端：FastAPI、SQLAlchemy 2、Pydantic 2、SQLite、cryptography/Fernet。
+- 认证：Argon2id 密码哈希、不透明服务端会话、HttpOnly Cookie、CSRF Token。
+- 运行：Caddy、systemd、SQLite Backup API、定时备份。
 
-schema 3 保留 `Panel`、`Host`、`Endpoint`、`Connection`、`Route`、`RouteConnection`、`Person` 和 `Assignment`。新增：
+## 架构边界
 
-- Route 业务字段：到期时间、标签、来源、分流模式和自定义补充信息。
-- `route_steps`：线路内有序步骤，可选引用全局资产。
-- `route_people`：线路与使用者的多对多展示关系。
+```text
+Vue SPA ── /api ── FastAPI
+                     ├── lineatlas.db   线路、认证、IP 识别（schema 7）
+                     └── accounting.db  商家、资源、加密凭据（schema 1）
+```
 
-旧 RouteConnection 和 Assignment 会在迁移时回填新结构，不删除旧表，不自动合并资产。完整回滚说明见 `docs/v1.2-rollback.md`。
+两个业务系统共用登录和界面外壳，但业务数据没有跨库外键。`Resource` 不引用线路、节点或 IP 识别记录。
 
-## 本地开发
+## 快速开始
 
 ```bash
 python3 -m venv .venv
 .venv/bin/pip install -r backend/requirements-dev.txt
-cd frontend && npm install && npm run build
-cd ../backend
-LINEATLAS_COOKIE_SECURE=false ../.venv/bin/uvicorn app.main:app --host 127.0.0.1 --port 8765
+npm --prefix frontend ci
+
+LINEATLAS_DATA_DIR="$PWD/.local-data" \
+LINEATLAS_COOKIE_SECURE=false \
+.venv/bin/uvicorn backend.app.main:app --host 127.0.0.1 --port 8765
 ```
 
-首次打开网站时创建管理员。正式空库默认不载入演示数据。
+另开终端运行前端开发服务器：
 
-## 测试
+```bash
+npm --prefix frontend run dev -- --host 127.0.0.1
+```
+
+首次打开应用时创建管理员。开发环境会在 `LINEATLAS_DATA_DIR` 下创建两个空数据库和记账密钥；不要把它们提交到 Git。
+
+完整说明见 [开发指南](docs/DEVELOPMENT_GUIDE.md) 和 [安装指南](docs/INSTALLATION.md)。
+
+## 验证
 
 ```bash
 .venv/bin/pytest -q backend/tests
-cd frontend && npm run build
-DX_GLXT_BASE_URL=http://127.0.0.1:8765 npx playwright test tests/v120-line-centric.spec.ts
+npm --prefix frontend run build
 ```
 
-真实 iOS Safari 需要实际设备，Chromium 移动仿真不能替代该项验收。
+浏览器测试需要先启动隔离后端，再按 [测试指南](docs/TESTING.md) 设置 `DX_GLXT_BASE_URL`。API 测试不能替代桌面和手机触摸验收。
+
+## 文档导航
+
+- [当前交接基线](docs/CURRENT_BASELINE.md)
+- [技能树](docs/SKILL_TREE.md)
+- [系统架构](docs/ARCHITECTURE.md)
+- [数据模型](docs/DATA_MODEL.md)
+- [API 参考](docs/API_REFERENCE.md)
+- [设计决策](docs/DESIGN_DECISIONS.md)
+- [开发历史](docs/DEVELOPMENT_HISTORY.md)
+- [开发、安装与测试](docs/DEVELOPMENT_GUIDE.md)
+- [部署、升级与回滚](docs/DEPLOYMENT.md)
+- [双数据库备份恢复](docs/BACKUP_RESTORE.md)
+- [安全边界](docs/SECURITY.md)
+- [版本规则](docs/VERSIONING.md)
+- [版本变更](CHANGELOG.md)
+
+新接手者应先阅读本文件、[AGENTS.md](AGENTS.md)、`CURRENT_BASELINE`、`ARCHITECTURE`、`SKILL_TREE`、`DESIGN_DECISIONS` 和 `DEVELOPMENT_HISTORY`。
+
+## 版本与 Tag
+
+- 正式版本：`release/vX.Y.Z`。
+- 独立功能：`feature/NNN-*`；修复使用 `fix/NNN-*`。
+- Tag 必须是 Annotated Tag，历史 Tag 不移动、不覆盖。
+- 一个独立功能对应一个 Commit 和一个 Annotated Tag；发布前执行完整回归。
+
+详见 [版本规则](docs/VERSIONING.md)。
+
+## 安全与隐私
+
+公开仓库不包含生产域名、服务器地址、真实线路、数据库、密钥、Cookie、Session、浏览器状态或原始验收证据。示例仅使用 `example.invalid` 与 RFC 5737 TEST-NET 地址。
+
+请勿在 Issue 中提交真实配置、拓扑或凭据。安全问题处理方式见 [SECURITY.md](SECURITY.md)。
+
+## 许可证状态
+
+当前仓库**尚未选择正式开源许可证**。公开可浏览源码不等于授予复制、修改、再分发或商用许可。第三方依赖仍分别受其自身许可证约束。

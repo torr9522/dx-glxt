@@ -27,6 +27,10 @@ node_modules/
 frontend/dist/
 frontend/test-results/
 frontend/playwright-report/
+playwright-report/
+test-results/
+storage-state.json
+auth.json
 dist/
 build/
 *.tsbuildinfo
@@ -54,6 +58,8 @@ evidence/
 *.mp4
 *.zip
 *.trace
+*.har
+*.bundle
 
 # Editor and operating-system files
 .DS_Store

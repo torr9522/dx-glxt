@@ -1,0 +1,80 @@
+# Testing
+
+## Automated backend
+
+```bash
+.venv/bin/pytest -q backend/tests
+```
+
+`backend/tests/test_lineatlas.py` covers authentication/CSRF, search, migrations, business routes, split outputs, IPIdentity, JSON compatibility, accounting CRUD, merchant delete protection, due-date boundaries, Fernet storage/reveal, database isolation and backup/restore.
+
+The v1.2.6 formal delivery report recorded **43 PASS** and one third-party Starlette/anyio deprecation warning. The first-publication verification result is updated in `CURRENT_BASELINE.md`; do not infer a new pass until the command has actually run.
+
+## Frontend type check and production build
+
+```bash
+npm --prefix frontend run build
+```
+
+This runs `vue-tsc -b && vite build`. Vite's existing large single-bundle warning is a performance warning, not a build failure; it must still be reported.
+
+## Browser tests
+
+Playwright configuration is `frontend/playwright.config.ts`. Specs are split by historical feature so a change can run the smallest relevant set before full regression.
+
+Key suites:
+
+- `v120-line-centric`: list/person view, editing and migration-era workflows.
+- `v12x-task2-graph-edit`: graph editing and layout.
+- `v123-task02-split-config`: base/split separation.
+- `v124-task02/03`: IP library and hidden Tooltip.
+- `v125-graph-light-blue`: graph palette.
+- `v126-task01/02/03`: IP visual, split auto draft and accounting.
+
+Use a fresh temporary `LINEATLAS_DATA_DIR`, a test-only administrator and TEST-NET fixture values. Never point destructive specs at production. Save screenshots/Trace outside the public Git tree or under ignored `evidence/`.
+
+## Manual release acceptance
+
+Automation does not replace human inspection. Validate:
+
+- Desktop Chromium 1440×900.
+- Mobile Chromium 390×844 with `isMobile=true`, `hasTouch=true`.
+- Login, navigation, route/person views, search, editors, relation graph and Tooltip.
+- AI/full split auto-expansion, multiple outputs, cancel and save/reopen.
+- IP library readability and touch targets.
+- Accounting server/merchant views, CRUD, search, due states and password reveal/hide.
+- Separate line/accounting backup and restore.
+
+Real iOS Safari requires a physical device. If unavailable, write `NOT TESTED`; Chromium emulation is not equivalent.
+
+## Database checks
+
+For each database independently:
+
+```sql
+PRAGMA integrity_check;
+PRAGMA foreign_key_check;
+```
+
+Expected values are `ok` and zero rows. Also confirm the line and accounting paths differ, schema versions are 7 and 1, and test identifiers have zero residue.
+
+## Compatibility and migration
+
+- Initialize both databases from empty.
+- Upgrade a copy from the previous line schema.
+- Export/import current `lineatlas.v1` JSON and legacy fixture where relevant.
+- Verify fixed route order and all optional fields.
+- Restore each SQLite backup only to its matching database.
+- Verify a restored accounting ciphertext can be decrypted with the recovery key.
+
+## Security checks
+
+- Gitleaks current tree and full Git history.
+- Known-production-value scan using an approved local list.
+- No database/key/env/browser state in `git ls-files`.
+- Password absent from list/detail/search/log/Console and ciphertext absent from API.
+- CSRF required for every mutation and reveal.
+
+## Reporting
+
+Record the exact command, environment, pass/fail/skip counts, warnings, artifacts and cleanup. Do not turn SKIP, PARTIAL or a script error into PASS without a successful rerun and explanation.

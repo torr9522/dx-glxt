@@ -1,0 +1,129 @@
+# Architecture
+
+## System view
+
+```mermaid
+flowchart LR
+    B[Browser: Vue 3 SPA] -->|HTTPS /api| C[Caddy]
+    C --> F[FastAPI]
+    F --> A[Authentication and CSRF]
+    F --> L[Line system]
+    F --> R[Accounting system]
+    L --> LD[(lineatlas.db\nschema 7)]
+    R --> AD[(accounting.db\nschema 1)]
+    R --> K[Fernet key file]
+    T[systemd backup timer] --> SB[SQLite Backup API]
+    SB --> LD
+    SB --> AD
+    SB --> K
+```
+
+`frontend/dist` 由 FastAPI 在构建存在时挂载；开发期可由 Vite 独立提供页面。Caddy 终止 TLS 并反向代理到只监听本机的 Uvicorn。示例部署域名使用 `dx-glxt.example.com`。
+
+## Frontend
+
+`frontend/src/main.ts` 创建 Vue 应用；`router.ts` 定义 `/routes`、`/manage`、`/accounting`、`/backup`，根路径和未知路径回到线路总览。`App.vue` 负责认证门、桌面分组侧栏和手机导航。
+
+主要容器：
+
+- `RouteOverview.vue`：线路列表、搜索、按线路/按使用者和编辑器/关系图入口。
+- `BusinessRouteEditor.vue`：有序基础步骤、分流模式、纯前端出口草稿、多出口与保存校验。
+- `BusinessRouteGraph.vue`：Cytoscape 关系图、布局保持、节点检查和字段编辑。
+- `DataManager.vue`：兼容资产、使用者、分配和 IP 识别 CRUD。
+- `AccountingOverview.vue`：资源统计、提醒、搜索、按服务器/按商家和商家管理。
+- `BackupView.vue`：线路 JSON/快照与独立记账 SQLite 备份区域。
+- `ViewToggle.vue`：两个系统共用的视图切换 UI，不持有业务数据。
+
+`frontend/src/api.ts` 统一请求、CSRF Header、超时和 AbortSignal。请求竞态由调用侧用序列号/取消保护，避免旧响应覆盖新页面状态。
+
+## Backend
+
+`backend/app/main.py` 创建 FastAPI、执行两个迁移、注册安全 Header 和路由。线路 CRUD 的兼容 API 留在 `main.py`；业务线路聚合 API 在 `business_routes.py`；记账 API 在 `accounting.py`。
+
+```mermaid
+sequenceDiagram
+    participant UI as Vue UI
+    participant API as FastAPI
+    participant Auth as LoginSession
+    participant DB as SQLite Session
+    UI->>API: Request + HttpOnly session cookie
+    API->>Auth: hash token and load session
+    Auth-->>API: user + csrf_token
+    opt mutating request
+      UI->>API: X-CSRF-Token
+      API->>Auth: constant-time CSRF compare
+    end
+    API->>DB: SQLAlchemy transaction
+    DB-->>API: model/result
+    API-->>UI: JSON or explicit HTTP error
+```
+
+读取 API 需要有效 Session；新增、修改、删除、恢复和密码 reveal 还需要 CSRF。公开 API 只有 health、setup/login 以及 SPA 静态入口。
+
+## Authentication
+
+管理员密码使用 `pwdlib` 推荐的 Argon2id 哈希。浏览器只持有随机原始 Session Token；数据库保存 SHA-256 token hash、CSRF token 和到期时间。Cookie 为 HttpOnly、SameSite=Strict，生产要求 Secure。登录失败按来源地址在进程内做 15 分钟/8 次限制。
+
+## Database isolation
+
+```mermaid
+flowchart TB
+    BR[Business routes API] --> LS[Line SessionLocal]
+    MG[Management/IP API] --> LS
+    AU[Users and sessions] --> LS
+    AC[Accounting API] --> AS[AccountingSessionLocal]
+    LS --> LDB[(lineatlas.db)]
+    AS --> ADB[(accounting.db)]
+```
+
+两个 Engine 均为 SQLite 开启 foreign keys 与 WAL。它们没有 SQLAlchemy relationship、外键或自动同步。管理员认证位于线路库；记账路由复用认证依赖，但业务查询使用独立记账 Session。
+
+## Line and split data flow
+
+`BusinessRouteInput` 携带线路字段、`steps`、`split_outputs` 和人员。保存时在单个线路事务中校验可选 Host/Endpoint/Panel 引用，重建该 Route 的有序步骤、分流出口和人员关联。基础链路与出口是不同表；出口通过 `landing_position` 指向当前线路内的落地步骤位置。
+
+选择分流模式且没有出口时，前端立即插入一个空草稿。保存前完全空白草稿被过滤；填写任一业务字段但缺少名称会阻止保存。模式切换不删除草稿或已有出口。
+
+## Relationship graph
+
+关系图数据来自已加载的业务线路对象。前端把基础步骤和分流出口转换为 Cytoscape nodes/edges，Dagre 负责初始布局。用户拖动后的坐标保存在组件状态；字段更新后的快照合并不会强制重新布局。IP 识别映射由独立 API 加载，只用于 Hover/触摸 Tooltip，不写入节点 label。
+
+## IP identity flow
+
+`IpIdentityInput` 用 Python `ipaddress` 规范化 IPv4/IPv6；`ip_address` 唯一。前端按规范化地址建立 Map，线路卡片和关系图只在交互时显示服务器名称。服务器名称不自动进入线路数据，搜索接口明确排除该隐藏名称。
+
+## Accounting and credential flow
+
+```mermaid
+sequenceDiagram
+    participant UI
+    participant API as Accounting API
+    participant F as Fernet
+    participant DB as accounting.db
+    UI->>API: Save resource + optional password
+    API->>F: encrypt(password)
+    F-->>API: authenticated ciphertext
+    API->>DB: store ciphertext only
+    UI->>API: POST password/reveal + CSRF
+    API->>DB: load ciphertext
+    API->>F: decrypt
+    F-->>API: plaintext for this response only
+    API-->>UI: plaintext; UI hides by default
+```
+
+列表和普通详情不返回明文或密文，只返回 `has_password`。主动 reveal 才解密。搜索不匹配密码。日期以 `Asia/Shanghai` 的自然日计算，今天和未来 1–7 天属于提醒边界，过去日期为已过期。
+
+## Backup and restore
+
+线路页面支持 `lineatlas.v1` JSON 导出/导入和线路快照。记账页面使用独立 SQLite 在线备份；恢复前先创建同库回滚备份。定时脚本分别对两个数据库调用 `sqlite3.Connection.backup`，随后检查 `integrity_check` 与 `foreign_key_check`。Fernet 活动密钥与恢复副本必须一致。
+
+恢复流程禁止跨库：线路备份不能写到记账库，记账备份不能写到线路库。记账库恢复还必须恢复与密文匹配的密钥。
+
+## Runtime
+
+- `deploy/lineatlas.service`：受限 systemd 服务用户、只读系统目录、仅数据目录可写。
+- `deploy/Caddyfile`：TLS 入口、安全 Header 和本机反向代理示例。
+- `deploy/lineatlas-backup.timer`：每日触发双数据库在线备份。
+- `/api/health`：进程与版本健康检查。
+
+部署、升级和回滚详见对应文档；公开模板不代表任何真实生产地址。

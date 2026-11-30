@@ -1,0 +1,5 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Security vulnerability
+    url: https://github.com/torr9522/dx-glxt/security/advisories/new
+    about: Use private vulnerability reporting; never disclose sensitive details in a public issue.

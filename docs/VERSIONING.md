@@ -1,0 +1,42 @@
+# Versioning and Git rules
+
+## Current line
+
+- 应用版本：v1.2.6。
+- 正式 Tag：`release/v1.2.6`。
+- 线路 schema：7；记账 schema：1。
+
+## Commits
+
+一个独立功能/修复只包含相关源码、测试和文档，使用清晰的 Conventional Commit 风格。不要把多个可独立回滚的任务混入同一 Commit。
+
+## Annotated Tags
+
+- 功能：`feature/NNN-description`。
+- 修复：`fix/NNN-description`。
+- 正式：`release/vX.Y.Z`。
+- QA：历史存在 `qa/*`，用于记录一次验收而不是功能发布。
+- Baseline：历史存在 `baseline/*`，不等同正式 release。
+
+所有发布 Tag 必须用 `git tag -a` 创建，并用 `git cat-file -t` 验证结果为 `tag`。编号读取真实 Tag 列表后递增，不猜测、不复用。历史 Tag 不移动、覆盖或删除。
+
+## Release candidates
+
+当前 Git 历史没有可确认的统一 RC Tag 规则，因此不要编造。若引入 RC，应先记录命名、晋级和撤销规则。
+
+## Release process
+
+1. 独立功能 Commit + Annotated Tag。
+2. 后端、类型检查、生产构建、迁移/完整性和隔离浏览器测试。
+3. 统一真实浏览器回归和数据残留检查。
+4. 更新 VERSION/前端版本/健康响应等元数据并创建 release Commit。
+5. 创建 `release/vX.Y.Z` Annotated Tag。
+6. 部署前备份，部署后健康与真人验收。
+
+## Rollback
+
+代码回滚以发布 Commit/Tag 和同时间点数据备份为一组。加法兼容 schema 可优先切回旧代码；只有明确接受丢弃备份时间之后写入时才回灌数据库。记账库与 Fernet 密钥必须成对恢复。
+
+## Public history note
+
+首次公开前为去除真实生产信息重写了本项目历史。Tag 名称、注释和拓扑保留，但 Commit/Tag object ID 改变。原始私有 `release/v1.2.6` Commit `b3e42d83...` 映射为公开脱敏 Commit `167795cb...`。映射与 Bundle 只离线保存，不在仓库中发布。
