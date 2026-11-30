@@ -1,18 +1,19 @@
 # Current baseline
 
-Updated: 2026-11-30 (Asia/Shanghai)
+Updated: 2026-12-01 (Asia/Shanghai)
 
 ## Version and Git
 
-- Application version: v1.2.7.
-- Formal Annotated Tag: `release/v1.2.7`.
-- Feature Commits: `4fc98c3` (accounting resource form) and `94ee339` (global typography).
-- Feature Tags: `feature/032-v127-accounting-resource-form` and `feature/033-v127-typography-system`.
+- Application version: v1.2.8.
+- Formal Annotated Tag: `release/v1.2.8`.
+- Current Feature Commit: `feed9ee` (fixed-rate automatic CNY estimates).
+- Current Feature Tag: `feature/034-v128-accounting-fixed-rates`.
+- Previous v1.2.7 Feature Tags: `feature/032-v127-accounting-resource-form` and `feature/033-v127-typography-system`.
 - Previous v1.2.6 public release Commit: `720e30ee73ae077c1cc291405dabd1f2da50f0c7`.
 - Local branch: `main`.
 - Public repository: `https://github.com/torr9522/dx-glxt`.
 - Visibility / default branch: Public / `main`.
-- Release Commit is the Commit annotated by `release/v1.2.7`; resolve it with `git rev-list -n 1 release/v1.2.7` after checkout.
+- Release Commit is the Commit annotated by `release/v1.2.8`; resolve it with `git rev-list -n 1 release/v1.2.8` after checkout.
 - Remote branches: only `main`.
 - Only `main` is a publishable branch; feature and release markers are Annotated Tags, not remote branches.
 
@@ -21,7 +22,7 @@ The Commit ID changed because first-publication history cleanup replaced product
 ## Database
 
 - Line database: independent `lineatlas.db`, schema 7.
-- Accounting database: independent `accounting.db`, schema 2.
+- Accounting database: independent `accounting.db`, schema 3.
 - Accounting key: separate Fernet key file and recovery copy.
 - No cross-database foreign keys or automatic synchronization.
 
@@ -33,7 +34,7 @@ The Commit ID changed because first-publication history cleanup replaced product
 - IP identity CRUD and hidden desktop/touch Tooltip.
 - Grouped navigation and independent accounting Resource/Merchant system.
 - Server/Merchant views, search, CRUD, due alerts and authenticated password reveal.
-- Typed or calendar-selected purchase/expiry dates, fixed common currencies with legacy-value preservation and optional estimated CNY.
+- Typed or calendar-selected purchase/expiry dates, seven fixed currencies and automatic fixed-rate estimated CNY.
 - Global Typography tokens for navigation, tables, forms, dialogs, auxiliary text and graph labels.
 - Separate database migrations and backup/restore.
 
@@ -41,15 +42,15 @@ The Commit ID changed because first-publication history cleanup replaced product
 
 Vue SPA → Caddy HTTPS → loopback Uvicorn/FastAPI → two SQLite databases. systemd manages application and daily backup timer. Public docs intentionally omit all actual production addresses and data.
 
-## Verified v1.2.7 local release status
+## Verified v1.2.8 local release status
 
 The isolated local release checks recorded:
 
-- Backend: 44 PASS.
+- Backend: 45 PASS.
 - Frontend type check / production build: PASS (existing large bundle warning).
 - Desktop Chromium 1440×900: PASS.
 - Mobile touch Chromium 390×844: PASS.
-- Line schema 7 and accounting schema 2 integrity checks: ok; foreign key violations: 0.
+- Line schema 7 and accounting schema 3 integrity checks: ok; foreign key violations: 0.
 - Test residue: 0.
 - Real iOS Safari: NOT TESTED.
 

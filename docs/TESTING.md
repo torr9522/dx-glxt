@@ -8,7 +8,7 @@
 
 `backend/tests/test_lineatlas.py` covers authentication/CSRF, search, migrations, business routes, split outputs, IPIdentity, JSON compatibility, accounting CRUD, merchant delete protection, due-date boundaries, Fernet storage/reveal, database isolation and backup/restore.
 
-The v1.2.7 local release regression recorded **44 PASS** and one third-party Starlette/anyio deprecation warning. Deployment and real HTTPS results remain separate release gates and must not be inferred from this command.
+The v1.2.8 local release regression recorded **45 PASS** and one third-party Starlette/anyio deprecation warning. Deployment and real HTTPS results remain separate release gates and must not be inferred from this command.
 
 ## Frontend type check and production build
 
