@@ -10,6 +10,7 @@ from sqlalchemy.orm import Session, joinedload
 from .accounting_backup import create_accounting_backup, list_accounting_backups, restore_accounting_backup
 from .accounting_database import get_accounting_db
 from .accounting_models import Merchant, Resource
+from .accounting_rates import estimate_cny
 from .accounting_schemas import SUPPORTED_CURRENCIES, MerchantInput, ResourceInput
 from .auth import get_current_session, require_csrf
 from .credential_crypto import CredentialDecryptionError, decrypt_password, encrypt_password
@@ -111,11 +112,13 @@ def resolve_merchant(db: Session, merchant_id: str | None, merchant_name: str) -
 
 
 def resource_values(payload: ResourceInput) -> dict:
-    return payload.model_dump(exclude={"merchant_id", "merchant_name", "password", "clear_password"})
+    values = payload.model_dump(exclude={"merchant_id", "merchant_name", "password", "clear_password"})
+    values["estimated_cny"] = estimate_cny(payload.purchase_amount, payload.currency)
+    return values
 
 
-def validate_currency(currency: str, *, legacy_currency: str = "") -> None:
-    if currency and currency not in SUPPORTED_CURRENCIES and currency != legacy_currency:
+def validate_currency(currency: str) -> None:
+    if currency and currency not in SUPPORTED_CURRENCIES:
         raise HTTPException(status_code=422, detail="货币必须从固定选项中选择")
 
 
@@ -209,7 +212,7 @@ def create_resource(payload: ResourceInput, _session: LoginSession = Depends(req
 @router.put("/resources/{item_id}")
 def update_resource(item_id: str, payload: ResourceInput, _session: LoginSession = Depends(require_csrf), db: Session = Depends(get_accounting_db)):
     item = load_resource(db, item_id)
-    validate_currency(payload.currency, legacy_currency=item.currency)
+    validate_currency(payload.currency)
     merchant = resolve_merchant(db, payload.merchant_id, payload.merchant_name)
     for key, value in resource_values(payload).items():
         setattr(item, key, value)

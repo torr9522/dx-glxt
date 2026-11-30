@@ -30,7 +30,7 @@ Key suites:
 - `v124-task02/03`: IP library and hidden Tooltip.
 - `v125-graph-light-blue`: graph palette.
 - `v126-task01/02/03`: IP visual, split auto draft and accounting.
-- `v127-accounting-resource-form`: typed/picked dates, currency compatibility, estimated CNY and schema 2.
+- `v127-accounting-resource-form`: typed/picked dates, fixed currency selection, automatic estimated CNY and schema 3.
 - `v127-typography`: full-site visible-font audit and matching desktop/mobile screenshots.
 
 Use a fresh temporary `LINEATLAS_DATA_DIR`, a test-only administrator and TEST-NET fixture values. Never point destructive specs at production. Save screenshots/Trace outside the public Git tree or under ignored `evidence/`.

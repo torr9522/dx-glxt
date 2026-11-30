@@ -439,6 +439,18 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   font-variant-numeric: tabular-nums;
 }
 
+.estimated-cny-field input[readonly] {
+  color: #244765;
+  background: #f4f8fc;
+  font-weight: 600;
+}
+
+.estimated-cny-field small {
+  color: #65758a;
+  font-size: var(--font-help);
+  line-height: 1.45;
+}
+
 @media (max-width: 700px) {
   .view-header h1 {
     font-size: 24px;

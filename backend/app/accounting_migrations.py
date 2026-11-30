@@ -1,10 +1,13 @@
+from decimal import Decimal
+
 from sqlalchemy import Engine
 
 from .accounting_database import AccountingBase
+from .accounting_rates import FIXED_CNY_RATES, estimate_cny
 from . import accounting_models  # noqa: F401
 
 
-ACCOUNTING_SCHEMA_VERSION = 2
+ACCOUNTING_SCHEMA_VERSION = 3
 
 
 def run_accounting_migrations(engine: Engine) -> None:
@@ -28,6 +31,23 @@ def run_accounting_migrations(engine: Engine) -> None:
             connection.exec_driver_sql(
                 "ALTER TABLE resources ADD COLUMN estimated_cny NUMERIC(14, 2)"
             )
+        schema_three_applied = connection.exec_driver_sql(
+            "SELECT COUNT(*) FROM accounting_schema_migrations WHERE version = 3"
+        ).scalar_one()
+        if not schema_three_applied:
+            resources = connection.exec_driver_sql(
+                "SELECT id, purchase_amount, currency FROM resources"
+            ).all()
+            for resource_id, purchase_amount, currency in resources:
+                normalized = (currency or "").strip().upper()
+                if normalized and normalized not in FIXED_CNY_RATES:
+                    normalized = "USD"
+                amount = Decimal(str(purchase_amount)) if purchase_amount is not None else None
+                estimated = estimate_cny(amount, normalized)
+                connection.exec_driver_sql(
+                    "UPDATE resources SET currency = ?, estimated_cny = ? WHERE id = ?",
+                    (normalized, format(estimated, ".2f") if estimated is not None else None, resource_id),
+                )
         connection.exec_driver_sql(
             "INSERT OR IGNORE INTO accounting_schema_migrations(version) VALUES (?)",
             (ACCOUNTING_SCHEMA_VERSION,),

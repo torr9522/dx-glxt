@@ -30,7 +30,7 @@ DX-GLXT 是一个私人线路与服务器资源管理系统。线路系统用于
 ```text
 Vue SPA ── /api ── FastAPI
                      ├── lineatlas.db   线路、认证、IP 识别（schema 7）
-                     └── accounting.db  商家、资源、加密凭据（schema 2）
+                     └── accounting.db  商家、资源、加密凭据（schema 3）
 ```
 
 两个业务系统共用登录和界面外壳，但业务数据没有跨库外键。`Resource` 不引用线路、节点或 IP 识别记录。

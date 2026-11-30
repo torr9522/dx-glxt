@@ -1,10 +1,13 @@
 from datetime import date
 from decimal import Decimal
 
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 
-SUPPORTED_CURRENCIES = {"CNY", "USD", "HKD", "JPY", "EUR", "GBP", "SGD"}
+from .accounting_rates import FIXED_CNY_RATES
+
+
+SUPPORTED_CURRENCIES = set(FIXED_CNY_RATES)
 
 
 def normalize_required(value: str) -> str:
@@ -24,6 +27,8 @@ class MerchantInput(BaseModel):
 
 
 class ResourceInput(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
     name: str = Field(min_length=1, max_length=180)
     merchant_id: str | None = None
     merchant_name: str = Field(default="", max_length=160)
@@ -31,7 +36,6 @@ class ResourceInput(BaseModel):
     address: str = Field(default="", max_length=255)
     domain: str = Field(default="", max_length=255)
     purchase_amount: Decimal | None = Field(default=None, ge=0, max_digits=14, decimal_places=2)
-    estimated_cny: Decimal | None = Field(default=None, ge=0, max_digits=14, decimal_places=2)
     currency: str = Field(default="", max_length=24)
     billing_cycle: str = Field(default="", max_length=80)
     purchase_date: date | None = None

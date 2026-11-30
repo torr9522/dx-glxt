@@ -24,7 +24,9 @@ Optional: Merchant, acquisition method, IP/address, domain, purchase amount, est
 
 Purchase and expiry dates use `YYYY-MM-DD`. The editor exposes a text field for direct typing plus an adjacent native calendar trigger; frontend and backend both reject impossible dates. Currency is selected from CNY, USD, HKD, JPY, EUR, GBP and SGD. A legacy non-standard value can remain unchanged on an existing Resource, but it cannot be assigned to a new record or changed to another unsupported value.
 
-`estimated_cny` is a nullable two-decimal amount entered by the user. It is stored independently from `purchase_amount` and `currency`; the application does not fetch rates, calculate conversions or overwrite it.
+`estimated_cny` is a nullable two-decimal stored estimate calculated from `purchase_amount` and the selected currency. The editor updates it immediately and the backend recalculates it authoritatively when saving. Rates are fixed application constants: CNY 1.0000, USD 6.7000, HKD 0.8494, JPY 0.0417, EUR 7.2472, GBP 8.6803 and SGD 5.1505 CNY per unit. The non-USD values were derived once from the European Central Bank reference rates dated 2026-11-30; no runtime exchange-rate API is used.
+
+Accounting schema 3 normalizes any stored nonstandard currency to USD and recalculates estimates once. Blank currencies remain blank. New and updated records only accept the seven supported currencies (or an empty value).
 
 Notes only store user text; structured values are not auto-appended.
 
@@ -56,7 +58,7 @@ No password appears in search, normal detail API, logs or Console. The database 
 
 ## Data and backup isolation
 
-Accounting uses `accounting.db`, `AccountingSessionLocal`, schema 2 and its own migration table. It has no Route/Host/Endpoint/IPIdentity reference. Its backup API only accepts `accounting-db-*.sqlite3`; line backup/restore cannot overwrite it.
+Accounting uses `accounting.db`, `AccountingSessionLocal`, schema 3 and its own migration table. It has no Route/Host/Endpoint/IPIdentity reference. Its backup API only accepts `accounting-db-*.sqlite3`; line backup/restore cannot overwrite it.
 
 Initial installation creates no Merchant or Resource and never copies line data. DEMO accounting data exists only in isolated tests.
 

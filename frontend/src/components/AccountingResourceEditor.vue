@@ -2,6 +2,7 @@
 import { computed, reactive, ref } from 'vue'
 import { CalendarDays, Eye, EyeOff } from 'lucide-vue-next'
 import { post, put } from '../api'
+import { estimateCny, fixedCnyRates, supportedCurrencies, type SupportedCurrency } from '../accountingRates'
 import type { AccountingMerchant, AccountingResource } from '../types'
 
 const props = defineProps<{ resource?: AccountingResource | null; merchants: AccountingMerchant[] }>()
@@ -11,11 +12,9 @@ const error = ref('')
 const showPassword = ref(false)
 const purchaseDatePicker = ref<HTMLInputElement | null>(null)
 const expiryDatePicker = ref<HTMLInputElement | null>(null)
-const supportedCurrencies = ['CNY', 'USD', 'HKD', 'JPY', 'EUR', 'GBP', 'SGD'] as const
-const legacyCurrency = computed(() => {
-  const value = props.resource?.currency || ''
-  return value && !supportedCurrencies.includes(value as typeof supportedCurrencies[number]) ? value : ''
-})
+const initialCurrency = supportedCurrencies.includes(props.resource?.currency as SupportedCurrency)
+  ? props.resource?.currency || ''
+  : props.resource?.currency ? 'USD' : ''
 
 const form = reactive({
   name: props.resource?.name || '',
@@ -24,8 +23,7 @@ const form = reactive({
   address: props.resource?.address || '',
   domain: props.resource?.domain || '',
   purchase_amount: props.resource?.purchase_amount || '',
-  estimated_cny: props.resource?.estimated_cny || '',
-  currency: props.resource?.currency || '',
+  currency: initialCurrency,
   billing_cycle: props.resource?.billing_cycle || '',
   purchase_date: props.resource?.purchase_date || '',
   expires_on: props.resource?.expires_on || '',
@@ -35,6 +33,10 @@ const form = reactive({
   clear_password: false,
   notes: props.resource?.notes || '',
 })
+const estimatedCny = computed(() => estimateCny(form.purchase_amount, form.currency))
+const selectedRate = computed(() => form.currency in fixedCnyRates
+  ? fixedCnyRates[form.currency as SupportedCurrency].toFixed(4)
+  : '')
 
 function validIsoDate(value: string) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false
@@ -58,7 +60,7 @@ async function save() {
   if (!form.name.trim()) { error.value = '请填写资源名称'; return }
   if (form.purchase_date && !validIsoDate(form.purchase_date)) { error.value = '购买日期必须是有效的 YYYY-MM-DD 日期'; return }
   if (form.expires_on && !validIsoDate(form.expires_on)) { error.value = '到期日期必须是有效的 YYYY-MM-DD 日期'; return }
-  if (form.currency && !supportedCurrencies.includes(form.currency as typeof supportedCurrencies[number]) && form.currency !== legacyCurrency.value) { error.value = '货币必须从固定选项中选择'; return }
+  if (form.currency && !supportedCurrencies.includes(form.currency as SupportedCurrency)) { error.value = '货币必须从固定选项中选择'; return }
   saving.value = true
   const payload = {
     ...form,
@@ -66,7 +68,6 @@ async function save() {
     merchant_id: null,
     merchant_name: form.merchant_name.trim(),
     purchase_amount: form.purchase_amount === '' ? null : form.purchase_amount,
-    estimated_cny: form.estimated_cny === '' ? null : form.estimated_cny,
     purchase_date: form.purchase_date || null,
     expires_on: form.expires_on || null,
   }
@@ -99,8 +100,8 @@ async function save() {
       <header><strong>购买与到期</strong><span>未记录的字段可以留空</span></header>
       <div class="form-grid">
         <label><span>购买金额</span><input v-model="form.purchase_amount" type="number" min="0" step="0.01" placeholder="可选" /></label>
-        <label><span>货币</span><select v-model="form.currency"><option value="">未记录</option><option v-if="legacyCurrency" :value="legacyCurrency">旧值：{{ legacyCurrency }}（兼容保留）</option><option v-for="currency in supportedCurrencies" :key="currency" :value="currency">{{ currency }}</option></select></label>
-        <label><span>预估人民币</span><input v-model="form.estimated_cny" type="number" min="0" step="0.01" placeholder="例如：268.00" /></label>
+        <label><span>货币</span><select v-model="form.currency"><option value="">未记录</option><option v-for="currency in supportedCurrencies" :key="currency" :value="currency">{{ currency }}</option></select></label>
+        <label class="estimated-cny-field"><span>预估人民币</span><input :value="estimatedCny" readonly inputmode="decimal" placeholder="输入金额并选择货币后自动计算" /><small v-if="selectedRate">固定汇率：1 {{ form.currency }} = {{ selectedRate }} CNY</small></label>
         <label><span>付款周期</span><input v-model="form.billing_cycle" list="accounting-cycle-suggestions" maxlength="80" placeholder="月付、年付、一次性或自定义" /></label>
         <div class="date-form-field"><label for="accounting-purchase-date">购买日期</label><div class="date-entry"><input id="accounting-purchase-date" v-model="form.purchase_date" type="text" inputmode="numeric" maxlength="10" placeholder="YYYY-MM-DD" autocomplete="off" /><button type="button" aria-label="选择购买日期" title="选择购买日期" @click="openDatePicker(purchaseDatePicker)"><CalendarDays :size="17" /></button><input ref="purchaseDatePicker" class="native-date-picker" type="date" tabindex="-1" aria-hidden="true" :value="form.purchase_date" @input="applyPickedDate('purchase_date', $event)" /></div></div>
         <div class="date-form-field"><label for="accounting-expiry-date">到期日期</label><div class="date-entry"><input id="accounting-expiry-date" v-model="form.expires_on" type="text" inputmode="numeric" maxlength="10" placeholder="YYYY-MM-DD" autocomplete="off" /><button type="button" aria-label="选择到期日期" title="选择到期日期" @click="openDatePicker(expiryDatePicker)"><CalendarDays :size="17" /></button><input ref="expiryDatePicker" class="native-date-picker" type="date" tabindex="-1" aria-hidden="true" :value="form.expires_on" @input="applyPickedDate('expires_on', $event)" /></div></div>

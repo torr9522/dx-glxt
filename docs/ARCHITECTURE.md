@@ -10,7 +10,7 @@ flowchart LR
     F --> L[Line system]
     F --> R[Accounting system]
     L --> LD[(lineatlas.db\nschema 7)]
-    R --> AD[(accounting.db\nschema 2)]
+    R --> AD[(accounting.db\nschema 3)]
     R --> K[Fernet key file]
     T[systemd backup timer] --> SB[SQLite Backup API]
     SB --> LD

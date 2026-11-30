@@ -34,7 +34,7 @@ async function openAccounting(page: Page, mobile: boolean) {
 }
 
 test.describe('accounting resource form dates, currency and estimated CNY', () => {
-  test('supports typed and picked dates with fixed currency and editable estimated CNY', async ({ page }, testInfo) => {
+  test('supports typed and picked dates with fixed currency and automatic estimated CNY', async ({ page }, testInfo) => {
     const mobile = testInfo.project.name === 'mobile-chromium'
     const suffix = mobile ? 'mobile' : 'desktop'
     const name = `E2E_TEST 记账表单 ${suffix}`
@@ -54,7 +54,9 @@ test.describe('accounting resource form dates, currency and estimated CNY', () =
     await expect(currency.locator('option')).toHaveText(['未记录', 'CNY', 'USD', 'HKD', 'JPY', 'EUR', 'GBP', 'SGD'])
     await currency.selectOption('USD')
     await dialog.getByLabel('购买金额').fill('36.90')
-    await dialog.getByLabel('预估人民币').fill('268.00')
+    await expect(dialog.getByLabel('预估人民币')).toHaveValue('247.23')
+    await expect(dialog.getByLabel('预估人民币')).toHaveAttribute('readonly', '')
+    await expect(dialog.getByText('固定汇率：1 USD = 6.7000 CNY')).toBeVisible()
     await dialog.getByLabel('购买日期', { exact: true }).fill('2026-11-03')
     await dialog.getByLabel('到期日期', { exact: true }).fill('2027-11-03')
 
@@ -81,7 +83,7 @@ test.describe('accounting resource form dates, currency and estimated CNY', () =
     await expect(record).toBeVisible()
     await record.locator('.accounting-resource-summary').click()
     await expect(record.getByText('36.90 USD')).toBeVisible()
-    await expect(record.getByText('268.00 CNY')).toBeVisible()
+    await expect(record.getByText('247.23 CNY')).toBeVisible()
     await expect(record.locator('.resource-detail-grid')).toContainText('2026-11-03')
     await expect(record.locator('.resource-detail-grid')).toContainText('2027-12-04')
 
@@ -90,19 +92,20 @@ test.describe('accounting resource form dates, currency and estimated CNY', () =
     await expect(dialog.getByLabel('购买日期', { exact: true })).toHaveValue('2026-11-03')
     await expect(dialog.getByLabel('到期日期', { exact: true })).toHaveValue('2027-12-04')
     await expect(dialog.getByLabel('货币')).toHaveValue('USD')
-    await expect(dialog.getByLabel('预估人民币')).toHaveValue('268.00')
+    await expect(dialog.getByLabel('预估人民币')).toHaveValue('247.23')
     await dialog.getByLabel('资源名称 *').fill(updatedName)
     await dialog.getByLabel('购买日期', { exact: true }).fill('2026-12-05')
     await dialog.getByLabel('到期日期', { exact: true }).fill('2028-01-06')
     await dialog.getByLabel('货币').selectOption('HKD')
-    await dialog.getByLabel('预估人民币').fill('301.25')
+    await expect(dialog.getByLabel('预估人民币')).toHaveValue('31.34')
+    await expect(dialog.getByText('固定汇率：1 HKD = 0.8494 CNY')).toBeVisible()
     await dialog.getByRole('button', { name: '保存修改' }).click()
     await expect(dialog).toHaveCount(0)
 
     record = page.locator('.accounting-resource-record').filter({ hasText: updatedName }).first()
     await record.locator('.accounting-resource-summary').click()
     await expect(record.getByText('36.90 HKD')).toBeVisible()
-    await expect(record.getByText('301.25 CNY')).toBeVisible()
+    await expect(record.getByText('31.34 CNY')).toBeVisible()
     await expect(record.locator('.resource-detail-grid')).toContainText('2026-12-05')
     await expect(record.locator('.resource-detail-grid')).toContainText('2028-01-06')
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true)

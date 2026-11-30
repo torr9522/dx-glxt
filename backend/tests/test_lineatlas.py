@@ -2,6 +2,7 @@ import os
 import sqlite3
 import shutil
 from datetime import date, timedelta
+from decimal import Decimal
 from pathlib import Path
 
 TEST_DIR = Path("/tmp/lineatlas-pytest")
@@ -20,6 +21,7 @@ from backend.app.database import Base, SessionLocal, engine
 from backend.app.accounting_database import AccountingBase, AccountingSessionLocal, accounting_engine
 from backend.app.accounting_migrations import run_accounting_migrations
 from backend.app.accounting_models import Merchant, Resource
+from backend.app.accounting_rates import estimate_cny
 from backend.app.main import app
 from backend.app.migrations import run_migrations
 from backend.app.models import Assignment, Connection, Endpoint, Host, Route, RoutePerson, RouteStep
@@ -1013,7 +1015,6 @@ def accounting_resource_payload(name: str, **overrides):
         "address": "203.0.113.26",
         "domain": "resource.example.test",
         "purchase_amount": "88.50",
-        "estimated_cny": "638.25",
         "currency": "USD",
         "billing_cycle": "年付",
         "purchase_date": "2026-11-01",
@@ -1027,7 +1028,7 @@ def accounting_resource_payload(name: str, **overrides):
     return payload
 
 
-def test_accounting_schema_v2_adds_nullable_estimated_cny_without_data_loss(tmp_path: Path):
+def test_accounting_schema_v3_normalizes_currency_and_calculates_estimated_cny(tmp_path: Path):
     database = tmp_path / "accounting-schema1.sqlite3"
     connection = sqlite3.connect(database)
     connection.executescript(
@@ -1053,7 +1054,7 @@ def test_accounting_schema_v2_adds_nullable_estimated_cny_without_data_loss(tmp_
           created_at DATETIME NOT NULL, updated_at DATETIME NOT NULL
         );
         INSERT INTO resources VALUES (
-          'resource-legacy','保留资源',NULL,'','','',36.90,'USD','年付','2026-01-02','2027-01-02',
+          'resource-legacy','保留资源',NULL,'','','',36.90,'AUD','年付','2026-01-02','2027-01-02',
           '','','','保留备注',1000,CURRENT_TIMESTAMP,CURRENT_TIMESTAMP
         );
         """
@@ -1067,15 +1068,33 @@ def test_accounting_schema_v2_adds_nullable_estimated_cny_without_data_loss(tmp_
     with migration_engine.connect() as migrated:
         assert migrated.exec_driver_sql(
             "SELECT MAX(version) FROM accounting_schema_migrations"
-        ).scalar_one() == 2
+        ).scalar_one() == 3
         columns = {row[1] for row in migrated.exec_driver_sql("PRAGMA table_info(resources)").all()}
         assert "estimated_cny" in columns
         preserved = migrated.exec_driver_sql(
             "SELECT name, purchase_amount, currency, estimated_cny, notes FROM resources WHERE id='resource-legacy'"
         ).one()
-        assert tuple(preserved) == ("保留资源", 36.9, "USD", None, "保留备注")
+        assert tuple(preserved) == ("保留资源", 36.9, "USD", 247.23, "保留备注")
         assert migrated.exec_driver_sql("PRAGMA integrity_check").scalar_one() == "ok"
         assert migrated.exec_driver_sql("PRAGMA foreign_key_check").all() == []
+
+
+def test_fixed_currency_rates_round_to_two_decimal_cny():
+    expected = {
+        "CNY": "10.00",
+        "USD": "67.00",
+        "HKD": "8.49",
+        "JPY": "0.42",
+        "EUR": "72.47",
+        "GBP": "86.80",
+        "SGD": "51.51",
+    }
+    assert {
+        currency: format(estimate_cny(Decimal("10.00"), currency), ".2f")
+        for currency in expected
+    } == expected
+    assert estimate_cny(None, "USD") is None
+    assert estimate_cny(Decimal("10.00"), "") is None
 
 
 def test_accounting_is_private_independent_and_encrypts_credentials(client: TestClient):
@@ -1090,7 +1109,7 @@ def test_accounting_is_private_independent_and_encrypts_credentials(client: Test
     assert created.status_code == 201, created.text
     resource_id = created.json()["id"]
     assert created.json()["merchant_name"] == "ExampleCloud"
-    assert created.json()["estimated_cny"] == "638.25"
+    assert created.json()["estimated_cny"] == "592.95"
     assert created.json()["has_password"] is True
     assert "password" not in created.json()
 
@@ -1103,7 +1122,7 @@ def test_accounting_is_private_independent_and_encrypts_credentials(client: Test
     assert detail["account"] == "private-account@example.test"
     assert detail["purchase_date"] == "2026-11-01"
     assert detail["currency"] == "USD"
-    assert detail["estimated_cny"] == "638.25"
+    assert detail["estimated_cny"] == "592.95"
     assert "password" not in detail
 
     updated = client.put(
@@ -1111,14 +1130,14 @@ def test_accounting_is_private_independent_and_encrypts_credentials(client: Test
         headers=headers(csrf),
         json=accounting_resource_payload(
             "示例资源 A", purchase_date="2026-12-02", expires_on="2027-12-03",
-            currency="HKD", estimated_cny="702.10", password="",
+            currency="HKD", password="",
         ),
     )
     assert updated.status_code == 200, updated.text
     assert updated.json()["purchase_date"] == "2026-12-02"
     assert updated.json()["expires_on"] == "2027-12-03"
     assert updated.json()["currency"] == "HKD"
-    assert updated.json()["estimated_cny"] == "702.10"
+    assert updated.json()["estimated_cny"] == "75.17"
 
     invalid_currency = client.post(
         "/api/accounting/resources",
@@ -1126,30 +1145,31 @@ def test_accounting_is_private_independent_and_encrypts_credentials(client: Test
         json=accounting_resource_payload("不支持币种", currency="AUD", password=""),
     )
     assert invalid_currency.status_code == 422
-    with AccountingSessionLocal() as db:
-        stored = db.get(Resource, resource_id)
-        stored.currency = "AUD"
-        db.commit()
-    preserved_legacy_currency = client.put(
+    manual_estimate = accounting_resource_payload("禁止手填预估人民币", password="")
+    manual_estimate["estimated_cny"] = "999999.99"
+    rejected_manual_estimate = client.post(
+        "/api/accounting/resources", headers=headers(csrf), json=manual_estimate,
+    )
+    assert rejected_manual_estimate.status_code == 422
+    rejected_legacy_currency = client.put(
         f"/api/accounting/resources/{resource_id}",
         headers=headers(csrf),
         json=accounting_resource_payload("示例资源 A", currency="AUD", password=""),
     )
-    assert preserved_legacy_currency.status_code == 200, preserved_legacy_currency.text
-    assert preserved_legacy_currency.json()["currency"] == "AUD"
+    assert rejected_legacy_currency.status_code == 422
     rejected_new_legacy_currency = client.put(
         f"/api/accounting/resources/{resource_id}",
         headers=headers(csrf),
         json=accounting_resource_payload("示例资源 A", currency="CAD", password=""),
     )
     assert rejected_new_legacy_currency.status_code == 422
-    nullable_amount = client.post(
+    amount_without_estimate = client.post(
         "/api/accounting/resources",
         headers=headers(csrf),
-        json=accounting_resource_payload("无预估人民币", estimated_cny=None, account="", password=""),
+        json=accounting_resource_payload("无购买金额", purchase_amount=None, account="", password=""),
     )
-    assert nullable_amount.status_code == 201, nullable_amount.text
-    assert nullable_amount.json()["estimated_cny"] is None
+    assert amount_without_estimate.status_code == 201, amount_without_estimate.text
+    assert amount_without_estimate.json()["estimated_cny"] is None
 
     assert client.post(f"/api/accounting/resources/{resource_id}/password/reveal").status_code == 403
     revealed = client.post(f"/api/accounting/resources/{resource_id}/password/reveal", headers=headers(csrf))
@@ -1262,6 +1282,6 @@ def test_accounting_backup_restore_is_independent(client: TestClient):
     assert [item["name"] for item in get_json(client, "/api/accounting/resources")] == ["备份资源"]
     assert [item["name"] for item in get_json(client, "/api/hosts")] == ["线路库保留主机"]
     with accounting_engine.connect() as connection:
-        assert connection.exec_driver_sql("SELECT MAX(version) FROM accounting_schema_migrations").scalar_one() == 2
+        assert connection.exec_driver_sql("SELECT MAX(version) FROM accounting_schema_migrations").scalar_one() == 3
         assert connection.exec_driver_sql("PRAGMA integrity_check").scalar_one() == "ok"
         assert connection.exec_driver_sql("PRAGMA foreign_key_check").all() == []

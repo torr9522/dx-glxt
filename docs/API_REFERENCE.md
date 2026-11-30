@@ -89,7 +89,7 @@ Merchant 请求为 `{name}`。响应含 id/name/resource_count/timestamps。
 
 ## Accounting resources
 
-Resource 输入：`name` 必填；可选 `merchant_id/merchant_name`、acquisition_method、address、domain、purchase_amount、estimated_cny、currency、billing_cycle、purchase_date、expires_on、renewal_url、account、password、clear_password、notes。金额最多 14 位、2 位小数且非负；日期使用 `YYYY-MM-DD`。新币种只接受 CNY/USD/HKD/JPY/EUR/GBP/SGD；更新旧记录时允许原有非标准币种保持不变。
+Resource 输入：`name` 必填；可选 `merchant_id/merchant_name`、acquisition_method、address、domain、purchase_amount、currency、billing_cycle、purchase_date、expires_on、renewal_url、account、password、clear_password、notes。金额最多 14 位、2 位小数且非负；日期使用 `YYYY-MM-DD`。币种只接受 CNY/USD/HKD/JPY/EUR/GBP/SGD。`estimated_cny` 不接受手工录入，由服务端按固化汇率计算并在响应中返回。
 
 列表响应不含 renewal_url/account/password；详情额外含 renewal_url/account；二者只含 `has_password`，绝不返回密文。
 

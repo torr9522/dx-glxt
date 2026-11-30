@@ -125,7 +125,7 @@
 ### C2. 记账数据库
 
 - 路径：`accounting_database.py`、`accounting_models.py`、`accounting_migrations.py`。
-- 文件：`accounting.db`，当前 schema 2。
+- 文件：`accounting.db`，当前 schema 3。
 - 特性：独立 Engine/Session/迁移表，不含线路外键。
 
 ### C3. JSON 兼容

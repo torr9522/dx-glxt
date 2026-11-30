@@ -71,7 +71,7 @@ Route 是业务中心。删除 Route 会 CASCADE 删除 RouteConnection、RouteS
 
 迁移只向前执行并在 ORM 建表前运行。任何新变更都必须追加版本，不得修改已发布迁移语义。
 
-## Accounting database: `accounting.db` (schema 2)
+## Accounting database: `accounting.db` (schema 3)
 
 ### Merchant (`merchants`)
 
@@ -85,7 +85,7 @@ Route 是业务中心。删除 Route 会 CASCADE 删除 RouteConnection、RouteS
 
 ### Migration history
 
-`accounting_schema_migrations(version, applied_at)` 由 `accounting_migrations.py` 管理，独立于线路 schema。schema 1 建立 Merchant/Resource；schema 2 以加法迁移增加可空 `estimated_cny`，旧记录不重写。
+`accounting_schema_migrations(version, applied_at)` 由 `accounting_migrations.py` 管理，独立于线路 schema。schema 1 建立 Merchant/Resource；schema 2 以加法迁移增加可空 `estimated_cny`；schema 3 将非标准旧币种规范为 USD，并按固化汇率重算已有预估人民币。
 
 ## Delete and isolation rules
 
