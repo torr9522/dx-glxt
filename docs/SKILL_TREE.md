@@ -86,11 +86,11 @@
 
 ### B3. Resource
 
-- 职责：一个独立购买资源的名称、来源、地址、费用、周期、日期、续费、账号和备注。
+- 职责：一个独立购买资源的名称、来源、地址、原币金额、预估人民币、周期、日期、续费、账号和备注。
 - 路径：`AccountingResourceEditor.vue`、`accounting.py`、`accounting_schemas.py`。
 - 搜索：名称、商家、获取方式、地址、域名、账号、续费网站、备注；不含密码。
 - 排序：`sort_order` 固定添加顺序，编辑不移动。
-- 注意：不引用 Route/Node/IPIdentity，不自动同步外部数据。
+- 注意：日期支持手输和原生日历；币种为固定集合并兼容旧值原样保留；预估人民币不自动换算。不引用 Route/Node/IPIdentity，不同步外部数据。
 
 ### B4. 到期提醒
 
@@ -125,7 +125,7 @@
 ### C2. 记账数据库
 
 - 路径：`accounting_database.py`、`accounting_models.py`、`accounting_migrations.py`。
-- 文件：`accounting.db`，当前 schema 1。
+- 文件：`accounting.db`，当前 schema 2。
 - 特性：独立 Engine/Session/迁移表，不含线路外键。
 
 ### C3. JSON 兼容

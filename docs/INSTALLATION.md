@@ -60,9 +60,9 @@ Trigger the oneshot once and inspect both database backups and the key recovery 
 
 ## Final checks
 
-- `/api/health` reports v1.2.6.
+- `/api/health` reports v1.2.7.
 - HTTPS login/setup works.
-- `lineatlas.db` schema 7 and `accounting.db` schema 1.
+- `lineatlas.db` schema 7 and `accounting.db` schema 2.
 - Both integrity checks are `ok`, both foreign key checks return zero rows.
 - Data and key modes are restrictive; Caddy and application services are active.
 - No DEMO data is loaded unless an administrator explicitly requests it.

@@ -1,6 +1,6 @@
 # Development history
 
-本历史来自 Git Commit、Annotated Tag、源码和 v1.2.6 本地交付报告。无法由证据确认的动机或日期会明确标注。Commit ID 为首次公开前脱敏重写后的公开历史 ID。
+本历史来自 Git Commit、Annotated Tag、源码和正式交付报告。无法由证据确认的动机或日期会明确标注。Commit ID 为首次公开前脱敏重写后的公开历史 ID。
 
 ## v1.0 baseline — 关系管理起点
 
@@ -103,3 +103,19 @@
 首次 GitHub CI 暴露出一个迁移测试依赖本机绝对 evidence 路径；本地“全新克隆”仍能看到同机路径，所以没有提前暴露。`b8da78a` / `fix/031-public-ci-migration-fixture` 改为在临时目录构造纯虚构 schema 2 数据并真实迁移到 schema 7，恢复 43 PASS，让测试真正独立于旧会话和私人文件。
 
 公开仓库状态、安全设置和未解决依赖告警以 `CURRENT_BASELINE.md` 为准。
+
+## v1.2.7 — 记账录入与全站字体体系
+
+### 记账资源表单
+
+- 问题：原生日期控件在目标浏览器中不便直接键入，货币允许任意文本，且缺少用户手填的人民币估算。
+- 方案：`4fc98c3` / `feature/032-v127-accounting-resource-form` 提供 ISO 文本输入与原生日历按钮双入口；货币固定七种常用值并保留旧值兼容；新增可空 `estimated_cny`。
+- 数据：记账 schema 1 → 2 只增加 nullable Numeric(14,2) 列；线路 schema 保持 7。
+- 测试：后端增加迁移、币种兼容和金额测试；Playwright 覆盖桌面/手机新增、编辑、回填、详情与清理。
+
+### 全站 Typography
+
+- 问题：历史页面大量使用 7–11px 固定字号，导航、表格、表单、弹窗和关系图层级不一致。
+- 方案：`94ee339` / `feature/033-v127-typography-system` 建立语义 tokens 与组件绑定；正文/表格/控件、状态/辅助信息各自保留层级，不使用全局强制字号。
+- 关系图：规范 `label` 数据保持不变，新增只用于渲染的软换行 `display_label`，在不改 Dagre 布局和配色的前提下避免长名称/地址重叠。
+- 测试：同尺寸前后截图覆盖主要页面和弹窗；最终桌面 26px 页面标题、手机 24px、导航 14px、按钮 15px，可见文字无 12px 以下项。

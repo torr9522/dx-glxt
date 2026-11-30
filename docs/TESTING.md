@@ -8,7 +8,7 @@
 
 `backend/tests/test_lineatlas.py` covers authentication/CSRF, search, migrations, business routes, split outputs, IPIdentity, JSON compatibility, accounting CRUD, merchant delete protection, due-date boundaries, Fernet storage/reveal, database isolation and backup/restore.
 
-The v1.2.6 formal delivery report recorded **43 PASS** and one third-party Starlette/anyio deprecation warning. The first-publication verification result is updated in `CURRENT_BASELINE.md`; do not infer a new pass until the command has actually run.
+The v1.2.7 local release regression recorded **44 PASS** and one third-party Starlette/anyio deprecation warning. Deployment and real HTTPS results remain separate release gates and must not be inferred from this command.
 
 ## Frontend type check and production build
 
@@ -30,6 +30,8 @@ Key suites:
 - `v124-task02/03`: IP library and hidden Tooltip.
 - `v125-graph-light-blue`: graph palette.
 - `v126-task01/02/03`: IP visual, split auto draft and accounting.
+- `v127-accounting-resource-form`: typed/picked dates, currency compatibility, estimated CNY and schema 2.
+- `v127-typography`: full-site visible-font audit and matching desktop/mobile screenshots.
 
 Use a fresh temporary `LINEATLAS_DATA_DIR`, a test-only administrator and TEST-NET fixture values. Never point destructive specs at production. Save screenshots/Trace outside the public Git tree or under ignored `evidence/`.
 
@@ -56,7 +58,7 @@ PRAGMA integrity_check;
 PRAGMA foreign_key_check;
 ```
 
-Expected values are `ok` and zero rows. Also confirm the line and accounting paths differ, schema versions are 7 and 1, and test identifiers have zero residue.
+Expected values are `ok` and zero rows. Also confirm the line and accounting paths differ, schema versions are 7 and 2, and test identifiers have zero residue.
 
 ## Compatibility and migration
 

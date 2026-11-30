@@ -10,7 +10,7 @@ flowchart LR
     F --> L[Line system]
     F --> R[Accounting system]
     L --> LD[(lineatlas.db\nschema 7)]
-    R --> AD[(accounting.db\nschema 1)]
+    R --> AD[(accounting.db\nschema 2)]
     R --> K[Fernet key file]
     T[systemd backup timer] --> SB[SQLite Backup API]
     SB --> LD
@@ -119,7 +119,7 @@ sequenceDiagram
     API-->>UI: plaintext; UI hides by default
 ```
 
-列表和普通详情不返回明文或密文，只返回 `has_password`。主动 reveal 才解密。搜索不匹配密码。日期以 `Asia/Shanghai` 的自然日计算，今天和未来 1–7 天属于提醒边界，过去日期为已过期。
+列表和普通详情不返回明文或密文，只返回 `has_password`。主动 reveal 才解密。搜索不匹配密码。日期以 `Asia/Shanghai` 的自然日计算，今天和未来 1–7 天属于提醒边界，过去日期为已过期。资源金额保留原币种值，可选 `estimated_cny` 独立记录用户手填的人民币估算，不接汇率 API。
 
 ## Backup and restore
 

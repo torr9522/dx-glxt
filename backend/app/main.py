@@ -57,7 +57,7 @@ async def lifespan(_app: FastAPI):
     yield
 
 
-app = FastAPI(title="DX-GLXT API", version="1.2.6", docs_url=None, redoc_url=None, lifespan=lifespan)
+app = FastAPI(title="DX-GLXT API", version="1.2.7", docs_url=None, redoc_url=None, lifespan=lifespan)
 app.include_router(business_routes_router)
 app.include_router(accounting_router)
 
@@ -111,7 +111,7 @@ def auth_payload(session: LoginSession) -> dict[str, Any]:
 
 @app.get("/api/health")
 def health():
-    return {"status": "ok", "version": "1.2.6"}
+    return {"status": "ok", "version": "1.2.7"}
 
 
 @app.get("/api/auth/status")

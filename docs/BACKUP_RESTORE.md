@@ -3,7 +3,7 @@
 ## Boundaries
 
 - Line system: `lineatlas.db`, schema 7; JSON export/snapshots and SQLite operational backup.
-- Accounting system: `accounting.db`, schema 1; independent SQLite backup.
+- Accounting system: `accounting.db`, schema 2; independent SQLite backup.
 - Credential key: separate file required to decrypt accounting passwords.
 
 The two database backups are not interchangeable and must remain separately selectable.

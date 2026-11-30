@@ -4,24 +4,24 @@ Updated: 2026-11-30 (Asia/Shanghai)
 
 ## Version and Git
 
-- Application version: v1.2.6.
-- Formal Annotated Tag: `release/v1.2.6`.
-- Private pre-public release Commit: `b3e42d83b04d644881074d9902f5d1276fdeee67`.
-- Public sanitized equivalent Commit: `720e30ee73ae077c1cc291405dabd1f2da50f0c7`.
+- Application version: v1.2.7.
+- Formal Annotated Tag: `release/v1.2.7`.
+- Feature Commits: `4fc98c3` (accounting resource form) and `94ee339` (global typography).
+- Feature Tags: `feature/032-v127-accounting-resource-form` and `feature/033-v127-typography-system`.
+- Previous v1.2.6 public release Commit: `720e30ee73ae077c1cc291405dabd1f2da50f0c7`.
 - Local branch: `main`.
 - Public repository: `https://github.com/torr9522/dx-glxt`.
 - Visibility / default branch: Public / `main`.
-- Published release Commit: `720e30ee73ae077c1cc291405dabd1f2da50f0c7` (`release/v1.2.6`).
-- Latest tested public-main code checkpoint before this status-only documentation update: `b8da78a08f170c91bb5b87b5f32319678604fcb3`.
+- Release Commit is the Commit annotated by `release/v1.2.7`; resolve it with `git rev-list -n 1 release/v1.2.7` after checkout.
 - Remote branches: only `main`.
-- Published Annotated Tags: 40 (27 feature, 4 fix, 9 release).
+- Only `main` is a publishable branch; feature and release markers are Annotated Tags, not remote branches.
 
 The Commit ID changed because first-publication history cleanup replaced production identifiers and removed a private prototype. A verified offline Bundle and mapping are intentionally outside this public repository. Tag names/messages and development topology are preserved.
 
 ## Database
 
 - Line database: independent `lineatlas.db`, schema 7.
-- Accounting database: independent `accounting.db`, schema 1.
+- Accounting database: independent `accounting.db`, schema 2.
 - Accounting key: separate Fernet key file and recovery copy.
 - No cross-database foreign keys or automatic synchronization.
 
@@ -33,27 +33,31 @@ The Commit ID changed because first-publication history cleanup replaced product
 - IP identity CRUD and hidden desktop/touch Tooltip.
 - Grouped navigation and independent accounting Resource/Merchant system.
 - Server/Merchant views, search, CRUD, due alerts and authenticated password reveal.
+- Typed or calendar-selected purchase/expiry dates, fixed common currencies with legacy-value preservation and optional estimated CNY.
+- Global Typography tokens for navigation, tables, forms, dialogs, auxiliary text and graph labels.
 - Separate database migrations and backup/restore.
 
 ## Runtime architecture
 
 Vue SPA → Caddy HTTPS → loopback Uvicorn/FastAPI → two SQLite databases. systemd manages application and daily backup timer. Public docs intentionally omit all actual production addresses and data.
 
-## Verified v1.2.6 delivery status
+## Verified v1.2.7 local release status
 
-The private formal delivery report recorded:
+The isolated local release checks recorded:
 
-- Backend: 43 PASS.
+- Backend: 44 PASS.
 - Frontend type check / production build: PASS (existing large bundle warning).
 - Desktop Chromium 1440×900: PASS.
 - Mobile touch Chromium 390×844: PASS.
-- Both database integrity checks: ok; foreign key violations: 0.
+- Line schema 7 and accounting schema 2 integrity checks: ok; foreign key violations: 0.
 - Test residue: 0.
 - Real iOS Safari: NOT TESTED.
 
+The private deployment report is the source of truth for production backup, migration and real HTTPS acceptance. Public documentation intentionally excludes actual production addresses and data.
+
 ## First-publication preparation verification
 
-- Current public tree backend: 43 PASS, one known third-party deprecation warning.
+- First-publication tree backend: 43 PASS, one known third-party deprecation warning.
 - Frontend type check and production build: PASS; existing >500 kB bundle warning remains.
 - Gitleaks on 51 public-history commits: 0 findings.
 - Gitleaks on the publishable `git archive` tree: 0 findings.
@@ -85,7 +89,6 @@ The commit containing this paragraph is intentionally not self-referential; use 
 
 ## Next recommendations
 
-1. Complete and verify first public publication/CI, then update this file with remote main and Tag counts.
-2. Add physical iOS Safari acceptance when a device is available.
-3. Evaluate Vite route/component chunking as a dedicated performance task.
-4. Design tested Fernet key rotation before adding any rotation UI.
+1. Add physical iOS Safari acceptance when a device is available.
+2. Evaluate Vite route/component chunking as a dedicated performance task.
+3. Design tested Fernet key rotation before adding any rotation UI.

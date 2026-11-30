@@ -20,7 +20,11 @@ Merchant and acquisition method are separate. For example, a fictional Merchant 
 
 Required: name.
 
-Optional: Merchant, acquisition method, IP/address, domain, purchase amount, currency, billing cycle, purchase date, expiry date, renewal URL, account, password and notes. Billing cycle UI provides common choices but the model allows custom text.
+Optional: Merchant, acquisition method, IP/address, domain, purchase amount, estimated CNY, currency, billing cycle, purchase date, expiry date, renewal URL, account, password and notes. Billing cycle UI provides common choices but the model allows custom text.
+
+Purchase and expiry dates use `YYYY-MM-DD`. The editor exposes a text field for direct typing plus an adjacent native calendar trigger; frontend and backend both reject impossible dates. Currency is selected from CNY, USD, HKD, JPY, EUR, GBP and SGD. A legacy non-standard value can remain unchanged on an existing Resource, but it cannot be assigned to a new record or changed to another unsupported value.
+
+`estimated_cny` is a nullable two-decimal amount entered by the user. It is stored independently from `purchase_amount` and `currency`; the application does not fetch rates, calculate conversions or overwrite it.
 
 Notes only store user text; structured values are not auto-appended.
 
@@ -52,7 +56,7 @@ No password appears in search, normal detail API, logs or Console. The database 
 
 ## Data and backup isolation
 
-Accounting uses `accounting.db`, `AccountingSessionLocal`, schema 1 and its own migration table. It has no Route/Host/Endpoint/IPIdentity reference. Its backup API only accepts `accounting-db-*.sqlite3`; line backup/restore cannot overwrite it.
+Accounting uses `accounting.db`, `AccountingSessionLocal`, schema 2 and its own migration table. It has no Route/Host/Endpoint/IPIdentity reference. Its backup API only accepts `accounting-db-*.sqlite3`; line backup/restore cannot overwrite it.
 
 Initial installation creates no Merchant or Resource and never copies line data. DEMO accounting data exists only in isolated tests.
 

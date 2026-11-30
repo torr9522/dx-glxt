@@ -1,6 +1,6 @@
 # Data model
 
-字段以 v1.2.6 SQLAlchemy 模型为准。所有 UUID 主键均为 36 字符字符串；大多数实体带 UTC `created_at` / `updated_at`。
+字段以 v1.2.7 SQLAlchemy 模型为准。所有 UUID 主键均为 36 字符字符串；大多数实体带 UTC `created_at` / `updated_at`。
 
 ## Line database: `lineatlas.db` (schema 7)
 
@@ -71,7 +71,7 @@ Route 是业务中心。删除 Route 会 CASCADE 删除 RouteConnection、RouteS
 
 迁移只向前执行并在 ORM 建表前运行。任何新变更都必须追加版本，不得修改已发布迁移语义。
 
-## Accounting database: `accounting.db` (schema 1)
+## Accounting database: `accounting.db` (schema 2)
 
 ### Merchant (`merchants`)
 
@@ -79,13 +79,13 @@ Route 是业务中心。删除 Route 会 CASCADE 删除 RouteConnection、RouteS
 
 ### Resource (`resources`)
 
-`id`; `name`(必填); 可空 `merchant_id`(RESTRICT); `acquisition_method`; `address`; `domain`; `purchase_amount`(Numeric 14,2、非负); `currency`; `billing_cycle`; `purchase_date`; `expires_on`; `renewal_url`; `account`; `password_ciphertext`; `notes`; `sort_order`; 时间戳。
+`id`; `name`(必填); 可空 `merchant_id`(RESTRICT); `acquisition_method`; `address`; `domain`; `purchase_amount`(Numeric 14,2、非负); `estimated_cny`(Numeric 14,2、非负、可空); `currency`; `billing_cycle`; `purchase_date`; `expires_on`; `renewal_url`; `account`; `password_ciphertext`; `notes`; `sort_order`; 时间戳。
 
 `password_ciphertext` 只保存 Fernet 密文。API 列表/详情不返回该字段；`sort_order` 固定添加顺序。Resource 不包含 Route、RouteStep、Connection、Host、Endpoint 或 IpIdentity 外键。
 
 ### Migration history
 
-`accounting_schema_migrations(version, applied_at)` 当前只有 schema 1，由 `accounting_migrations.py` 管理，独立于线路 schema。
+`accounting_schema_migrations(version, applied_at)` 由 `accounting_migrations.py` 管理，独立于线路 schema。schema 1 建立 Merchant/Resource；schema 2 以加法迁移增加可空 `estimated_cny`，旧记录不重写。
 
 ## Delete and isolation rules
 
