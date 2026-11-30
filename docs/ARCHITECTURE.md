@@ -36,6 +36,14 @@ flowchart LR
 
 `frontend/src/api.ts` 统一请求、CSRF Header、超时和 AbortSignal。请求竞态由调用侧用序列号/取消保护，避免旧响应覆盖新页面状态。
 
+### Typography system
+
+全站字体架构集中在 `frontend/src/styles.css`。`:root` 定义页面标题、模块标题、卡片标题、正文、表格、控件、标签、导航、按钮、状态、辅助信息和元数据的语义 tokens；各组件通过末尾的 semantic typography bindings 映射到这些角色，而不是用通配选择器强制同一字号。
+
+正文基准为 15px，表格和导航至少 14px，表单输入为 15px，状态与辅助信息为 12–13px。桌面页面标题为 26px，手机页面标题为 24px。数字、日期、金额、IP 和端口使用 `tabular-nums`，系统字体栈不依赖外部 CDN。Cytoscape 节点标签为 14px、边标签为 12px；节点名和地址加入仅影响显示的软换行机会，以在不改变 Dagre 布局的前提下避免长标签互相覆盖。
+
+Playwright 的 `v127-typography.spec.ts` 在桌面和手机触摸视口遍历主要页面、弹窗、下拉与空状态，记录可见的 12px 以下文字并保存前后截图。字号调整仍需人工检查换行、遮挡和触控区域，自动计算值不能替代视觉验收。
+
 ## Backend
 
 `backend/app/main.py` 创建 FastAPI、执行两个迁移、注册安全 Header 和路由。线路 CRUD 的兼容 API 留在 `main.py`；业务线路聚合 API 在 `business_routes.py`；记账 API 在 `accounting.py`。

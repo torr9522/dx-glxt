@@ -87,6 +87,25 @@ The specs expect an authenticated/known test environment according to their own 
 - Missing frontend: run production build or use Vite; FastAPI only mounts static files if the configured directory exists.
 - Cytoscape layout regression: distinguish initial Dagre layout from preserved touched positions.
 
+## Frontend typography
+
+新增或修改界面时复用 `frontend/src/styles.css` 中的语义 tokens：
+
+- `--font-page-title`、`--font-section-title`、`--font-card-title` 用于标题层级。
+- `--font-body`、`--font-table`、`--font-control` 用于正文、表格和表单值。
+- `--font-label`、`--font-nav`、`--font-button` 用于标签、导航和命令。
+- `--font-status`、`--font-help`、`--font-meta` 只用于状态与次要信息。
+
+普通正文、表格和导航原则上不得低于 14px，表单输入不得低于 15px，辅助文字不得低于 12px。不要新增 9–11px 的业务文字，不要用 `* { font-size: ... !important; }`，也不要用字号隐藏图标按钮之外的可见命令。Placeholder 与输入值使用同一控件字号；日期、金额、IP 和端口应保留清晰的数字对齐。
+
+字体变更必须同时在 1440×900 桌面和 390×844 触摸视口检查。至少覆盖导航、表格、详情、弹窗、Select、日期输入、Tooltip、空状态和关系图，并核对无横向页面溢出、文字重叠或底部操作按钮遮挡。可运行：
+
+```bash
+DX_GLXT_BASE_URL=http://127.0.0.1:8765 \
+DX_GLXT_TYPOGRAPHY_PHASE=after \
+npx --prefix frontend playwright test frontend/tests/v127-typography.spec.ts
+```
+
 ## Change workflow
 
 Read `AGENTS.md`, keep scope narrow, add tests, update related docs, inspect `git diff`, scan for secrets, then create one Commit and one Annotated Tag for an independent function. Production actions require separate authorization and the deployment checklist.

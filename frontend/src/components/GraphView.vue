@@ -30,6 +30,13 @@ function endpointLabel(node: Endpoint) {
   return '未命名节点'
 }
 
+function endpointDisplayLabel(node: Endpoint) {
+  const label = endpointLabel(node)
+  const [name, address] = label.split('\n')
+  if (!address) return [...name].join('\u200b')
+  return `${[...name].join('\u200b')}\n${address.replace(/([.:-])/g, '$1\u200b')}`
+}
+
 function showCanvasHint(endpoint: Endpoint, left: number, top: number) {
   if (!identityFor(endpoint.host?.address || '', endpoint.normalized_ip)) return
   const width = container.value?.clientWidth || 0
@@ -98,6 +105,7 @@ function syncGraphData() {
     for (const endpoint of props.nodes) {
       const node = cy!.getElementById(endpoint.id)
       node.data('label', endpointLabel(endpoint))
+      node.data('display_label', endpointDisplayLabel(endpoint))
       node.data('purpose', endpoint.purpose)
       node.data('focus', endpoint.id === props.focusId ? 'yes' : 'no')
     }
@@ -116,15 +124,15 @@ function renderGraph() {
   cy = cytoscape({
     container: container.value,
     elements: [
-      ...props.nodes.map((node) => ({ data: { id: node.id, label: endpointLabel(node), purpose: node.purpose, focus: node.id === props.focusId ? 'yes' : 'no' } })),
+      ...props.nodes.map((node) => ({ data: { id: node.id, label: endpointLabel(node), display_label: endpointDisplayLabel(node), purpose: node.purpose, focus: node.id === props.focusId ? 'yes' : 'no' } })),
       ...props.edges.map((edge) => ({ data: { id: edge.id, source: edge.upstream_endpoint_id, target: edge.downstream_endpoint_id, forward_type: edge.forward_type, label: edge.verification_status === 'verified' ? '' : '待核实' } })),
     ],
     style: [
-      { selector: 'node', style: { 'background-color': '#DBEAFE', label: 'data(label)', color: '#1E3A5F', 'font-size': '10px', 'text-wrap': 'wrap', 'text-max-width': '100px', 'text-valign': 'bottom', 'text-margin-y': '7px', width: '28px', height: '28px', 'border-width': '3px', 'border-color': '#93C5FD', 'shadow-blur': '10px', 'shadow-opacity': .12, 'shadow-color': '#64748B' } },
+      { selector: 'node', style: { 'background-color': '#DBEAFE', label: 'data(display_label)', color: '#1E3A5F', 'font-size': '14px', 'text-wrap': 'wrap', 'text-max-width': '100px', 'text-valign': 'bottom', 'text-margin-y': '7px', width: '28px', height: '28px', 'border-width': '3px', 'border-color': '#93C5FD', 'shadow-blur': '10px', 'shadow-opacity': .12, 'shadow-color': '#64748B' } },
       { selector: 'node.hovered', style: { 'background-color': '#EFF6FF', 'border-color': '#60A5FA', 'border-width': '4px' } },
       { selector: 'node[focus = "yes"]', style: { width: '40px', height: '40px', 'border-color': '#60A5FA', 'border-width': '5px' } },
       { selector: 'node.selected', style: { 'background-color': '#2563EB', color: '#FFFFFF', 'border-color': '#1D4ED8', 'border-width': '6px', 'overlay-color': '#2563EB', 'overlay-opacity': .08, 'overlay-padding': '8px', 'text-background-color': '#2563EB', 'text-background-opacity': 1, 'text-background-padding': '2px' } },
-      { selector: 'edge', style: { width: '1.6px', 'line-color': '#94A3B8', 'target-arrow-color': '#64748B', 'target-arrow-shape': 'triangle', 'curve-style': 'bezier', label: 'data(label)', 'font-size': '8px', color: '#64748B', 'text-background-color': '#fff', 'text-background-opacity': 1, 'text-background-padding': '2px' } },
+      { selector: 'edge', style: { width: '1.6px', 'line-color': '#94A3B8', 'target-arrow-color': '#64748B', 'target-arrow-shape': 'triangle', 'curve-style': 'bezier', label: 'data(label)', 'font-size': '12px', color: '#64748B', 'text-background-color': '#fff', 'text-background-opacity': 1, 'text-background-padding': '2px' } },
     ] as cytoscape.Stylesheet[],
     layout: { name: 'dagre', rankDir: mobile ? 'TB' : 'LR', nodeSep: mobile ? 34 : 40, rankSep: mobile ? 62 : 80, padding: 30 } as cytoscape.LayoutOptions,
     minZoom: .35,
