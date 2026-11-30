@@ -39,7 +39,7 @@ async function createRoute(page: Page, suffix: string, person: string, expiry: s
   await modal.getByLabel('线路备注').fill(`${person} 独立业务备注`)
   await modal.getByLabel('快速新增使用者').fill(person)
 
-  const first = modal.locator('.step-editor-card').first()
+  const first = modal.locator('.route-step-editor .step-editor-card').first()
   await first.getByLabel('名称 *').fill('示例入口')
   await first.getByLabel('IP / 地址').fill('192.0.2.10')
   await first.getByRole('spinbutton', { name: '端口' }).fill('18080')
@@ -52,7 +52,7 @@ async function createRoute(page: Page, suffix: string, person: string, expiry: s
   ] as const) {
     await modal.locator('.add-step-control select').selectOption(role)
     await modal.locator('.add-step-control').getByRole('button', { name: '添加节点' }).click()
-    const step = modal.locator('.step-editor-card').last()
+    const step = modal.locator('.route-step-editor .step-editor-card').last()
     await step.getByLabel('名称 *').fill(name)
     if (role === 'ix') await step.getByLabel('域名').fill(address)
     else await step.getByLabel('IP / 地址').fill(address)

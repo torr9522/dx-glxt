@@ -28,6 +28,10 @@ from .auth import (
     record_failed_login,
     require_csrf,
 )
+from .accounting import router as accounting_router
+from .accounting_database import accounting_engine
+from .accounting_migrations import run_accounting_migrations
+from .credential_crypto import credential_cipher
 from .backup import BACKUP_DIR, create_snapshot, export_data, import_data
 from .business_routes import router as business_routes_router
 from .database import Base, SessionLocal, engine
@@ -46,6 +50,8 @@ REQUEST_ID_PATTERN = re.compile(r"^[A-Za-z0-9._-]{8,128}$")
 async def lifespan(_app: FastAPI):
     run_migrations(engine)
     Base.metadata.create_all(engine)
+    run_accounting_migrations(accounting_engine)
+    credential_cipher()
     with SessionLocal() as db:
         cleanup_sessions(db)
     yield
@@ -53,6 +59,7 @@ async def lifespan(_app: FastAPI):
 
 app = FastAPI(title="DX-GLXT API", version="1.2.5", docs_url=None, redoc_url=None, lifespan=lifespan)
 app.include_router(business_routes_router)
+app.include_router(accounting_router)
 
 
 @app.middleware("http")

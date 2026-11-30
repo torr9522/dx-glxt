@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import { onMounted, onUnmounted, ref } from 'vue'
+import { onMounted, onUnmounted, ref, watch } from 'vue'
 import { RouterLink, RouterView, useRoute, useRouter } from 'vue-router'
-import { AlertCircle, Archive, Database, LogOut, Network, RotateCcw, Route as RouteIcon, ShieldCheck } from 'lucide-vue-next'
+import { AlertCircle, Archive, ChevronDown, Database, LogOut, Network, ReceiptText, RotateCcw, Route as RouteIcon, ShieldCheck } from 'lucide-vue-next'
 import { api, isCancelledRequest, post, setCsrfToken } from './api'
 import { parseAuthState } from './contracts'
 import type { AuthState } from './types'
@@ -14,11 +14,17 @@ const authNotice = ref('')
 const route = useRoute()
 const router = useRouter()
 let initializationController: AbortController | null = null
-const navItems = [
+const lineNavItems = [
   { key: 'routes' as const, label: '线路总览', icon: RouteIcon },
   { key: 'manage' as const, label: '数据管理', icon: Database },
-  { key: 'backup' as const, label: '备份恢复', icon: Archive },
 ]
+const lineOpen = ref(true)
+const accountingOpen = ref(route.name === 'accounting')
+function lineActive() { return route.name === 'routes' || route.name === 'manage' }
+watch(() => route.name, (name) => {
+  if (name === 'routes' || name === 'manage') lineOpen.value = true
+  if (name === 'accounting') accountingOpen.value = true
+})
 function authenticated(state: AuthState) { auth.value = state; authNotice.value = ''; setCsrfToken(state.csrf_token) }
 async function logout() { await post('/api/auth/logout'); auth.value = { setup_required: false, authenticated: false }; setCsrfToken(''); await router.replace({ name: 'routes' }) }
 
@@ -65,8 +71,16 @@ onUnmounted(() => {
   <div v-else class="app-shell">
     <aside class="sidebar">
       <div class="brand-lockup"><span class="brand-mark"><Network :size="20" /></span><div><strong>DX-GLXT</strong><small>私人线路关系库</small></div></div>
-      <nav>
-        <RouterLink v-for="item in navItems" :key="item.key" :to="{ name: item.key }" :class="{ active: route.name === item.key }"><component :is="item.icon" :size="17" /><span>{{ item.label }}</span></RouterLink>
+      <nav class="system-nav">
+        <section :class="{ active: lineActive() }">
+          <button class="nav-system-heading" type="button" :aria-expanded="lineOpen" @click="lineOpen = !lineOpen"><Network :size="17" /><span>线路系统</span><ChevronDown :size="14" /></button>
+          <div v-show="lineOpen" class="nav-system-children"><RouterLink v-for="item in lineNavItems" :key="item.key" :to="{ name: item.key }" :class="{ active: route.name === item.key }"><component :is="item.icon" :size="16" /><span>{{ item.label }}</span></RouterLink></div>
+        </section>
+        <section :class="{ active: route.name === 'accounting' }">
+          <button class="nav-system-heading" type="button" :aria-expanded="accountingOpen" @click="accountingOpen = !accountingOpen"><ReceiptText :size="17" /><span>记账系统</span><ChevronDown :size="14" /></button>
+          <div v-show="accountingOpen" class="nav-system-children"><RouterLink :to="{ name: 'accounting' }" :class="{ active: route.name === 'accounting' }"><Database :size="16" /><span>资源总览</span></RouterLink></div>
+        </section>
+        <RouterLink class="nav-global-link" :to="{ name: 'backup' }" :class="{ active: route.name === 'backup' }"><Archive :size="17" /><span>备份恢复</span></RouterLink>
       </nav>
       <div class="sidebar-note"><ShieldCheck :size="15" /><p><strong>仅手工维护</strong><span>不接入面板或运行核心</span></p></div>
       <div class="account-block"><span>{{ auth.username?.slice(0, 1).toUpperCase() }}</span><div><strong>{{ auth.username }}</strong><small>管理员</small></div><button type="button" aria-label="退出登录" title="退出登录" @click="logout"><LogOut :size="16" /></button></div>
@@ -75,7 +89,10 @@ onUnmounted(() => {
       <RouterView v-slot="{ Component }"><KeepAlive><component :is="Component" /></KeepAlive></RouterView>
     </main>
     <nav class="mobile-nav">
-      <RouterLink v-for="item in navItems" :key="item.key" :to="{ name: item.key }" :class="{ active: route.name === item.key }"><component :is="item.icon" :size="18" /><span>{{ item.label.replace('线路', '').replace('数据', '') }}</span></RouterLink>
+      <RouterLink :to="{ name: 'routes' }" :class="{ active: route.name === 'routes' }"><RouteIcon :size="18" /><span>线路</span></RouterLink>
+      <RouterLink :to="{ name: 'manage' }" :class="{ active: route.name === 'manage' }"><Database :size="18" /><span>数据</span></RouterLink>
+      <RouterLink :to="{ name: 'accounting' }" :class="{ active: route.name === 'accounting' }"><ReceiptText :size="18" /><span>记账</span></RouterLink>
+      <RouterLink :to="{ name: 'backup' }" :class="{ active: route.name === 'backup' }"><Archive :size="18" /><span>备份</span></RouterLink>
     </nav>
   </div>
 </template>

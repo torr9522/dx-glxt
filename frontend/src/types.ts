@@ -149,3 +149,45 @@ export interface BusinessRouteSearchResult {
     hits: Array<{ field: string; value: string; step_id: string | null }>
   }>
 }
+
+export interface AccountingMerchant {
+  id: string
+  name: string
+  resource_count: number
+  created_at: string
+  updated_at: string
+}
+
+export type ExpirationStatus = 'expired' | 'today' | 'within_7_days' | 'future' | 'unrecorded'
+
+export interface AccountingResource {
+  id: string
+  name: string
+  merchant_id: string | null
+  merchant_name: string
+  acquisition_method: string
+  address: string
+  domain: string
+  purchase_amount: string | null
+  currency: string
+  billing_cycle: string
+  purchase_date: string | null
+  expires_on: string | null
+  notes: string
+  sort_order: number
+  expiration_status: ExpirationStatus
+  days_until_expiry: number | null
+  has_password: boolean
+  created_at: string
+  updated_at: string
+  renewal_url?: string
+  account?: string
+}
+
+export interface AccountingOverviewData {
+  total: number
+  due_within_7_days: number
+  expired: number
+  alerts: AccountingResource[]
+  timezone: string
+}

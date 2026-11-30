@@ -1,0 +1,271 @@
+from datetime import date, datetime
+from decimal import Decimal
+from zoneinfo import ZoneInfo
+
+from fastapi import APIRouter, Depends, HTTPException
+from sqlalchemy import func, or_, select
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm import Session, joinedload
+
+from .accounting_backup import create_accounting_backup, list_accounting_backups, restore_accounting_backup
+from .accounting_database import get_accounting_db
+from .accounting_models import Merchant, Resource
+from .accounting_schemas import MerchantInput, ResourceInput
+from .auth import get_current_session, require_csrf
+from .credential_crypto import CredentialDecryptionError, decrypt_password, encrypt_password
+from .models import LoginSession
+
+
+router = APIRouter(prefix="/api/accounting", tags=["accounting"])
+BUSINESS_TIMEZONE = ZoneInfo("Asia/Shanghai")
+SORT_STEP = 1000
+
+
+def today_local() -> date:
+    return datetime.now(BUSINESS_TIMEZONE).date()
+
+
+def expiration(expires_on: date | None) -> tuple[str, int | None]:
+    if expires_on is None:
+        return "unrecorded", None
+    days = (expires_on - today_local()).days
+    if days < 0:
+        return "expired", days
+    if days == 0:
+        return "today", 0
+    if days <= 7:
+        return "within_7_days", days
+    return "future", days
+
+
+def merchant_json(item: Merchant) -> dict:
+    return {
+        "id": item.id,
+        "name": item.name,
+        "resource_count": len(item.resources),
+        "created_at": item.created_at,
+        "updated_at": item.updated_at,
+    }
+
+
+def amount_json(value: Decimal | None) -> str | None:
+    return format(value, ".2f") if value is not None else None
+
+
+def resource_json(item: Resource, *, detail: bool = False) -> dict:
+    status, days = expiration(item.expires_on)
+    payload = {
+        "id": item.id,
+        "name": item.name,
+        "merchant_id": item.merchant_id,
+        "merchant_name": item.merchant.name if item.merchant else "",
+        "acquisition_method": item.acquisition_method,
+        "address": item.address,
+        "domain": item.domain,
+        "purchase_amount": amount_json(item.purchase_amount),
+        "currency": item.currency,
+        "billing_cycle": item.billing_cycle,
+        "purchase_date": item.purchase_date,
+        "expires_on": item.expires_on,
+        "notes": item.notes,
+        "sort_order": item.sort_order,
+        "expiration_status": status,
+        "days_until_expiry": days,
+        "has_password": bool(item.password_ciphertext),
+        "created_at": item.created_at,
+        "updated_at": item.updated_at,
+    }
+    if detail:
+        payload.update({"renewal_url": item.renewal_url, "account": item.account})
+    return payload
+
+
+def load_resource(db: Session, item_id: str) -> Resource:
+    item = db.scalar(select(Resource).where(Resource.id == item_id).options(joinedload(Resource.merchant)))
+    if not item:
+        raise HTTPException(status_code=404, detail="资源不存在")
+    return item
+
+
+def normalized_merchant_key(name: str) -> str:
+    return name.strip().casefold()
+
+
+def resolve_merchant(db: Session, merchant_id: str | None, merchant_name: str) -> Merchant | None:
+    if merchant_id:
+        merchant = db.get(Merchant, merchant_id)
+        if not merchant:
+            raise HTTPException(status_code=422, detail="所选商家不存在")
+        return merchant
+    if not merchant_name:
+        return None
+    key = normalized_merchant_key(merchant_name)
+    existing = db.scalar(select(Merchant).where(Merchant.name_key == key))
+    if existing:
+        return existing
+    merchant = Merchant(name=merchant_name, name_key=key)
+    db.add(merchant)
+    db.flush()
+    return merchant
+
+
+def resource_values(payload: ResourceInput) -> dict:
+    return payload.model_dump(exclude={"merchant_id", "merchant_name", "password", "clear_password"})
+
+
+def commit_or_conflict(db: Session, message: str) -> None:
+    try:
+        db.commit()
+    except IntegrityError as exc:
+        db.rollback()
+        raise HTTPException(status_code=409, detail=message) from exc
+
+
+@router.get("/merchants")
+def list_merchants(_session: LoginSession = Depends(get_current_session), db: Session = Depends(get_accounting_db)):
+    items = db.scalars(select(Merchant).options(joinedload(Merchant.resources)).order_by(Merchant.created_at, Merchant.id)).unique().all()
+    return [merchant_json(item) for item in items]
+
+
+@router.post("/merchants", status_code=201)
+def create_merchant(payload: MerchantInput, _session: LoginSession = Depends(require_csrf), db: Session = Depends(get_accounting_db)):
+    key = normalized_merchant_key(payload.name)
+    if db.scalar(select(Merchant).where(Merchant.name_key == key)):
+        raise HTTPException(status_code=409, detail="该商家已存在，请使用已有商家")
+    item = Merchant(name=payload.name, name_key=key)
+    db.add(item)
+    commit_or_conflict(db, "该商家已存在，请使用已有商家")
+    db.refresh(item)
+    return merchant_json(item)
+
+
+@router.put("/merchants/{item_id}")
+def update_merchant(item_id: str, payload: MerchantInput, _session: LoginSession = Depends(require_csrf), db: Session = Depends(get_accounting_db)):
+    item = db.get(Merchant, item_id)
+    if not item:
+        raise HTTPException(status_code=404, detail="商家不存在")
+    key = normalized_merchant_key(payload.name)
+    duplicate = db.scalar(select(Merchant).where(Merchant.name_key == key, Merchant.id != item_id))
+    if duplicate:
+        raise HTTPException(status_code=409, detail="该商家已存在，请使用已有商家")
+    item.name = payload.name
+    item.name_key = key
+    commit_or_conflict(db, "该商家已存在，请使用已有商家")
+    db.refresh(item)
+    return merchant_json(item)
+
+
+@router.delete("/merchants/{item_id}")
+def delete_merchant(item_id: str, _session: LoginSession = Depends(require_csrf), db: Session = Depends(get_accounting_db)):
+    item = db.get(Merchant, item_id)
+    if not item:
+        raise HTTPException(status_code=404, detail="商家不存在")
+    count = db.scalar(select(func.count()).select_from(Resource).where(Resource.merchant_id == item_id)) or 0
+    if count:
+        raise HTTPException(status_code=409, detail="该商家仍有关联资源，请先重新分配或解除关联")
+    db.delete(item)
+    db.commit()
+    return {"ok": True}
+
+
+@router.get("/resources")
+def list_resources(q: str = "", _session: LoginSession = Depends(get_current_session), db: Session = Depends(get_accounting_db)):
+    statement = select(Resource).outerjoin(Resource.merchant).options(joinedload(Resource.merchant)).order_by(Resource.sort_order, Resource.id)
+    query = q.strip()
+    if query:
+        term = f"%{query}%"
+        statement = statement.where(or_(
+            Resource.name.ilike(term), Merchant.name.ilike(term), Resource.acquisition_method.ilike(term),
+            Resource.address.ilike(term), Resource.domain.ilike(term), Resource.account.ilike(term),
+            Resource.renewal_url.ilike(term), Resource.notes.ilike(term),
+        ))
+    return [resource_json(item) for item in db.scalars(statement).unique().all()]
+
+
+@router.get("/resources/{item_id}")
+def get_resource(item_id: str, _session: LoginSession = Depends(get_current_session), db: Session = Depends(get_accounting_db)):
+    return resource_json(load_resource(db, item_id), detail=True)
+
+
+@router.post("/resources", status_code=201)
+def create_resource(payload: ResourceInput, _session: LoginSession = Depends(require_csrf), db: Session = Depends(get_accounting_db)):
+    merchant = resolve_merchant(db, payload.merchant_id, payload.merchant_name)
+    maximum = db.scalar(select(func.max(Resource.sort_order))) or 0
+    item = Resource(**resource_values(payload), merchant_id=merchant.id if merchant else None, sort_order=maximum + SORT_STEP)
+    if payload.password:
+        item.password_ciphertext = encrypt_password(payload.password)
+    db.add(item)
+    commit_or_conflict(db, "资源保存失败")
+    return resource_json(load_resource(db, item.id), detail=True)
+
+
+@router.put("/resources/{item_id}")
+def update_resource(item_id: str, payload: ResourceInput, _session: LoginSession = Depends(require_csrf), db: Session = Depends(get_accounting_db)):
+    item = load_resource(db, item_id)
+    merchant = resolve_merchant(db, payload.merchant_id, payload.merchant_name)
+    for key, value in resource_values(payload).items():
+        setattr(item, key, value)
+    item.merchant_id = merchant.id if merchant else None
+    if payload.clear_password:
+        item.password_ciphertext = ""
+    elif payload.password:
+        item.password_ciphertext = encrypt_password(payload.password)
+    commit_or_conflict(db, "资源保存失败")
+    return resource_json(load_resource(db, item.id), detail=True)
+
+
+@router.delete("/resources/{item_id}")
+def delete_resource(item_id: str, _session: LoginSession = Depends(require_csrf), db: Session = Depends(get_accounting_db)):
+    item = load_resource(db, item_id)
+    db.delete(item)
+    db.commit()
+    return {"ok": True}
+
+
+@router.post("/resources/{item_id}/password/reveal")
+def reveal_resource_password(item_id: str, _session: LoginSession = Depends(require_csrf), db: Session = Depends(get_accounting_db)):
+    item = load_resource(db, item_id)
+    if not item.password_ciphertext:
+        return {"password": ""}
+    try:
+        return {"password": decrypt_password(item.password_ciphertext)}
+    except CredentialDecryptionError as exc:
+        raise HTTPException(status_code=500, detail="凭据无法解密，请检查记账密钥") from exc
+
+
+@router.get("/overview")
+def overview(_session: LoginSession = Depends(get_current_session), db: Session = Depends(get_accounting_db)):
+    items = db.scalars(select(Resource).options(joinedload(Resource.merchant)).order_by(Resource.sort_order, Resource.id)).unique().all()
+    due = [item for item in items if expiration(item.expires_on)[0] in {"expired", "today", "within_7_days"}]
+    return {
+        "total": len(items),
+        "due_within_7_days": sum(1 for item in items if expiration(item.expires_on)[0] in {"today", "within_7_days"}),
+        "expired": sum(1 for item in items if expiration(item.expires_on)[0] == "expired"),
+        "alerts": [resource_json(item) for item in due],
+        "timezone": "Asia/Shanghai",
+    }
+
+
+@router.post("/backup/create")
+def backup_create(_session: LoginSession = Depends(require_csrf)):
+    try:
+        path = create_accounting_backup("manual")
+    except (OSError, RuntimeError) as exc:
+        raise HTTPException(status_code=500, detail=f"记账备份失败：{exc}") from exc
+    return {"ok": True, "filename": path.name}
+
+
+@router.get("/backup/list")
+def backup_list(_session: LoginSession = Depends(get_current_session)):
+    return list_accounting_backups()
+
+
+@router.post("/backup/restore/{filename}")
+def backup_restore(filename: str, _session: LoginSession = Depends(require_csrf)):
+    try:
+        rollback = restore_accounting_backup(filename)
+    except FileNotFoundError as exc:
+        raise HTTPException(status_code=404, detail="记账备份不存在") from exc
+    except (ValueError, OSError, RuntimeError) as exc:
+        raise HTTPException(status_code=422, detail=f"记账恢复失败：{exc}") from exc
+    return {"ok": True, "rollback_filename": rollback.name}

@@ -2,6 +2,7 @@ import { createRouter, createWebHistory } from 'vue-router'
 import BackupView from './components/BackupView.vue'
 import DataManager from './components/DataManager.vue'
 import RouteOverview from './components/RouteOverview.vue'
+import AccountingOverview from './components/AccountingOverview.vue'
 
 export const router = createRouter({
   history: createWebHistory(),
@@ -10,6 +11,7 @@ export const router = createRouter({
     { path: '/routes', name: 'routes', component: RouteOverview },
     { path: '/search', redirect: (to) => ({ name: 'routes', query: to.query }) },
     { path: '/manage', name: 'manage', component: DataManager },
+    { path: '/accounting', name: 'accounting', component: AccountingOverview },
     { path: '/backup', name: 'backup', component: BackupView },
     { path: '/:pathMatch(.*)*', redirect: { name: 'routes' } },
   ],

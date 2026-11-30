@@ -1,6 +1,7 @@
 import os
 import sqlite3
 import shutil
+from datetime import date, timedelta
 from pathlib import Path
 
 TEST_DIR = Path("/tmp/lineatlas-pytest")
@@ -16,6 +17,8 @@ from sqlalchemy.exc import OperationalError
 from sqlalchemy.orm import Session
 
 from backend.app.database import Base, SessionLocal, engine
+from backend.app.accounting_database import AccountingBase, AccountingSessionLocal, accounting_engine
+from backend.app.accounting_models import Merchant, Resource
 from backend.app.main import app
 from backend.app.migrations import run_migrations
 from backend.app.models import Assignment, Connection, Endpoint, Host, Route, RoutePerson, RouteStep
@@ -25,6 +28,8 @@ from backend.app.models import Assignment, Connection, Endpoint, Host, Route, Ro
 def client():
     Base.metadata.drop_all(engine)
     Base.metadata.create_all(engine)
+    AccountingBase.metadata.drop_all(accounting_engine)
+    AccountingBase.metadata.create_all(accounting_engine)
     with TestClient(app) as test_client:
         yield test_client
 
@@ -944,3 +949,164 @@ def test_schema_v7_migration_adds_independent_ip_identity_library(tmp_path: Path
         assert migrated.exec_driver_sql("SELECT name FROM routes").scalar_one() == "保留线路"
         assert migrated.exec_driver_sql("PRAGMA integrity_check").scalar_one() == "ok"
         assert migrated.exec_driver_sql("PRAGMA foreign_key_check").all() == []
+
+
+def accounting_resource_payload(name: str, **overrides):
+    payload = {
+        "name": name,
+        "merchant_name": "ExampleCloud",
+        "acquisition_method": "论坛收购",
+        "address": "203.0.113.26",
+        "domain": "resource.example.test",
+        "purchase_amount": "88.50",
+        "currency": "USD",
+        "billing_cycle": "年付",
+        "purchase_date": "2026-11-01",
+        "expires_on": (date.today() + timedelta(days=7)).isoformat(),
+        "renewal_url": "https://billing.example.test/renew",
+        "account": "private-account@example.test",
+        "password": "Secret-resource-password-126",
+        "notes": "独立资源备注",
+    }
+    payload.update(overrides)
+    return payload
+
+
+def test_accounting_is_private_independent_and_encrypts_credentials(client: TestClient):
+    assert client.get("/api/accounting/resources").status_code == 401
+    csrf = setup_admin(client, load_demo=False)
+
+    created = client.post(
+        "/api/accounting/resources",
+        headers=headers(csrf),
+        json=accounting_resource_payload("示例资源 A"),
+    )
+    assert created.status_code == 201, created.text
+    resource_id = created.json()["id"]
+    assert created.json()["merchant_name"] == "ExampleCloud"
+    assert created.json()["has_password"] is True
+    assert "password" not in created.json()
+
+    listed = get_json(client, "/api/accounting/resources")
+    assert [item["name"] for item in listed] == ["示例资源 A"]
+    assert "password" not in listed[0]
+    assert "account" not in listed[0]
+    assert "renewal_url" not in listed[0]
+    detail = get_json(client, f"/api/accounting/resources/{resource_id}")
+    assert detail["account"] == "private-account@example.test"
+    assert "password" not in detail
+
+    assert client.post(f"/api/accounting/resources/{resource_id}/password/reveal").status_code == 403
+    revealed = client.post(f"/api/accounting/resources/{resource_id}/password/reveal", headers=headers(csrf))
+    assert revealed.status_code == 200
+    assert revealed.json() == {"password": "Secret-resource-password-126"}
+
+    with AccountingSessionLocal() as db:
+        stored = db.get(Resource, resource_id)
+        assert stored.password_ciphertext
+        assert "Secret-resource-password-126" not in stored.password_ciphertext
+        assert db.scalar(select(func.count()).select_from(Resource)) == 1
+    with SessionLocal() as db:
+        assert db.scalar(select(func.count()).select_from(Route)) == 0
+
+    account_search = client.get("/api/accounting/resources", params={"q": "private-account@example.test"})
+    assert account_search.status_code == 200
+    assert [item["id"] for item in account_search.json()] == [resource_id]
+    assert "account" not in account_search.json()[0]
+    password_search = client.get("/api/accounting/resources", params={"q": "Secret-resource-password-126"})
+    assert password_search.status_code == 200
+    assert password_search.json() == []
+
+
+def test_accounting_merchants_resources_order_and_restrict_delete(client: TestClient):
+    csrf = setup_admin(client, load_demo=False)
+    first = client.post("/api/accounting/resources", headers=headers(csrf), json=accounting_resource_payload("示例资源 A"))
+    second = client.post(
+        "/api/accounting/resources",
+        headers=headers(csrf),
+        json=accounting_resource_payload("示例资源 B", address="203.0.113.27", password=""),
+    )
+    third = client.post(
+        "/api/accounting/resources",
+        headers=headers(csrf),
+        json=accounting_resource_payload("示例资源 C", merchant_name="SampleCloud", address="203.0.113.28", password=""),
+    )
+    assert all(response.status_code == 201 for response in (first, second, third))
+    merchants = get_json(client, "/api/accounting/merchants")
+    assert [(item["name"], item["resource_count"]) for item in merchants] == [("ExampleCloud", 2), ("SampleCloud", 1)]
+
+    duplicate = client.post("/api/accounting/merchants", headers=headers(csrf), json={"name": " examplecloud "})
+    assert duplicate.status_code == 409
+    examplecloud = merchants[0]
+    blocked = client.delete(f"/api/accounting/merchants/{examplecloud['id']}", headers=headers(csrf))
+    assert blocked.status_code == 409
+    assert "先重新分配或解除关联" in blocked.json()["detail"]
+
+    before = [item["id"] for item in get_json(client, "/api/accounting/resources")]
+    first_detail = get_json(client, f"/api/accounting/resources/{first.json()['id']}")
+    update_payload = accounting_resource_payload(
+        "示例资源 A 已修改", merchant_id=examplecloud["id"], merchant_name="", password="",
+        address=first_detail["address"],
+    )
+    updated = client.put(f"/api/accounting/resources/{first.json()['id']}", headers=headers(csrf), json=update_payload)
+    assert updated.status_code == 200, updated.text
+    after = [item["id"] for item in get_json(client, "/api/accounting/resources")]
+    assert after == before
+    assert get_json(client, f"/api/accounting/resources/{second.json()['id']}")["name"] == "示例资源 B"
+
+    for resource_id in (first.json()["id"], second.json()["id"]):
+        detail = get_json(client, f"/api/accounting/resources/{resource_id}")
+        unlink_payload = accounting_resource_payload(detail["name"], merchant_name="", merchant_id=None, password="")
+        response = client.put(f"/api/accounting/resources/{resource_id}", headers=headers(csrf), json=unlink_payload)
+        assert response.status_code == 200, response.text
+    assert client.delete(f"/api/accounting/merchants/{examplecloud['id']}", headers=headers(csrf)).status_code == 200
+    assert len(get_json(client, "/api/accounting/resources")) == 3
+
+
+def test_accounting_expiration_boundaries_use_business_dates(client: TestClient):
+    csrf = setup_admin(client, load_demo=False)
+    today = date.today()
+    cases = [
+        ("已过期", today - timedelta(days=1), "expired"),
+        ("今天到期", today, "today"),
+        ("明天到期", today + timedelta(days=1), "within_7_days"),
+        ("七天到期", today + timedelta(days=7), "within_7_days"),
+        ("八天到期", today + timedelta(days=8), "future"),
+        ("未记录", None, "unrecorded"),
+    ]
+    for name, expires_on, _status in cases:
+        payload = accounting_resource_payload(name, merchant_name="", password="", expires_on=expires_on.isoformat() if expires_on else None)
+        assert client.post("/api/accounting/resources", headers=headers(csrf), json=payload).status_code == 201
+    resources = get_json(client, "/api/accounting/resources")
+    assert {item["name"]: item["expiration_status"] for item in resources} == {name: status for name, _date, status in cases}
+    overview = get_json(client, "/api/accounting/overview")
+    assert overview["total"] == 6
+    assert overview["due_within_7_days"] == 3
+    assert overview["expired"] == 1
+    assert overview["timezone"] == "Asia/Shanghai"
+    assert [item["name"] for item in overview["alerts"]] == ["已过期", "今天到期", "明天到期", "七天到期"]
+
+
+def test_accounting_backup_restore_is_independent(client: TestClient):
+    csrf = setup_admin(client, load_demo=False)
+    host = client.post("/api/hosts", headers=headers(csrf), json={"name": "线路库保留主机", "role": "other"})
+    assert host.status_code == 201
+    resource = client.post("/api/accounting/resources", headers=headers(csrf), json=accounting_resource_payload("备份资源"))
+    assert resource.status_code == 201
+
+    backup = client.post("/api/accounting/backup/create", headers=headers(csrf))
+    assert backup.status_code == 200, backup.text
+    filename = backup.json()["filename"]
+    assert filename.startswith("accounting-db-")
+    assert any(item["filename"] == filename for item in get_json(client, "/api/accounting/backup/list"))
+    assert client.delete(f"/api/accounting/resources/{resource.json()['id']}", headers=headers(csrf)).status_code == 200
+    assert get_json(client, "/api/accounting/resources") == []
+
+    restored = client.post(f"/api/accounting/backup/restore/{filename}", headers=headers(csrf))
+    assert restored.status_code == 200, restored.text
+    assert [item["name"] for item in get_json(client, "/api/accounting/resources")] == ["备份资源"]
+    assert [item["name"] for item in get_json(client, "/api/hosts")] == ["线路库保留主机"]
+    with accounting_engine.connect() as connection:
+        assert connection.exec_driver_sql("SELECT MAX(version) FROM accounting_schema_migrations").scalar_one() == 1
+        assert connection.exec_driver_sql("PRAGMA integrity_check").scalar_one() == "ok"
+        assert connection.exec_driver_sql("PRAGMA foreign_key_check").all() == []

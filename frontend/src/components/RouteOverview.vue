@@ -9,6 +9,7 @@ import BusinessRouteEditor from './BusinessRouteEditor.vue'
 import BusinessRouteGraph from './BusinessRouteGraph.vue'
 import BusinessRouteGraphCreator from './BusinessRouteGraphCreator.vue'
 import BusinessRouteRecord from './BusinessRouteRecord.vue'
+import ViewToggle from './ViewToggle.vue'
 
 const currentRoute = useRoute()
 const router = useRouter()
@@ -22,6 +23,10 @@ const loadError = ref('')
 const searchError = ref('')
 const statusFilter = ref('all')
 const viewMode = ref<'routes' | 'people'>('routes')
+const viewOptions = [
+  { value: 'routes', label: '按线路', icon: Waypoints },
+  { value: 'people', label: '按使用者', icon: UserRound },
+]
 const editingId = ref<string | null>(null)
 const editorDialog = ref<HTMLElement | null>(null)
 const editorCloseButton = ref<HTMLButtonElement | null>(null)
@@ -126,9 +131,10 @@ async function submitSearch() {
   await router.push({ name: 'routes', query: { ...currentRoute.query, q: query || undefined, route: undefined } })
 }
 async function clearSearch() { input.value = ''; await router.push({ name: 'routes', query: { ...currentRoute.query, q: undefined, route: undefined } }) }
-async function setView(value: 'routes' | 'people') {
-  viewMode.value = value
-  await router.replace({ query: { ...currentRoute.query, view: value === 'people' ? 'people' : undefined } })
+async function setView(value: string) {
+  const normalized = value === 'people' ? 'people' : 'routes'
+  viewMode.value = normalized
+  await router.replace({ query: { ...currentRoute.query, view: normalized === 'people' ? 'people' : undefined } })
 }
 async function openRoute(id: string, replace = false) {
   const method = replace ? router.replace : router.push
@@ -174,7 +180,7 @@ onDeactivated(saveScroll)
     </form>
 
     <div class="route-controls">
-      <div class="segmented route-view-toggle" aria-label="线路视图"><button type="button" :class="{ active: viewMode === 'routes' }" @click="setView('routes')"><Waypoints :size="14" />按线路</button><button type="button" :class="{ active: viewMode === 'people' }" @click="setView('people')"><UserRound :size="14" />按使用者</button></div>
+      <ViewToggle :model-value="viewMode" label="线路视图" :options="viewOptions" @update:model-value="setView" />
       <div class="route-filter-controls"><label><ListFilter :size="14" /><select v-model="statusFilter"><option value="all">全部状态</option><option value="active">使用中</option><option value="standby">备用</option><option value="inactive">停用</option></select></label></div>
       <span class="route-count">{{ loadState === 'loading' ? '读取中' : loadState === 'error' && !routes.length ? '加载失败' : searching ? '搜索中' : `${filteredRoutes.length} 条线路` }}</span>
     </div>
