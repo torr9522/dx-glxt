@@ -7,7 +7,7 @@ Updated: 2026-11-30 (Asia/Shanghai)
 - Application version: v1.2.6.
 - Formal Annotated Tag: `release/v1.2.6`.
 - Private pre-public release Commit: `b3e42d83b04d644881074d9902f5d1276fdeee67`.
-- Public sanitized equivalent Commit: `167795cb503826f6828c0487b7b8471e46aa5574`.
+- Public sanitized equivalent Commit: `fad1779695c81fa994fbd5cf6878a9ea6864f3b3`.
 - Local branch: `main`.
 - GitHub first publication: **pending at this documentation checkpoint**. Do not claim remote publication until repository creation, push and clean-clone verification complete.
 

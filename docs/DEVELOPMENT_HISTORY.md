@@ -94,7 +94,7 @@
 - 密码使用 Fernet；列表和搜索不返回密码，只有 CSRF 保护的主动 reveal。
 - 当时完整报告记录 43 个后端测试、桌面/手机触摸 PASS、双库 integrity/FK PASS；真实 iOS Safari NOT TESTED。
 
-正式节点：`167795c` / `release/v1.2.6`。首次公开前的私人历史中该同义提交 ID 为 `b3e42d83b04d644881074d9902f5d1276fdeee67`；因清除生产信息而重写为公开 ID，功能与 Tag 语义不变。
+正式节点：`fad1779` / `release/v1.2.6`。首次公开前的私人历史中该同义提交 ID 为 `b3e42d83b04d644881074d9902f5d1276fdeee67`；因清除生产信息与原型化 fixture 而重写为公开 ID，功能与 Tag 语义不变。
 
 ## First public publication
 

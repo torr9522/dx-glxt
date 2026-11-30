@@ -191,13 +191,13 @@ def test_ip_identity_name_search_uses_normalized_exact_ip_without_exposing_name(
     )
     assert renamed.status_code == 200, renamed.text
     assert get_json(client, "/api/business-routes/search/all?q=example%20server%20alpha")["total"] == 0
-    assert get_json(client, "/api/business-routes/search/all?q=ExampleCloud%20香港服务器")["total"] == 1
+    assert get_json(client, "/api/business-routes/search/all?q=ExampleCloud%20server")["total"] == 1
     unchanged = next(item for item in get_json(client, "/api/business-routes") if item["id"] == route.json()["id"])
     assert unchanged["updated_at"].removesuffix("+00:00") == route_updated_at.removesuffix("+00:00")
 
     deleted = client.delete(f"/api/ip-identities/{identity.json()['id']}", headers=headers(csrf))
     assert deleted.status_code == 200, deleted.text
-    assert get_json(client, "/api/business-routes/search/all?q=ExampleCloud%20香港服务器")["total"] == 0
+    assert get_json(client, "/api/business-routes/search/all?q=ExampleCloud%20server")["total"] == 0
     preserved = next(item for item in get_json(client, "/api/business-routes") if item["id"] == route.json()["id"])
     assert preserved["steps"][2]["address"] == expanded_ipv6
 
