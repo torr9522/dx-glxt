@@ -125,7 +125,7 @@ onMounted(async () => { await refreshAll(); applyRouteState() })
 </script>
 
 <template>
-  <section>
+  <section :class="{ 'ip-identity-page': active === 'ip-identities' }">
     <header class="view-header compact"><div><p class="kicker">DATA MANAGEMENT</p><h1>手工建立真实关系</h1><p>辅助维护全局资产与底层关系；日常业务线路请在线路总览中新增和编辑。</p></div><div class="header-actions"><button class="button primary" type="button" :disabled="loading || Boolean(loadError)" @click="openCreate"><Plus :size="16" /> 新增{{ activeLabel }}</button></div></header>
     <div class="manager-layout">
       <nav class="manager-tabs">

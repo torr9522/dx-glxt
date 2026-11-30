@@ -1,0 +1,86 @@
+import { expect, test, type Page } from '@playwright/test'
+import { mkdirSync, readFileSync } from 'node:fs'
+
+const evidenceDir = process.env.DX_GLXT_EVIDENCE_DIR || '../evidence/v126-task01'
+mkdirSync(evidenceDir, { recursive: true })
+
+async function authenticate(page: Page) {
+  await page.goto('/')
+  await page.waitForFunction(() => /创建首位管理员|登录私人线路库|线路总览/.test(document.body.innerText))
+  if (await page.getByRole('heading', { name: '创建首位管理员' }).isVisible().catch(() => false)) {
+    await page.getByLabel('用户名').fill('e2e_admin')
+    await page.locator('input[type="password"]').fill('E2E-only-password-8472')
+    await page.getByRole('button', { name: '创建并进入' }).click()
+  } else if (await page.getByRole('heading', { name: '登录私人线路库' }).isVisible().catch(() => false)) {
+    const username = process.env.DX_GLXT_USERNAME || 'e2e_admin'
+    const password = process.env.DX_GLXT_PASSWORD_FILE
+      ? readFileSync(process.env.DX_GLXT_PASSWORD_FILE, 'utf8').trim()
+      : 'E2E-only-password-8472'
+    await page.getByLabel('用户名').fill(username)
+    await page.locator('input[type="password"]').fill(password)
+    await page.getByRole('button', { name: '安全登录' }).click()
+  }
+  await expect(page.getByRole('heading', { name: '线路总览' })).toBeVisible()
+}
+
+test.describe('v1.2.6 task 01 IP identity readability', () => {
+  test('keeps the two real mappings read-only while improving typography and touch targets', async ({ page }, testInfo) => {
+    const consoleErrors: string[] = []
+    page.on('console', (message) => {
+      if (message.type() === 'error') consoleErrors.push(message.text())
+    })
+    await authenticate(page)
+    await page.goto('/manage?kind=ip-identities')
+    await expect(page.getByRole('heading', { name: 'IP 识别库管理' })).toBeVisible()
+    await expect(page.locator('.record-row')).toHaveCount(2)
+    await expect(page.locator('.record-row').nth(0)).toContainText('192.0.2.121')
+    await expect(page.locator('.record-row').nth(0)).toContainText('example server alpha')
+    await expect(page.locator('.record-row').nth(1)).toContainText('198.51.100.87')
+    await expect(page.locator('.record-row').nth(1)).toContainText('example server beta')
+
+    const metrics = await page.evaluate(() => {
+      const style = (selector: string) => getComputedStyle(document.querySelector(selector)!)
+      const rect = (selector: string) => document.querySelector(selector)!.getBoundingClientRect()
+      return {
+        pageTitle: style('.ip-identity-page .view-header h1').fontSize,
+        managementTitle: style('.records-panel h2').fontSize,
+        count: style('.records-panel header p').fontSize,
+        ip: style('.record-main strong').fontSize,
+        server: style('.record-main p').fontSize,
+        rowHeight: rect('.record-row').height,
+        editWidth: rect('.record-actions button').width,
+        editHeight: rect('.record-actions button').height,
+        addButton: style('.records-panel .icon-text-button').fontSize,
+      }
+    })
+    expect(metrics).toEqual(expect.objectContaining({
+      pageTitle: '24px', managementTitle: '16px', count: '13px', ip: '16px', server: '15px', addButton: '14px',
+    }))
+    expect(metrics.rowHeight).toBeGreaterThanOrEqual(74)
+    expect(metrics.editWidth).toBeGreaterThanOrEqual(40)
+    expect(metrics.editHeight).toBeGreaterThanOrEqual(40)
+
+    await page.locator('.record-row').first().getByRole('button', { name: '编辑' }).click()
+    const editModal = page.locator('.data-modal')
+    await expect(editModal.getByLabel('IP 地址 *')).toHaveValue('192.0.2.121')
+    await expect(editModal.getByLabel('服务器名称 *')).toHaveValue('example server alpha')
+    const formMetrics = await editModal.evaluate((element) => ({
+      title: getComputedStyle(element.querySelector('h2')!).fontSize,
+      label: getComputedStyle(element.querySelector('label > span')!).fontSize,
+      input: getComputedStyle(element.querySelector('input')!).fontSize,
+    }))
+    expect(formMetrics).toEqual({ title: '20px', label: '13px', input: '15px' })
+    await editModal.getByRole('button', { name: '关闭' }).click()
+
+    await page.getByRole('button', { name: '新增IP 识别库' }).click()
+    const createModal = page.locator('.data-modal')
+    await expect(createModal.getByLabel('IP 地址 *')).toBeVisible()
+    await expect(createModal.getByLabel('服务器名称 *')).toBeVisible()
+    await createModal.getByRole('button', { name: '取消' }).click()
+    await expect(page.locator('.record-row')).toHaveCount(2)
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true)
+    expect(consoleErrors).toEqual([])
+    await page.screenshot({ path: `${evidenceDir}/${testInfo.project.name}-ip-identity-readability.png`, fullPage: true })
+    await testInfo.attach('browser-console-errors', { body: consoleErrors.join('\n') || 'No console errors', contentType: 'text/plain' })
+  })
+})
