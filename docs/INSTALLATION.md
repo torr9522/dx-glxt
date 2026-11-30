@@ -27,7 +27,7 @@ sudo install -d -o lineatlas -g lineatlas -m 0700 /var/lib/lineatlas
 sudo install -d -o lineatlas -g lineatlas -m 0700 /var/lib/lineatlas/backups
 ```
 
-Create `/etc/lineatlas.env` from `deploy/lineatlas.env`. Keep it root-owned and not world-readable. Do not pre-create or share the Fernet key; the application creates it with mode 0600 at the configured path.
+Create `/etc/lineatlas.env` from `deploy/lineatlas.env.example`. Keep it root-owned and not world-readable. Do not pre-create or share the Fernet key; the application creates it with mode 0600 at the configured path.
 
 ## Install service and proxy
 

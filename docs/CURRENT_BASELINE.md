@@ -7,7 +7,7 @@ Updated: 2026-11-30 (Asia/Shanghai)
 - Application version: v1.2.6.
 - Formal Annotated Tag: `release/v1.2.6`.
 - Private pre-public release Commit: `b3e42d83b04d644881074d9902f5d1276fdeee67`.
-- Public sanitized equivalent Commit: `fad1779695c81fa994fbd5cf6878a9ea6864f3b3`.
+- Public sanitized equivalent Commit: `720e30ee73ae077c1cc291405dabd1f2da50f0c7`.
 - Local branch: `main`.
 - GitHub first publication: **pending at this documentation checkpoint**. Do not claim remote publication until repository creation, push and clean-clone verification complete.
 
@@ -46,7 +46,18 @@ The private formal delivery report recorded:
 - Test residue: 0.
 - Real iOS Safari: NOT TESTED.
 
-First-publication current-tree and clean-clone results will replace the pending section after they actually run.
+## First-publication preparation verification
+
+- Current public tree backend: 43 PASS, one known third-party deprecation warning.
+- Frontend type check and production build: PASS; existing >500 kB bundle warning remains.
+- Gitleaks on 51 public-history commits: 0 findings.
+- Gitleaks on the publishable `git archive` tree: 0 findings.
+- Known private-value scan across every Commit, Commit/Tag message and path: 0 findings.
+- Forbidden database/key/session/evidence paths in the publishable tree: 0 after the environment template was renamed to `.env.example`.
+
+The ignored local `evidence/` directory contains authenticated Playwright traces and is deliberately not publishable. A full local scan found generic-token signatures only inside those ignored traces; raw evidence remains private per retention policy.
+
+Clean-clone and GitHub CI results remain pending until the remote publication steps actually run.
 
 ## Known limitations
 

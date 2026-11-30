@@ -19,7 +19,7 @@ The application listens only on loopback. Caddy terminates TLS and adds HSTS, co
 
 `deploy/lineatlas.service` runs as a dedicated `lineatlas` user with `NoNewPrivileges`, private tmp, strict system protection and only the data directory writable. Uvicorn uses one worker because SQLite writes and in-process login-rate state are intentionally simple for this private deployment.
 
-`deploy/lineatlas.env` defines data, backup, static and key paths. Environment files and generated keys are runtime assets, not source artifacts.
+`deploy/lineatlas.env.example` documents data, backup, static and key paths. The installed `/etc/lineatlas.env` and generated keys are runtime assets, not source artifacts.
 
 ## Controlled release
 

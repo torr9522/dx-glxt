@@ -39,4 +39,4 @@
 
 ## Public history note
 
-首次公开前为去除真实生产信息重写了本项目历史。Tag 名称、注释和拓扑保留，但 Commit/Tag object ID 改变。原始私有 `release/v1.2.6` Commit `b3e42d83...` 映射为公开脱敏 Commit `fad1779695c81fa994fbd5cf6878a9ea6864f3b3`。映射与 Bundle 只离线保存，不在仓库中发布。
+首次公开前为去除真实生产信息重写了本项目历史。Tag 名称、注释和拓扑保留，但 Commit/Tag object ID 改变。原始私有 `release/v1.2.6` Commit `b3e42d83...` 映射为公开脱敏 Commit `720e30ee73ae077c1cc291405dabd1f2da50f0c7`。映射与 Bundle 只离线保存，不在仓库中发布。
