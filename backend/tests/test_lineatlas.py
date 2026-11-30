@@ -805,12 +805,65 @@ def test_business_route_backup_round_trip_preserves_steps_people_and_optional_fi
 
 
 def test_schema_v3_migration_backfills_ordered_steps_and_people(tmp_path: Path):
-    source = Path("/root/lineatlas/evidence/restructure-v120-20261124T101406+0800/lineatlas-pre-v120-20261124T101406+0800.sqlite3")
-    if not source.is_file():
-        pytest.skip("production-copy migration fixture is unavailable")
-    database = tmp_path / "production-copy.sqlite3"
-    shutil.copy2(source, database)
+    database = tmp_path / "schema2-line-fixture.sqlite3"
     migration_engine = create_engine(f"sqlite:///{database}")
+    Base.metadata.create_all(migration_engine)
+    with migration_engine.begin() as connection:
+        connection.exec_driver_sql("DROP TABLE route_split_outputs")
+        connection.exec_driver_sql("DROP TABLE route_steps")
+        connection.exec_driver_sql("DROP TABLE route_people")
+        connection.exec_driver_sql("DROP TABLE ip_identities")
+        connection.exec_driver_sql(
+            "CREATE TABLE schema_migrations (version INTEGER PRIMARY KEY, applied_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)"
+        )
+        connection.exec_driver_sql("INSERT INTO schema_migrations(version) VALUES (2)")
+        connection.exec_driver_sql(
+            """INSERT INTO panels
+            (id,name,software,ownership,notes,is_demo,created_at,updated_at)
+            VALUES ('panel-fixture','Fixture Panel','','owned','',0,CURRENT_TIMESTAMP,CURRENT_TIMESTAMP)"""
+        )
+        for host_id, name, role, address in (
+            ("host-entry", "Fixture Entry", "entry", "192.0.2.10"),
+            ("host-landing", "Fixture Landing", "landing", "198.51.100.20"),
+        ):
+            connection.exec_driver_sql(
+                """INSERT INTO hosts
+                (id,name,address,region,provider,aliases,role,notes,is_demo,created_at,updated_at)
+                VALUES (?,?,?,'','','',?,'',0,CURRENT_TIMESTAMP,CURRENT_TIMESTAMP)""",
+                (host_id, name, address, role),
+            )
+        for endpoint_id, host_id, port in (
+            ("endpoint-entry", "host-entry", 18080),
+            ("endpoint-landing", "host-landing", 18443),
+        ):
+            connection.exec_driver_sql(
+                """INSERT INTO endpoints
+                (id,host_id,port,protocol,purpose,service_name,panel_id,notes,status,split_mode,is_demo,created_at,updated_at)
+                VALUES (?,?,?,'tcp_udp','','','panel-fixture','','active',NULL,0,CURRENT_TIMESTAMP,CURRENT_TIMESTAMP)""",
+                (endpoint_id, host_id, port),
+            )
+        connection.exec_driver_sql(
+            """INSERT INTO connections
+            (id,upstream_endpoint_id,downstream_endpoint_id,panel_id,forward_type,description,verification_status,is_demo,created_at,updated_at)
+            VALUES ('connection-fixture','endpoint-entry','endpoint-landing','panel-fixture','port_forward','','verified',0,CURRENT_TIMESTAMP,CURRENT_TIMESTAMP)"""
+        )
+        connection.exec_driver_sql(
+            """INSERT INTO routes
+            (id,name,notes,status,expires_on,tags,source,split_mode,extra_data,sort_order,is_demo,created_at,updated_at)
+            VALUES ('route-fixture','Fixture Route','','active',NULL,'','',NULL,'{}',0,0,CURRENT_TIMESTAMP,CURRENT_TIMESTAMP)"""
+        )
+        connection.exec_driver_sql(
+            "INSERT INTO route_connections(id,route_id,connection_id,position) VALUES ('route-connection-fixture','route-fixture','connection-fixture',0)"
+        )
+        connection.exec_driver_sql(
+            """INSERT INTO persons(id,name,notes,is_demo,created_at,updated_at)
+            VALUES ('person-fixture','Fixture User','',0,CURRENT_TIMESTAMP,CURRENT_TIMESTAMP)"""
+        )
+        connection.exec_driver_sql(
+            """INSERT INTO assignments
+            (id,person_id,endpoint_id,route_id,notes,is_demo,created_at,updated_at)
+            VALUES ('assignment-fixture','person-fixture','endpoint-landing','route-fixture','Fixture assignment',0,CURRENT_TIMESTAMP,CURRENT_TIMESTAMP)"""
+        )
     run_migrations(migration_engine)
     with migration_engine.connect() as migrated:
         assert migrated.exec_driver_sql("SELECT MAX(version) FROM schema_migrations").scalar_one() == 7
