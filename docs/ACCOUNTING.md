@@ -20,7 +20,7 @@ Merchant and acquisition method are separate. For example, a fictional Merchant 
 
 Required: name.
 
-Optional: Merchant, acquisition method, IP/address, domain, purchase amount, estimated CNY, currency, billing cycle, purchase date, expiry date, renewal URL, account, password and notes. Billing cycle UI provides common choices but the model allows custom text.
+Optional: Merchant, acquisition method, IP/address, domain, purchase amount, estimated CNY, currency, billing cycle, purchase date, expiry date, renewal URL, account, password and notes. Billing cycle uses the fixed values 月付、季付、半年付、年付、一次性、其他. The editor uses a native Select so the current choice can always be replaced directly without first clearing text.
 
 Purchase and expiry dates use `YYYY-MM-DD`. The editor exposes a text field for direct typing plus an adjacent native calendar trigger; frontend and backend both reject impossible dates. Currency is selected from CNY, USD, HKD, JPY, EUR, GBP and SGD. Other values are rejected; schema 3 normalized previously stored nonstandard currencies to USD.
 

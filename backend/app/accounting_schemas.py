@@ -8,6 +8,7 @@ from .accounting_rates import FIXED_CNY_RATES
 
 
 SUPPORTED_CURRENCIES = set(FIXED_CNY_RATES)
+SUPPORTED_BILLING_CYCLES = {"月付", "季付", "半年付", "年付", "一次性", "其他"}
 
 
 def normalize_required(value: str) -> str:
@@ -53,11 +54,19 @@ class ResourceInput(BaseModel):
 
     @field_validator(
         "merchant_name", "acquisition_method", "address", "domain", "currency",
-        "billing_cycle", "renewal_url", "account", "notes",
+        "renewal_url", "account", "notes",
     )
     @classmethod
     def normalize_text(cls, value: str) -> str:
         return value.strip()
+
+    @field_validator("billing_cycle")
+    @classmethod
+    def normalize_billing_cycle(cls, value: str) -> str:
+        normalized = value.strip()
+        if normalized and normalized not in SUPPORTED_BILLING_CYCLES:
+            raise ValueError("付款周期必须从固定选项中选择")
+        return normalized
 
     @field_validator("currency")
     @classmethod

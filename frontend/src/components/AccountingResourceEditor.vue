@@ -2,6 +2,7 @@
 import { computed, reactive, ref } from 'vue'
 import { CalendarDays, Eye, EyeOff } from '@lucide/vue'
 import { post, put } from '../api'
+import { billingCycles, isBillingCycle } from '../accountingPeriods'
 import { estimateCny, fixedCnyRates, supportedCurrencies, type SupportedCurrency } from '../accountingRates'
 import type { AccountingMerchant, AccountingResource } from '../types'
 
@@ -15,6 +16,7 @@ const expiryDatePicker = ref<HTMLInputElement | null>(null)
 const initialCurrency = supportedCurrencies.includes(props.resource?.currency as SupportedCurrency)
   ? props.resource?.currency || ''
   : props.resource?.currency ? 'USD' : ''
+const initialBillingCycle = isBillingCycle(props.resource?.billing_cycle || '') ? props.resource?.billing_cycle || '' : ''
 
 const form = reactive({
   name: props.resource?.name || '',
@@ -24,7 +26,7 @@ const form = reactive({
   domain: props.resource?.domain || '',
   purchase_amount: props.resource?.purchase_amount || '',
   currency: initialCurrency,
-  billing_cycle: props.resource?.billing_cycle || '',
+  billing_cycle: initialBillingCycle,
   purchase_date: props.resource?.purchase_date || '',
   expires_on: props.resource?.expires_on || '',
   renewal_url: props.resource?.renewal_url || '',
@@ -102,7 +104,7 @@ async function save() {
         <label><span>购买金额</span><input v-model="form.purchase_amount" type="number" min="0" step="0.01" placeholder="可选" /></label>
         <label><span>货币</span><select v-model="form.currency"><option value="">未记录</option><option v-for="currency in supportedCurrencies" :key="currency" :value="currency">{{ currency }}</option></select></label>
         <label class="estimated-cny-field"><span>预估人民币</span><input :value="estimatedCny" readonly inputmode="decimal" placeholder="输入金额并选择货币后自动计算" /><small v-if="selectedRate">固定汇率：1 {{ form.currency }} = {{ selectedRate }} CNY</small></label>
-        <label><span>付款周期</span><input v-model="form.billing_cycle" list="accounting-cycle-suggestions" maxlength="80" placeholder="月付、年付、一次性或自定义" /></label>
+        <label><span>付款周期</span><select v-model="form.billing_cycle"><option value="">未记录</option><option v-for="cycle in billingCycles" :key="cycle" :value="cycle">{{ cycle }}</option></select></label>
         <div class="date-form-field"><label for="accounting-purchase-date">购买日期</label><div class="date-entry"><input id="accounting-purchase-date" v-model="form.purchase_date" type="text" inputmode="numeric" maxlength="10" placeholder="YYYY-MM-DD" autocomplete="off" /><button type="button" aria-label="选择购买日期" title="选择购买日期" @click="openDatePicker(purchaseDatePicker)"><CalendarDays :size="17" /></button><input ref="purchaseDatePicker" class="native-date-picker" type="date" tabindex="-1" aria-hidden="true" :value="form.purchase_date" @input="applyPickedDate('purchase_date', $event)" /></div></div>
         <div class="date-form-field"><label for="accounting-expiry-date">到期日期</label><div class="date-entry"><input id="accounting-expiry-date" v-model="form.expires_on" type="text" inputmode="numeric" maxlength="10" placeholder="YYYY-MM-DD" autocomplete="off" /><button type="button" aria-label="选择到期日期" title="选择到期日期" @click="openDatePicker(expiryDatePicker)"><CalendarDays :size="17" /></button><input ref="expiryDatePicker" class="native-date-picker" type="date" tabindex="-1" aria-hidden="true" :value="form.expires_on" @input="applyPickedDate('expires_on', $event)" /></div></div>
         <label><span>续费网站</span><input v-model="form.renewal_url" type="url" maxlength="1000" placeholder="https://…" /></label>
@@ -123,6 +125,5 @@ async function save() {
     <p v-if="error" class="form-error">{{ error }}</p>
     <footer><button class="button secondary" type="button" :disabled="saving" @click="emit('cancel')">取消</button><button class="button primary" type="submit" :disabled="saving">{{ saving ? '正在保存…' : resource ? '保存修改' : '新增资源' }}</button></footer>
     <datalist id="accounting-merchant-suggestions"><option v-for="merchant in merchants" :key="merchant.id" :value="merchant.name" /></datalist>
-    <datalist id="accounting-cycle-suggestions"><option value="月付" /><option value="年付" /><option value="一次性" /><option value="其他" /></datalist>
   </form>
 </template>

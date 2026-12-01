@@ -1146,6 +1146,13 @@ def test_accounting_is_private_independent_and_encrypts_credentials(client: Test
         json=accounting_resource_payload("不支持币种", currency="AUD", password=""),
     )
     assert invalid_currency.status_code == 422
+    invalid_billing_cycle = client.post(
+        "/api/accounting/resources",
+        headers=headers(csrf),
+        json=accounting_resource_payload("不支持付款周期", billing_cycle="双月付", password=""),
+    )
+    assert invalid_billing_cycle.status_code == 422
+    assert "付款周期必须从固定选项中选择" in invalid_billing_cycle.text
     manual_estimate = accounting_resource_payload("禁止手填预估人民币", password="")
     manual_estimate["estimated_cny"] = "999999.99"
     rejected_manual_estimate = client.post(

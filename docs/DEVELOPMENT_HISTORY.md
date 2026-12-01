@@ -171,3 +171,9 @@
 - 规则：今后移动发布门槛以 Google Chrome Android 为目标，不再要求 iOS Safari；真实设备与桌面 Chrome 触摸仿真必须分开报告。
 - 本轮环境：没有 ADB/实体或授权云手机，因此真实 Android Chrome 为 NOT TESTED；使用 Chrome for Testing 159.0.8154.6、Android 11/Pixel 5 UA、390×844、触摸/粗指针仿真完成 31 PASS，另有 5 个明确 desktop-only SKIP。
 - QA 修复：IP 可读性测试改为创建并清理隔离 TEST-NET fixture；旧页面入口测试对齐当前四个手机导航入口；专用短超时套件与默认生产构建分开执行。双库 integrity/FK 通过且 E2E_TEST 残留为 0。
+
+### 付款周期固定 Select
+
+- 根因：资源表单使用 `<input list>` / datalist，浏览器把当前文本和候选建议混合处理，选中后再次打开不稳定，且原选项缺少季付、半年付。
+- 方案：新增共享的六值周期定义，新增/编辑统一使用原生 Select（月付、季付、半年付、年付、一次性、其他，可空）；后端 schema 同步拒绝非固定非空值。
+- 测试：桌面和手机触摸连续切换全部六个选项，创建、编辑、保存和重新打开；后端覆盖非法周期 422。
