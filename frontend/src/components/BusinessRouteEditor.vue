@@ -212,6 +212,8 @@ watch(form, () => { previewing.value = false }, { deep: true })
       <label><span>快速新增使用者</span><input v-model="form.new_person_names" placeholder="输入新名称，多个名称用逗号分隔" /></label>
     </section>
 
+    <div class="complete-route-editor">
+    <div class="complete-route-editor-heading"><strong>完整链路编辑</strong><span>基础节点与分流出口按连接顺序配置</span></div>
     <section class="editor-section route-step-editor">
       <header><div><strong>基础转发链路</strong><span>{{ pathPreview }}</span></div><div class="add-step-control"><select v-model="addRole"><option v-for="role in roles" :key="role.value" :value="role.value">{{ role.label }}</option></select><button class="button secondary small" type="button" @click="addStep"><Plus :size="14" />添加节点</button></div></header>
       <article v-for="(step, index) in form.steps" :key="step.key" class="step-editor-card">
@@ -251,6 +253,7 @@ watch(form, () => { previewing.value = false }, { deep: true })
         </div>
       </article>
     </section>
+    </div>
 
     <datalist id="route-panel-suggestions"><option v-for="panel in panels" :key="panel.id" :value="panel.name" /></datalist>
 

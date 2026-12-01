@@ -39,8 +39,9 @@
 - 路径：`BusinessRouteEditor.vue`、`RouteSplitOutput`、`BusinessRouteInput`。
 - API：随业务线路 POST/PUT 原子保存。
 - 数据：`route_split_outputs`，`landing_position` 指向线路步骤位置。
-- 测试：`v123-task02-split-config`、`v126-task02-split-auto-expand`。
-- 注意：自定义补充信息独立；模式切换不能清空出口；多个落地不能猜测归属。
+- 展示：`BusinessRouteRecord.vue` 将单出口作为落地后的连续卡片，将多出口作为并行分支；编辑器视觉连续但 payload 仍分成 `steps` 与 `split_outputs`。
+- 测试：`v123-task02-split-config`、`v126-task02-split-auto-expand`、`v130-task01-route-split-cards`。
+- 注意：自定义补充信息独立；不能把多出口画成串行链；模式切换不能清空出口；多个落地不能猜测归属。
 
 ### A5. 关系图
 
