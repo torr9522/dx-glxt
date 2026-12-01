@@ -56,6 +56,12 @@ Natural dates are interpreted in `Asia/Shanghai`:
 
 Overview alerts link back to the corresponding Resource.
 
+## Manual renewal
+
+The resource row and expanded detail both expose `续期`. The confirmation dialog shows the current cycle, dates, original-currency amount and estimated CNY, then allows only monthly, quarterly, half-yearly or yearly renewal. It previews the original expiry, new purchase date and new expiry before confirmation; cancel is read-only.
+
+An unexpired resource (including one expiring today) starts from its existing expiry so remaining time is preserved. An expired resource or one without expiry starts from the current `Asia/Shanghai` business date. The backend recalculates the same preview authoritatively and commits billing cycle, purchase date and expiry in one transaction. All identity, Merchant, acquisition, address, amount, currency, estimate, renewal URL, credentials, password ciphertext and notes remain unchanged. Renewal updates the current effective period only; it does not create invoices, orders or payment history.
+
 ## Password lifecycle
 
 The editor hides password input by default. Saving a non-empty password encrypts it with Fernet; an empty edit preserves existing ciphertext unless `clear_password` is true. Lists expose only `has_password`. A user must trigger the CSRF-protected reveal endpoint to view/copy plaintext.
@@ -70,4 +76,4 @@ Initial installation creates no Merchant or Resource and never copies line data.
 
 ## Deliberately out of scope
 
-No external billing API, panel sync, invoice/payment ledger, email/SMS/push reminder, automatic renewal/payment or complex financial analytics.
+No external billing API, panel sync, invoice/payment ledger, email/SMS/push reminder, automatic payment, renewal history ledger or complex financial analytics.

@@ -39,6 +39,7 @@ Key suites:
 - `v130-task07-accounting-period-select`: native Select options, repeated create/edit switching, save/reopen and desktop/mobile touch behavior.
 - Task 08 estimated-CNY wording regression reuses `v127-accounting-resource-form`: create/edit labels and expanded detail must show `预估 CNY`, while the former UI label must be absent.
 - `v130-task09-accounting-date-binding`: 1/3/6/12-month forward and reverse calculation, month-end/leap-year/cross-year clamping, last-user-edit anchoring, one-time/other freedom, save/reopen stability and desktop/mobile interaction.
+- `v130-task10-resource-renewal`: list/detail entry points, cancel safety, four cycle previews, unexpired/expired/no-expiry bases, month clamping, transactional save, field/password preservation, due-state refresh and desktop/mobile scrollability.
 
 Use a fresh temporary `LINEATLAS_DATA_DIR`, a test-only administrator and TEST-NET fixture values. Never point destructive specs at production. Save screenshots/Trace outside the public Git tree or under ignored `evidence/`.
 

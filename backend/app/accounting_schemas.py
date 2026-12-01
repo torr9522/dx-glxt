@@ -5,6 +5,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 
 from .accounting_rates import FIXED_CNY_RATES
+from .accounting_dates import PERIODIC_BILLING_MONTHS
 
 
 SUPPORTED_CURRENCIES = set(FIXED_CNY_RATES)
@@ -72,3 +73,17 @@ class ResourceInput(BaseModel):
     @classmethod
     def normalize_currency(cls, value: str) -> str:
         return value.strip().upper()
+
+
+class ResourceRenewalInput(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    billing_cycle: str = Field(max_length=80)
+
+    @field_validator("billing_cycle")
+    @classmethod
+    def validate_billing_cycle(cls, value: str) -> str:
+        normalized = value.strip()
+        if normalized not in PERIODIC_BILLING_MONTHS:
+            raise ValueError("续期周期必须从月付、季付、半年付或年付中选择")
+        return normalized

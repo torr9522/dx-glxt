@@ -9,9 +9,10 @@ from sqlalchemy.orm import Session, joinedload
 
 from .accounting_backup import create_accounting_backup, list_accounting_backups, restore_accounting_backup
 from .accounting_database import get_accounting_db
+from .accounting_dates import PERIODIC_BILLING_MONTHS, renewal_period
 from .accounting_models import Merchant, Resource
 from .accounting_rates import estimate_cny
-from .accounting_schemas import SUPPORTED_CURRENCIES, MerchantInput, ResourceInput
+from .accounting_schemas import SUPPORTED_CURRENCIES, MerchantInput, ResourceInput, ResourceRenewalInput
 from .auth import get_current_session, require_csrf
 from .credential_crypto import CredentialDecryptionError, decrypt_password, encrypt_password
 from .models import LoginSession
@@ -117,6 +118,22 @@ def resource_values(payload: ResourceInput) -> dict:
     return values
 
 
+def renewal_preview(item: Resource, billing_cycle: str) -> dict:
+    if billing_cycle not in PERIODIC_BILLING_MONTHS:
+        raise HTTPException(status_code=422, detail="续期周期必须从月付、季付、半年付或年付中选择")
+    business_today = today_local()
+    purchase_date, expires_on, basis = renewal_period(item.expires_on, billing_cycle, business_today)
+    return {
+        "resource_id": item.id,
+        "billing_cycle": billing_cycle,
+        "business_date": business_today,
+        "original_expires_on": item.expires_on,
+        "new_purchase_date": purchase_date,
+        "new_expires_on": expires_on,
+        "basis": basis,
+    }
+
+
 def validate_currency(currency: str) -> None:
     if currency and currency not in SUPPORTED_CURRENCIES:
         raise HTTPException(status_code=422, detail="货币必须从固定选项中选择")
@@ -196,6 +213,16 @@ def get_resource(item_id: str, _session: LoginSession = Depends(get_current_sess
     return resource_json(load_resource(db, item_id), detail=True)
 
 
+@router.get("/resources/{item_id}/renewal-preview")
+def preview_resource_renewal(
+    item_id: str,
+    billing_cycle: str,
+    _session: LoginSession = Depends(get_current_session),
+    db: Session = Depends(get_accounting_db),
+):
+    return renewal_preview(load_resource(db, item_id), billing_cycle)
+
+
 @router.post("/resources", status_code=201)
 def create_resource(payload: ResourceInput, _session: LoginSession = Depends(require_csrf), db: Session = Depends(get_accounting_db)):
     validate_currency(payload.currency)
@@ -222,6 +249,22 @@ def update_resource(item_id: str, payload: ResourceInput, _session: LoginSession
     elif payload.password:
         item.password_ciphertext = encrypt_password(payload.password)
     commit_or_conflict(db, "资源保存失败")
+    return resource_json(load_resource(db, item.id), detail=True)
+
+
+@router.post("/resources/{item_id}/renew")
+def renew_resource(
+    item_id: str,
+    payload: ResourceRenewalInput,
+    _session: LoginSession = Depends(require_csrf),
+    db: Session = Depends(get_accounting_db),
+):
+    item = load_resource(db, item_id)
+    preview = renewal_preview(item, payload.billing_cycle)
+    item.billing_cycle = payload.billing_cycle
+    item.purchase_date = preview["new_purchase_date"]
+    item.expires_on = preview["new_expires_on"]
+    commit_or_conflict(db, "资源续期失败")
     return resource_json(load_resource(db, item.id), detail=True)
 
 

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ref } from 'vue'
-import { CalendarDays, Copy, Edit3, ExternalLink, Eye, EyeOff, KeyRound, Trash2 } from '@lucide/vue'
+import { CalendarDays, Copy, Edit3, ExternalLink, Eye, EyeOff, KeyRound, RefreshCw, Trash2 } from '@lucide/vue'
 import type { AccountingResource } from '../types'
 
 const props = defineProps<{
@@ -9,7 +9,7 @@ const props = defineProps<{
   detail?: AccountingResource
   revealedPassword?: string
 }>()
-const emit = defineEmits<{ toggle: []; edit: []; delete: []; reveal: [] }>()
+const emit = defineEmits<{ toggle: []; edit: []; renew: []; delete: []; reveal: [] }>()
 const passwordVisible = ref(false)
 const copied = ref('')
 
@@ -33,14 +33,14 @@ function togglePassword() {
 
 <template>
   <article class="accounting-resource-record" :class="{ expanded }" :data-resource-id="resource.id">
-    <button class="accounting-resource-summary" type="button" :aria-expanded="expanded" @click="emit('toggle')">
-      <span><strong>{{ resource.name }}</strong><small>{{ resource.address || resource.domain || '未记录地址' }}</small></span>
-      <span>{{ resource.merchant_name || '未指定商家' }}</span>
-      <span>{{ resource.billing_cycle || '未记录' }}</span>
-      <span><b class="expiry-status" :class="`expiry-${resource.expiration_status}`">{{ statusLabels[resource.expiration_status] }}</b><small>{{ resource.expires_on || '未记录日期' }}</small></span>
-    </button>
+    <div class="accounting-resource-summary-wrap"><button class="accounting-resource-summary" type="button" :aria-expanded="expanded" @click="emit('toggle')">
+        <span><strong>{{ resource.name }}</strong><small>{{ resource.address || resource.domain || '未记录地址' }}</small></span>
+        <span>{{ resource.merchant_name || '未指定商家' }}</span>
+        <span>{{ resource.billing_cycle || '未记录' }}</span>
+        <span><b class="expiry-status" :class="`expiry-${resource.expiration_status}`">{{ statusLabels[resource.expiration_status] }}</b><small>{{ resource.expires_on || '未记录日期' }}</small></span>
+      </button><button class="button secondary small resource-renew-quick" type="button" :aria-label="`续期 ${resource.name}`" @click="emit('renew')"><RefreshCw :size="14" />续期</button></div>
     <div v-if="expanded" class="accounting-resource-detail">
-      <div class="resource-detail-toolbar"><div><strong>资源详情</strong><span>敏感密码仅在主动查看时解密</span></div><div><button class="button secondary small" type="button" @click="emit('edit')"><Edit3 :size="14" />编辑</button><button class="button danger small" type="button" @click="emit('delete')"><Trash2 :size="14" />删除</button></div></div>
+      <div class="resource-detail-toolbar"><div><strong>资源详情</strong><span>敏感密码仅在主动查看时解密</span></div><div><button class="button secondary small" type="button" @click="emit('renew')"><RefreshCw :size="14" />续期</button><button class="button secondary small" type="button" @click="emit('edit')"><Edit3 :size="14" />编辑</button><button class="button danger small" type="button" @click="emit('delete')"><Trash2 :size="14" />删除</button></div></div>
       <div v-if="!detail" class="resource-detail-loading">正在读取完整资料…</div>
       <template v-else>
         <dl class="resource-detail-grid">

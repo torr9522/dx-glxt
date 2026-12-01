@@ -192,3 +192,13 @@ export interface AccountingOverviewData {
   alerts: AccountingResource[]
   timezone: string
 }
+
+export interface AccountingRenewalPreview {
+  resource_id: string
+  billing_cycle: string
+  business_date: string
+  original_expires_on: string | null
+  new_purchase_date: string
+  new_expires_on: string
+  basis: 'current_expiry' | 'business_today'
+}

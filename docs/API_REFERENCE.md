@@ -93,6 +93,8 @@ Resource 输入：`name` 必填；可选 `merchant_id/merchant_name`、acquisiti
 
 列表响应不含 renewal_url/account/password；详情额外含 renewal_url/account；二者只含 `has_password`，绝不返回密文。
 
+续期预览：`GET /api/accounting/resources/{id}/renewal-preview?billing_cycle=年付`，周期只允许月付/季付/半年付/年付，返回 `business_date/original_expires_on/new_purchase_date/new_expires_on/basis`，不写数据库。确认续期：`POST /api/accounting/resources/{id}/renew`，请求为 `{billing_cycle}` 且需 CSRF；服务端按 Asia/Shanghai 当天重算，在同一事务中更新周期和两个日期。
+
 | Method | Path | Purpose | Auth |
 |---|---|---|---|
 | GET | `/accounting/resources?q=` | 列表和非密码搜索 | Session |

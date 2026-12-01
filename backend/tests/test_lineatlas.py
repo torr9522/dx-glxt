@@ -19,7 +19,9 @@ from sqlalchemy.orm import Session
 
 from backend.app.database import Base, SessionLocal, engine
 from backend.app.accounting_database import AccountingBase, AccountingSessionLocal, accounting_engine
+import backend.app.accounting as accounting_module
 from backend.app.accounting import today_local
+from backend.app.accounting_dates import shift_calendar_months
 from backend.app.accounting_migrations import run_accounting_migrations
 from backend.app.accounting_models import Merchant, Resource
 from backend.app.accounting_rates import estimate_cny
@@ -1096,6 +1098,107 @@ def test_fixed_currency_rates_round_to_two_decimal_cny():
     } == expected
     assert estimate_cny(None, "USD") is None
     assert estimate_cny(Decimal("10.00"), "") is None
+
+
+def test_accounting_calendar_month_shift_clamps_month_ends():
+    assert shift_calendar_months(date(2026, 1, 31), 1) == date(2026, 2, 28)
+    assert shift_calendar_months(date(2024, 1, 31), 1) == date(2024, 2, 29)
+    assert shift_calendar_months(date(2026, 11, 30), 3) == date(2027, 2, 28)
+    assert shift_calendar_months(date(2026, 8, 31), 6) == date(2027, 2, 28)
+    assert shift_calendar_months(date(2024, 2, 29), 12) == date(2025, 2, 28)
+    assert shift_calendar_months(date(2026, 1, 31), -1) == date(2025, 12, 31)
+
+
+def test_accounting_resource_renewal_is_atomic_and_preserves_other_fields(client: TestClient, monkeypatch):
+    monkeypatch.setattr(accounting_module, "today_local", lambda: date(2026, 12, 1))
+    csrf = setup_admin(client, load_demo=False)
+
+    future = client.post(
+        "/api/accounting/resources",
+        headers=headers(csrf),
+        json=accounting_resource_payload(
+            "提前续期资源", purchase_date="2025-12-26", expires_on="2026-12-26",
+        ),
+    )
+    assert future.status_code == 201, future.text
+    future_id = future.json()["id"]
+
+    preview = client.get(
+        f"/api/accounting/resources/{future_id}/renewal-preview",
+        params={"billing_cycle": "年付"},
+    )
+    assert preview.status_code == 200, preview.text
+    assert preview.json() == {
+        "resource_id": future_id,
+        "billing_cycle": "年付",
+        "business_date": "2026-12-01",
+        "original_expires_on": "2026-12-26",
+        "new_purchase_date": "2026-12-26",
+        "new_expires_on": "2027-12-26",
+        "basis": "current_expiry",
+    }
+    unchanged = get_json(client, f"/api/accounting/resources/{future_id}")
+    assert unchanged["purchase_date"] == "2025-12-26"
+    assert unchanged["expires_on"] == "2026-12-26"
+    assert client.post(
+        f"/api/accounting/resources/{future_id}/renew", json={"billing_cycle": "年付"},
+    ).status_code == 403
+
+    renewed = client.post(
+        f"/api/accounting/resources/{future_id}/renew",
+        headers=headers(csrf),
+        json={"billing_cycle": "年付"},
+    )
+    assert renewed.status_code == 200, renewed.text
+    body = renewed.json()
+    assert body["billing_cycle"] == "年付"
+    assert body["purchase_date"] == "2026-12-26"
+    assert body["expires_on"] == "2027-12-26"
+    assert body["name"] == "提前续期资源"
+    assert body["merchant_name"] == "ExampleCloud"
+    assert body["address"] == "203.0.113.26"
+    assert body["domain"] == "resource.example.test"
+    assert body["purchase_amount"] == "88.50"
+    assert body["estimated_cny"] == "592.95"
+    assert body["renewal_url"] == "https://billing.example.test/renew"
+    assert body["account"] == "private-account@example.test"
+    assert body["notes"] == "独立资源备注"
+    revealed = client.post(
+        f"/api/accounting/resources/{future_id}/password/reveal", headers=headers(csrf),
+    )
+    assert revealed.json() == {"password": "Secret-resource-password-126"}
+
+    for name, original_expiry, cycle, expected_purchase, expected_expiry, basis in (
+        ("已过期资源", "2026-11-20", "年付", "2026-12-01", "2027-12-01", "business_today"),
+        ("无到期日资源", None, "月付", "2026-12-01", "2027-01-01", "business_today"),
+        ("月末资源", "2027-01-31", "月付", "2027-01-31", "2027-02-28", "current_expiry"),
+    ):
+        created = client.post(
+            "/api/accounting/resources",
+            headers=headers(csrf),
+            json=accounting_resource_payload(name, expires_on=original_expiry, password=""),
+        )
+        item_id = created.json()["id"]
+        preview_body = get_json(
+            client, f"/api/accounting/resources/{item_id}/renewal-preview?billing_cycle={cycle}",
+        )
+        assert preview_body["basis"] == basis
+        response = client.post(
+            f"/api/accounting/resources/{item_id}/renew",
+            headers=headers(csrf),
+            json={"billing_cycle": cycle},
+        )
+        assert response.status_code == 200, response.text
+        assert response.json()["purchase_date"] == expected_purchase
+        assert response.json()["expires_on"] == expected_expiry
+
+    invalid = client.post(
+        f"/api/accounting/resources/{future_id}/renew",
+        headers=headers(csrf),
+        json={"billing_cycle": "一次性"},
+    )
+    assert invalid.status_code == 422
+    assert "续期周期必须" in invalid.text
 
 
 def test_accounting_is_private_independent_and_encrypts_credentials(client: TestClient):

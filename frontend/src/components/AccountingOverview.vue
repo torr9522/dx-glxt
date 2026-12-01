@@ -5,6 +5,7 @@ import { api, post, put, remove } from '../api'
 import type { AccountingMerchant, AccountingOverviewData, AccountingResource } from '../types'
 import AccountingResourceEditor from './AccountingResourceEditor.vue'
 import AccountingResourceRecord from './AccountingResourceRecord.vue'
+import AccountingResourceRenewal from './AccountingResourceRenewal.vue'
 import ViewToggle from './ViewToggle.vue'
 
 const resources = ref<AccountingResource[]>([])
@@ -21,6 +22,8 @@ const loading = ref(true)
 const error = ref('')
 const editorOpen = ref(false)
 const editing = ref<AccountingResource | null>(null)
+const renewalOpen = ref(false)
+const renewing = ref<AccountingResource | null>(null)
 const merchantManagerOpen = ref(false)
 const merchantName = ref('')
 const merchantEditId = ref('')
@@ -86,6 +89,21 @@ async function openEditor(resource?: AccountingResource) {
 async function saved() {
   editorOpen.value = false
   editing.value = null
+  expandedId.value = ''
+  details.value = {}
+  await load()
+}
+
+async function openRenewal(resource: AccountingResource) {
+  try {
+    renewing.value = details.value[resource.id] || await api<AccountingResource>(`/api/accounting/resources/${resource.id}`)
+    renewalOpen.value = true
+  } catch (reason) { error.value = reason instanceof Error ? reason.message : '资源详情读取失败' }
+}
+
+async function renewed() {
+  renewalOpen.value = false
+  renewing.value = null
   expandedId.value = ''
   details.value = {}
   await load()
@@ -185,13 +203,15 @@ onDeactivated(resetExpandedState)
     <div v-else-if="!resources.length" class="state-panel panel"><Server :size="27" /><strong>{{ submitted ? '没有找到匹配资源' : '还没有服务器资源' }}</strong><p>{{ submitted ? '换一个资源名称、商家、IP 或备注试试。' : '新增第一条真实资源；系统不会创建示例数据。' }}</p><button v-if="!submitted" class="button primary" type="button" @click="openEditor()"><Plus :size="15" />新增资源</button></div>
     <template v-else-if="viewMode === 'resources'">
       <div class="accounting-table-head"><span>资源名称</span><span>商家</span><span>付款周期</span><span>到期状态</span></div>
-      <div class="accounting-resource-list"><AccountingResourceRecord v-for="item in resources" :key="item.id" :resource="item" :expanded="expandedId === item.id" :detail="details[item.id]" :revealed-password="revealedPasswords[item.id]" @toggle="toggleResource(item)" @edit="openEditor(item)" @delete="deleteResource(item)" @reveal="revealPassword(item)" /></div>
+      <div class="accounting-resource-list"><AccountingResourceRecord v-for="item in resources" :key="item.id" :resource="item" :expanded="expandedId === item.id" :detail="details[item.id]" :revealed-password="revealedPasswords[item.id]" @toggle="toggleResource(item)" @edit="openEditor(item)" @renew="openRenewal(item)" @delete="deleteResource(item)" @reveal="revealPassword(item)" /></div>
     </template>
     <div v-else class="accounting-merchant-groups">
-      <section v-for="group in groups" :key="group.id"><button type="button" :aria-expanded="openGroups.has(group.id)" @click="toggleGroup(group.id)"><Building2 :size="17" /><span><strong>{{ group.name }}</strong><small>{{ group.resources.length }} 条资源</small></span><b>{{ openGroups.has(group.id) ? '收起' : '展开' }}</b></button><div v-if="openGroups.has(group.id)" class="accounting-resource-list"><AccountingResourceRecord v-for="item in group.resources" :key="item.id" :resource="item" :expanded="expandedId === item.id" :detail="details[item.id]" :revealed-password="revealedPasswords[item.id]" @toggle="toggleResource(item)" @edit="openEditor(item)" @delete="deleteResource(item)" @reveal="revealPassword(item)" /></div></section>
+      <section v-for="group in groups" :key="group.id"><button type="button" :aria-expanded="openGroups.has(group.id)" @click="toggleGroup(group.id)"><Building2 :size="17" /><span><strong>{{ group.name }}</strong><small>{{ group.resources.length }} 条资源</small></span><b>{{ openGroups.has(group.id) ? '收起' : '展开' }}</b></button><div v-if="openGroups.has(group.id)" class="accounting-resource-list"><AccountingResourceRecord v-for="item in group.resources" :key="item.id" :resource="item" :expanded="expandedId === item.id" :detail="details[item.id]" :revealed-password="revealedPasswords[item.id]" @toggle="toggleResource(item)" @edit="openEditor(item)" @renew="openRenewal(item)" @delete="deleteResource(item)" @reveal="revealPassword(item)" /></div></section>
     </div>
 
     <Teleport to="body"><div v-if="editorOpen" class="modal-backdrop accounting-modal-backdrop" role="presentation" @click.self="editorOpen = false"><section class="accounting-editor-modal" role="dialog" aria-modal="true" :aria-label="editing ? `编辑资源：${editing.name}` : '新增服务器资源'"><header><div><h2>{{ editing ? '编辑服务器资源' : '新增服务器资源' }}</h2><p>只填写当前知道的信息，密码会加密保存。</p></div><button class="icon-button" type="button" aria-label="关闭资源编辑器" @click="editorOpen = false"><X :size="18" /></button></header><div class="accounting-editor-body"><AccountingResourceEditor :key="editing?.id || 'new'" :resource="editing" :merchants="merchants" @saved="saved" @cancel="editorOpen = false" /></div></section></div></Teleport>
+
+    <Teleport to="body"><div v-if="renewalOpen && renewing" class="modal-backdrop accounting-modal-backdrop" role="presentation" @click.self="renewalOpen = false"><section class="accounting-editor-modal accounting-renewal-modal" role="dialog" aria-modal="true" :aria-label="`续期资源：${renewing.name}`"><header><div><h2>续期服务器资源</h2><p>确认后只更新付款周期、购买日期和到期日期。</p></div><button class="icon-button" type="button" aria-label="关闭续期弹窗" @click="renewalOpen = false"><X :size="18" /></button></header><div class="accounting-editor-body"><AccountingResourceRenewal :key="renewing.id" :resource="renewing" @saved="renewed" @cancel="renewalOpen = false" /></div></section></div></Teleport>
 
     <Teleport to="body"><div v-if="merchantManagerOpen" class="modal-backdrop accounting-modal-backdrop" role="presentation" @click.self="merchantManagerOpen = false"><section class="merchant-manager-modal" role="dialog" aria-modal="true" aria-label="商家管理"><header><div><h2>商家管理</h2><p>删除商家不会删除资源；仍被引用时必须先解除关联。</p></div><button class="icon-button" type="button" aria-label="关闭商家管理" @click="merchantManagerOpen = false"><X :size="18" /></button></header><form @submit.prevent="saveMerchant"><label><span>{{ merchantEditId ? '修改商家名称' : '新增商家' }}</span><input v-model="merchantName" maxlength="160" placeholder="例如：ExampleCloud" /></label><button class="button primary" type="submit">{{ merchantEditId ? '保存名称' : '新增商家' }}</button><button v-if="merchantEditId" class="button secondary" type="button" @click="beginMerchantEdit()">取消编辑</button></form><p v-if="merchantError" class="form-error">{{ merchantError }}</p><div class="merchant-manager-list"><div v-for="merchant in merchants" :key="merchant.id"><span><strong>{{ merchant.name }}</strong><small>{{ merchant.resource_count }} 条资源</small></span><button class="button secondary small" type="button" @click="beginMerchantEdit(merchant)">编辑</button><button class="icon-button danger" type="button" :aria-label="`删除商家 ${merchant.name}`" @click="deleteMerchant(merchant)"><Trash2 :size="15" /></button></div><p v-if="!merchants.length">还没有商家，可在这里新增，也可在资源表单中直接输入。</p></div></section></div></Teleport>
   </section>
