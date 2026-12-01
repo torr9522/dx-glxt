@@ -24,6 +24,12 @@ Optional: Merchant, acquisition method, IP/address, domain, purchase amount, est
 
 Purchase and expiry dates use `YYYY-MM-DD`. The editor exposes a text field for direct typing plus an adjacent native calendar trigger; frontend and backend both reject impossible dates. Currency is selected from CNY, USD, HKD, JPY, EUR, GBP and SGD. Other values are rejected; schema 3 normalized previously stored nonstandard currencies to USD.
 
+### Billing-cycle date assistance
+
+Monthly, quarterly, half-yearly and yearly cycles represent 1, 3, 6 and 12 calendar months. Selecting or changing one of these cycles performs one calculation from the only populated date, or from the date most recently edited by the user in the current editor session. If both dates are empty, the first valid date entered after cycle selection fills the other date once. The dates are then independent: later manual edits are never continuously overwritten, and reopening an existing record does not recalculate saved values. One-time and other cycles never calculate dates.
+
+Month arithmetic is based on calendar months, not fixed day counts or UTC timestamps. If the target month lacks the source day, the result is clamped to the target month's last day (`2026-01-31 + 1 month = 2026-02-28`; leap-year February produces the 29th). When an existing record has two dates but no edit direction in the newly opened session, purchase date is the deterministic fallback anchor for the first cycle change.
+
 `estimated_cny` is a nullable two-decimal stored estimate calculated from `purchase_amount` and the selected currency. The editor updates it immediately and the backend recalculates it authoritatively when saving. Rates are fixed application constants: CNY 1.0000, USD 6.7000, HKD 0.8494, JPY 0.0417, EUR 7.2472, GBP 8.6803 and SGD 5.1505 CNY per unit. The non-USD values were derived once from the European Central Bank reference rates dated 2026-11-30; no runtime exchange-rate API is used.
 
 Accounting schema 3 normalizes any stored nonstandard currency to USD and recalculates estimates once. Blank currencies remain blank. New and updated records only accept the seven supported currencies (or an empty value).
