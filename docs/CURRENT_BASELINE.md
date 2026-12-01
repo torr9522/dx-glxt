@@ -4,9 +4,10 @@ Updated: 2026-12-02 (Asia/Shanghai)
 
 ## Version and Git
 
-- Application version candidate: v1.3.2.
-- Planned Formal Annotated Tag: `release/v1.3.2` (created only after the v1.3.2 release gates pass).
-- Previous Formal Annotated Tag: `release/v1.3.1`.
+- Application version candidate: v1.3.3.
+- Planned Formal Annotated Tag: `release/v1.3.3` (created only after the v1.3.3 release gates pass).
+- Previous Formal Annotated Tag: `release/v1.3.2`.
+- v1.3.3 removes stale SQLite WAL/SHM sidecars after stopping the application and before restoring verified database backups, preventing old WAL pages from replacing restored data.
 - v1.3.2 fixes isolate the Task 02 E2E fixture from business data and replace deployment Gate v1 with the duration/progress-aware Gate v2 policy.
 - CI Artifact architecture feature Tag: `feature/047-v131-ci-artifact-deployment`.
 - CI frontend SBOM working-directory fix Tag: `fix/048-v131-frontend-sbom-cwd`.
