@@ -147,3 +147,9 @@
 - 根因：线路展开 ID 写入 URL query，且线路/记账页面被 `KeepAlive` 缓存；记账数据重载还会默认展开全部商家组。
 - 方案：线路、资源和商家组改为页面局部临时状态，在页面激活/停用时清空；不清空搜索、筛选或视图模式，页内编辑器/关系图也不触发重置。
 - 测试：`v130-task02-collapse-state-reset.spec.ts` 在桌面和手机触摸视口验证刷新、跨系统切换、后退/前进、搜索保留、资源详情和商家分组。
+
+### 依赖安全治理
+
+- 审计基线：GitHub 显示 23 条 manifest-level Dependabot alerts（12 High、5 Moderate、6 Low），对应 12 个唯一公告；同一运行依赖同时出现在 `requirements.txt` 和通过 `-r` 引用它的开发清单中，因此部分公告重复计数。前端 `npm audit` 为 0。
+- 修复：按每个上游公告的最高最低安全门槛，将 `cryptography` 46.0.7 → 50.0.0、`python-multipart` 0.0.20 → 0.0.31、开发依赖 `pytest` 8.3.4 → 9.0.3；独立 `pip-audit` 还发现 FastAPI 0.115.6 间接锁定的 Starlette 0.41.3 有漏洞，因此采用首个官方支持 Starlette 1.0+ 的 FastAPI 0.133.0，并明确固定最高最低安全门槛 Starlette 1.3.1。没有执行 `audit --force` 或无关依赖树升级。
+- 兼容边界：应用只使用 Fernet，不使用 cryptography 49/50 发生破坏性变化的旧类型别名、证书或有限域 DH 接口；FastAPI/Starlette 升级以全新 Python 环境、完整后端测试、认证/表单/备份路径和独立 `pip-audit` 作为实际兼容性证据。

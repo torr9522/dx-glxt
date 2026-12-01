@@ -78,6 +78,9 @@ Expected values are `ok` and zero rows. Also confirm the line and accounting pat
 - No database/key/env/browser state in `git ls-files`.
 - Password absent from list/detail/search/log/Console and ciphertext absent from API.
 - CSRF required for every mutation and reveal.
+- `pip-audit -r backend/requirements-dev.txt` from a disposable audit environment.
+- `npm --prefix frontend audit` after a clean `npm ci`.
+- Dependabot alert counts and severities queried from GitHub after the audited commit is pushed; do not equate a locally clean scan with a recalculated remote result.
 
 ## Reporting
 
