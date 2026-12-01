@@ -31,7 +31,11 @@ the only authorized repository:
 ```bash
 sha256sum -c dx-glxt-vX.Y.Z-linux-amd64.tar.gz.sha256
 gh attestation verify dx-glxt-vX.Y.Z-linux-amd64.tar.gz \
-  --repo torr9522/dx-glxt
+  --repo torr9522/dx-glxt \
+  --signer-workflow torr9522/dx-glxt/.github/workflows/ci.yml \
+  --source-digest EXPECTED_COMMIT_SHA \
+  --source-ref refs/tags/release/vX.Y.Z \
+  --deny-self-hosted-runners
 ```
 
 The attestation verifies workflow identity and source Commit. The detached

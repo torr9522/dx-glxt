@@ -66,7 +66,7 @@ Before public push scan current tree and all Git objects with Gitleaks (or equiv
 The runtime archive is accepted only when three independent checks agree:
 
 1. GitHub artifact attestation binds its digest to `torr9522/dx-glxt`, the
-   workflow and source Commit.
+   exact workflow, source Commit/ref and a GitHub-hosted runner.
 2. The detached SHA256 protects the transferred archive.
 3. Embedded `SHA256SUMS` and `manifest.json` protect every runtime file, lock
    and wheel.
@@ -75,6 +75,10 @@ Runtime and test Python locks are separate. Production uses `--no-index`,
 `--require-hashes` and `--only-binary`; it cannot silently fall back to PyPI or
 native compilation. The archive and SBOM contain no `.env`, databases, keys,
 host identities, cookies or sessions.
+
+Workflow actions are pinned to full release Commit SHAs, and the Debian 12
+CPython 3.11 smoke-test container is pinned by image digest. Version comments
+remain beside the SHAs for review and automated maintenance.
 
 ## Vulnerability reporting
 
