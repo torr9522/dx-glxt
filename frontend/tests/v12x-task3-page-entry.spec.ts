@@ -28,7 +28,7 @@ test.describe('v1.2.x task 3 page entry map', () => {
     await expect(page).toHaveURL(/\/manage/)
     await expect(page.getByRole('heading', { name: '手工建立真实关系' })).toBeVisible()
     await expect(page.getByRole('button', { name: '建立线路' })).toHaveCount(0)
-    const categories = ['面板', '服务器', '端口', '转发关系', '完整线路', '使用者', '使用者分配']
+    const categories = ['面板', '服务器', 'IP 识别库', '端口', '转发关系', '完整线路', '使用者', '使用者分配']
     const categoryButtons = page.locator('.manager-tabs button')
     await expect(categoryButtons).toHaveCount(categories.length)
     for (const [index, category] of categories.entries()) {
@@ -43,29 +43,32 @@ test.describe('v1.2.x task 3 page entry map', () => {
 
     await page.getByRole('link', { name: '备份恢复' }).click()
     await expect(page).toHaveURL(/\/backup$/)
-    await expect(page.getByRole('heading', { name: '数据备份' })).toBeVisible()
+    await expect(page.getByRole('heading', { name: '备份恢复', exact: true })).toBeVisible()
     await page.goBack()
     await expect(page.getByRole('heading', { name: '手工建立真实关系' })).toBeVisible()
     await page.getByRole('link', { name: '线路总览' }).click()
     await expect(page).toHaveURL(/\/routes$/)
 
     await page.goto('/search?q=示例交换点 B')
-    await expect(page).toHaveURL(/\/routes\?q=示例交换点 B/)
+    await expect(page).toHaveURL(/\/routes\?/)
+    expect(new URL(page.url()).searchParams.get('q')).toBe('示例交换点 B')
     await expect(page.locator('.active-query')).toContainText('示例交换点 B')
     await page.goto('/source-unknown-page')
     await expect(page).toHaveURL(/\/routes$/)
     await expect(page.getByRole('heading', { name: '线路总览' })).toBeVisible()
   })
 
-  test('mobile navigation exposes the same three pages', async ({ page }, testInfo) => {
+  test('mobile navigation exposes all four current pages', async ({ page }, testInfo) => {
     test.skip(testInfo.project.name !== 'mobile-chromium', 'mobile-only')
     await authenticate(page)
-    await page.locator('.mobile-nav').getByRole('link', { name: '管理' }).tap()
+    await page.locator('.mobile-nav').getByRole('link', { name: '数据' }).tap()
     await expect(page.getByRole('heading', { name: '手工建立真实关系' })).toBeVisible()
     await expect(page.getByRole('button', { name: '建立线路' })).toHaveCount(0)
-    await page.locator('.mobile-nav').getByRole('link', { name: '备份恢复' }).tap()
-    await expect(page.getByRole('heading', { name: '数据备份' })).toBeVisible()
-    await page.locator('.mobile-nav').getByRole('link', { name: '总览' }).tap()
+    await page.locator('.mobile-nav').getByRole('link', { name: '记账' }).tap()
+    await expect(page.getByRole('heading', { name: '记账总览' })).toBeVisible()
+    await page.locator('.mobile-nav').getByRole('link', { name: '备份' }).tap()
+    await expect(page.getByRole('heading', { name: '备份恢复', exact: true })).toBeVisible()
+    await page.locator('.mobile-nav').getByRole('link', { name: '线路' }).tap()
     await expect(page.getByRole('heading', { name: '线路总览' })).toBeVisible()
     await page.waitForTimeout(300)
     await page.screenshot({ path: `${evidenceDir}/task3-mobile-route-entry.png`, fullPage: true })

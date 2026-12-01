@@ -78,6 +78,8 @@ npx --prefix frontend playwright test frontend/tests/v126-task03-accounting-syst
 
 The specs expect an authenticated/known test environment according to their own setup; inspect a spec before running it against any non-isolated instance. Full guidance is in `TESTING.md`.
 
+Mobile acceptance targets Google Chrome on Android. Record the physical/cloud device model, Android and Chrome versions, hardware resolution, CSS viewport and touch result. If no real device is available, run the `mobile-chromium` 390×844 touch profile and label it Chrome mobile emulation; its Android user agent and touch APIs do not turn the Linux browser process into a real Android result. iOS Safari is not a DX-GLXT release gate.
+
 ## Debugging map
 
 - 401/403: inspect Session Cookie, `/api/auth/status` and `X-CSRF-Token`.

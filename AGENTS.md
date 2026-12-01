@@ -32,7 +32,7 @@
 8. 生产操作前必须使用 SQLite Backup API 备份并验证完整性与外键。
 9. 线路库和记账库必须分别备份、分别恢复；记账凭据恢复同时考虑 Fernet 密钥。
 10. 自动化 API 测试不能替代真实浏览器操作。
-11. UI 变更至少验收桌面 Chromium 与 390×844 手机触摸 Chromium；没有实体设备时 iOS Safari 标记 `NOT TESTED`。
+11. UI 变更至少验收桌面 Chrome 与 390×844 手机触摸 Chrome。移动端优先使用真实 Android Chrome；只有仿真时必须明确写 `Chrome mobile emulation`，不得冒充真机 PASS。本项目不要求 iOS Safari 作为发布门槛。
 12. 报告只写实际结果，`PARTIAL`、`SKIP`、`NOT TESTED` 不得写成 `PASS`。
 13. 失败时保留证据、说明影响，不通过禁用安全保护或跳过测试伪造成功。
 14. 修改范围保持最小；不混入无关格式化、依赖升级或业务重构。

@@ -165,3 +165,9 @@
 - 基线：Task 04 后的单一主 JS 为 799.89 kB（gzip 257.59 kB），四个业务页面、编辑器和 Cytoscape/Dagre 都由首屏静态导入。
 - 方案：四个顶层页面改为 Vue Router 动态导入；线路表单、关系图编辑和关系图创建使用异步组件；图引擎与布局依赖拆为两个可缓存、仍按需加载的 manual chunks。没有调高 Vite warning 阈值。
 - 结果：入口降至 132.17 kB（gzip 50.32 kB），原始体积减少 83.48%、gzip 减少 80.47%；最大按需 chunk 为 graph-engine 419.47 kB，构建不再出现 500 kB warning。桌面和手机网络证据确认首屏不请求记账、数据管理、备份或图引擎。
+
+### Android Chrome 验收规范
+
+- 规则：今后移动发布门槛以 Google Chrome Android 为目标，不再要求 iOS Safari；真实设备与桌面 Chrome 触摸仿真必须分开报告。
+- 本轮环境：没有 ADB/实体或授权云手机，因此真实 Android Chrome 为 NOT TESTED；使用 Chrome for Testing 159.0.8154.6、Android 11/Pixel 5 UA、390×844、触摸/粗指针仿真完成 31 PASS，另有 5 个明确 desktop-only SKIP。
+- QA 修复：IP 可读性测试改为创建并清理隔离 TEST-NET fixture；旧页面入口测试对齐当前四个手机导航入口；专用短超时套件与默认生产构建分开执行。双库 integrity/FK 通过且 E2E_TEST 残留为 0。

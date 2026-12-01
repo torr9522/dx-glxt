@@ -43,15 +43,18 @@ Use a fresh temporary `LINEATLAS_DATA_DIR`, a test-only administrator and TEST-N
 
 Automation does not replace human inspection. Validate:
 
-- Desktop Chromium 1440×900.
-- Mobile Chromium 390×844 with `isMobile=true`, `hasTouch=true`.
+- Desktop Google Chrome 1440×900.
+- Real Android Google Chrome where available, recording Android/Chrome/device/viewport details.
+- Fallback Chrome mobile emulation at 390×844 with `isMobile=true`, `hasTouch=true`, reported explicitly as emulation rather than a real-device PASS.
 - Login, navigation, route/person views, search, editors, relation graph and Tooltip.
 - AI/full split auto-expansion, multiple outputs, cancel and save/reopen.
 - IP library readability and touch targets.
 - Accounting server/merchant views, CRUD, search, due states and password reveal/hide.
 - Separate line/accounting backup and restore.
 
-Real iOS Safari requires a physical device. If unavailable, write `NOT TESTED`; Chromium emulation is not equivalent.
+iOS Safari is not required. A Chrome/Chromium process on desktop remains an emulation even when it uses an Android user agent, device scale factor and touch APIs.
+
+The startup lifecycle suite expects a deliberately short API timeout. Build its isolated static assets with `VITE_API_TIMEOUT_MS=500 VITE_API_RETRY_DELAY_MS=0`, run the suite, then rebuild without those variables before any general regression or deployment. Do not ship the short-timeout test build.
 
 ## Database checks
 

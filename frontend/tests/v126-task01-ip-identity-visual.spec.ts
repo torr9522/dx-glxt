@@ -23,8 +23,27 @@ async function authenticate(page: Page) {
   await expect(page.getByRole('heading', { name: '线路总览' })).toBeVisible()
 }
 
+async function createIdentity(page: Page, ipAddress: string, serverName: string) {
+  await page.getByRole('button', { name: '新增IP 识别库' }).click()
+  const modal = page.locator('.data-modal')
+  await modal.getByLabel('IP 地址 *').fill(ipAddress)
+  await modal.getByLabel('服务器名称 *').fill(serverName)
+  await modal.getByRole('button', { name: '保存记录' }).click()
+  await expect(modal).toHaveCount(0)
+}
+
+async function removeIdentity(page: Page, serverName: string, required = false) {
+  const row = page.locator('.record-row').filter({ hasText: serverName })
+  if (required) await expect(row).toHaveCount(1)
+  else if (!await row.count()) return
+  page.once('dialog', (dialog) => dialog.accept())
+  await row.getByRole('button', { name: '删除' }).click()
+  await expect(row).toHaveCount(0)
+  await expect(page.locator('.loading-state')).toHaveCount(0)
+}
+
 test.describe('v1.2.6 task 01 IP identity readability', () => {
-  test('keeps the two real mappings read-only while improving typography and touch targets', async ({ page }, testInfo) => {
+  test('keeps two isolated mappings readable while improving typography and touch targets', async ({ page }, testInfo) => {
     const consoleErrors: string[] = []
     page.on('console', (message) => {
       if (message.type() === 'error') consoleErrors.push(message.text())
@@ -32,11 +51,16 @@ test.describe('v1.2.6 task 01 IP identity readability', () => {
     await authenticate(page)
     await page.goto('/manage?kind=ip-identities')
     await expect(page.getByRole('heading', { name: 'IP 识别库管理' })).toBeVisible()
+    await removeIdentity(page, 'E2E_TEST example server alpha')
+    await removeIdentity(page, 'E2E_TEST example server beta')
+    await expect(page.locator('.record-row')).toHaveCount(0)
+    await createIdentity(page, '192.0.2.121', 'E2E_TEST example server alpha')
+    await createIdentity(page, '198.51.100.87', 'E2E_TEST example server beta')
     await expect(page.locator('.record-row')).toHaveCount(2)
     await expect(page.locator('.record-row').nth(0)).toContainText('192.0.2.121')
-    await expect(page.locator('.record-row').nth(0)).toContainText('example server alpha')
+    await expect(page.locator('.record-row').nth(0)).toContainText('E2E_TEST example server alpha')
     await expect(page.locator('.record-row').nth(1)).toContainText('198.51.100.87')
-    await expect(page.locator('.record-row').nth(1)).toContainText('example server beta')
+    await expect(page.locator('.record-row').nth(1)).toContainText('E2E_TEST example server beta')
 
     const metrics = await page.evaluate(() => {
       const style = (selector: string) => getComputedStyle(document.querySelector(selector)!)
@@ -63,7 +87,7 @@ test.describe('v1.2.6 task 01 IP identity readability', () => {
     await page.locator('.record-row').first().getByRole('button', { name: '编辑' }).click()
     const editModal = page.locator('.data-modal')
     await expect(editModal.getByLabel('IP 地址 *')).toHaveValue('192.0.2.121')
-    await expect(editModal.getByLabel('服务器名称 *')).toHaveValue('example server alpha')
+    await expect(editModal.getByLabel('服务器名称 *')).toHaveValue('E2E_TEST example server alpha')
     const formMetrics = await editModal.evaluate((element) => ({
       title: getComputedStyle(element.querySelector('h2')!).fontSize,
       label: getComputedStyle(element.querySelector('label > span')!).fontSize,
@@ -82,5 +106,8 @@ test.describe('v1.2.6 task 01 IP identity readability', () => {
     expect(consoleErrors).toEqual([])
     await page.screenshot({ path: `${evidenceDir}/${testInfo.project.name}-ip-identity-readability.png`, fullPage: true })
     await testInfo.attach('browser-console-errors', { body: consoleErrors.join('\n') || 'No console errors', contentType: 'text/plain' })
+    await removeIdentity(page, 'E2E_TEST example server alpha', true)
+    await removeIdentity(page, 'E2E_TEST example server beta', true)
+    await expect(page.locator('.record-row')).toHaveCount(0)
   })
 })
