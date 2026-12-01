@@ -41,6 +41,14 @@
 14. 修改范围保持最小；不混入无关格式化、依赖升级或业务重构。
 15. UI 字号使用 `styles.css` 的语义 Typography tokens；正常业务文字不得使用 9–11px，也不得用全局 `!important` 强制统一字号。
 
+## 私人报告与 evidence 生命周期
+
+- `/1原/` 根目录只允许保留当前最新的一份 DX-GLXT 完整汇总 Markdown；不得在其中创建子目录或堆积历史报告、截图、日志、Trace、数据库、压缩包或临时文件。
+- 每轮生成新汇总报告后，旧汇总报告迁至私有 `evidence/reports/historical/`；专项审计迁至 `evidence/reports/audits/`，部署、迁移、事故、截图、浏览器 Trace、日志、Artifact 与 Manifest 分别进入对应私有 evidence 分类。
+- 迁移前后记录原路径、目标路径、大小和 SHA256；目标重名时保留两个版本，不覆盖，不删除唯一副本，并维持报告到关联 evidence 的可追溯关系。
+- 原始 evidence 永久保留，除非用户明确授权删除。真实生产日志、截图、数据库、凭据、密钥、Cookie、Session 和私人报告不得提交到 Git 或放入公开 Release；仓库 `.gitignore` 必须继续忽略 `evidence/` 和敏感运行产物。
+- 发现其他项目资料时迁入对应项目的私人归档，不得混入 DX-GLXT evidence。
+
 ## 代码导航
 
 - FastAPI 入口：`backend/app/main.py`

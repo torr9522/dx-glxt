@@ -121,3 +121,20 @@ For a bundle change, record the pre/post raw and gzip table from `npm run build`
 ## Change workflow
 
 Read `AGENTS.md`, keep scope narrow, add tests, update related docs, inspect `git diff`, scan for secrets, then create one Commit and one Annotated Tag for an independent function. Production actions require separate authorization and the deployment checklist.
+
+## Private report archive
+
+`/1原/` is a single-report handoff location, not a durable evidence store. Its
+root must contain exactly one current DX-GLXT full-summary Markdown and no
+subdirectories or auxiliary files. Before replacing that report, inventory
+every existing entry and record its size, timestamps and SHA256.
+
+Move prior full reports to the private
+`evidence/reports/historical/` tree and focused audits to
+`evidence/reports/audits/`. Keep deployment, migration, incident, screenshot,
+browser-trace, log, Artifact and manifest evidence in their matching private
+subtrees. Verify each moved file by size and SHA256 before removing the source
+copy; never overwrite a same-named target or delete the only copy. Evidence
+belongs outside `/1原/`, remains ignored by Git, and may contain no material
+that is uploaded to a public Release. Files for another project must go to
+that project's private archive rather than DX-GLXT's tree.

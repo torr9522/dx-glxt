@@ -63,6 +63,11 @@ source symlink.
 8. Poll loopback health and HTTPS; validate schemas and encrypted credentials.
 9. Keep the prior artifact and its matching pre-migration database/key set.
 
+Both release and rollback tools allow a bounded Uvicorn startup window before
+declaring health failure. A single immediate connection refusal after
+`systemctl start` is not sufficient evidence of a failed rollback; exhausting
+the bounded health loop is.
+
 Stop before any write if the same storage D-state persists, jbd2 enters
 D-state, I/O full PSI approaches 10% and remains elevated, or EXT4/block
 errors appear. Do not reboot or weaken fsync to force a deployment through.
