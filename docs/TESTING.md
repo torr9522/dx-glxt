@@ -95,3 +95,17 @@ Expected values are `ok` and zero rows. Also confirm the line and accounting pat
 ## Reporting
 
 Record the exact command, environment, pass/fail/skip counts, warnings, artifacts and cleanup. Do not turn SKIP, PARTIAL or a script error into PASS without a successful rerun and explanation.
+
+## Runtime Artifact release gates
+
+Every release workflow must pass backend tests and the frontend type/build gate
+before packaging. It then downloads every runtime wheel with
+`--require-hashes --only-binary=:all:`, rejects any sdist, and installs the
+wheelhouse with networking disabled in Debian 12 / CPython 3.11. It validates
+both CycloneDX SBOMs, embedded file hashes, detached archive SHA256 and GitHub
+artifact attestation. A missing or failed gate means no deployable release.
+
+Production validation separately records venv creation time, offline install
+time, Artifact extraction time, PSI, D-state and storage errors. CI success
+does not substitute for desktop Chrome, Android Chrome or database/key restore
+acceptance.

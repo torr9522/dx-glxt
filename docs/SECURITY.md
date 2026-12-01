@@ -61,6 +61,21 @@ Examples use `example.invalid`, `example.com` and RFC 5737 TEST-NET ranges. `.gi
 
 Before public push scan current tree and all Git objects with Gitleaks (or equivalent mature scanner), inspect paths/messages/Annotated Tag messages and run a known-production-value denylist locally. Do not bypass GitHub Push Protection.
 
+## Artifact supply-chain boundary
+
+The runtime archive is accepted only when three independent checks agree:
+
+1. GitHub artifact attestation binds its digest to `torr9522/dx-glxt`, the
+   workflow and source Commit.
+2. The detached SHA256 protects the transferred archive.
+3. Embedded `SHA256SUMS` and `manifest.json` protect every runtime file, lock
+   and wheel.
+
+Runtime and test Python locks are separate. Production uses `--no-index`,
+`--require-hashes` and `--only-binary`; it cannot silently fall back to PyPI or
+native compilation. The archive and SBOM contain no `.env`, databases, keys,
+host identities, cookies or sessions.
+
 ## Vulnerability reporting
 
 Follow root `SECURITY.md`. Do not publish exploit details or private data in an Issue. The repository currently does not publish a private email address.

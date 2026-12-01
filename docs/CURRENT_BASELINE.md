@@ -4,8 +4,9 @@ Updated: 2026-12-01 (Asia/Shanghai)
 
 ## Version and Git
 
-- Application version: v1.3.0.
-- Formal Annotated Tag: `release/v1.3.0`.
+- Application version: v1.3.1.
+- Formal Annotated Tag: `release/v1.3.1` (created only after the v1.3.1 release gates pass).
+- CI Artifact architecture feature Tag: `feature/047-v131-ci-artifact-deployment`.
 - v1.3.0 independent task Tags: `feature/036`, `fix/037`, `security/038`, `fix/039`, `perf/040`, `qa/041`, `fix/042`, `fix/043`, `feature/044`, `feature/045` and `feature/046` with their full `-v130-*` names in Git.
 - Previous formal release: `release/v1.2.9` at `408df8b7e92e1f59ff98729cc3a0104a3386bba8`.
 - Local branch: `main`.
@@ -39,7 +40,19 @@ The Commit ID changed because first-publication history cleanup replaced product
 
 ## Runtime architecture
 
-Vue SPA → Caddy HTTPS → loopback Uvicorn/FastAPI → two SQLite databases. systemd manages application and daily backup timer. Public docs intentionally omit all actual production addresses and data.
+GitHub Actions builds/tests Vue and Python dependencies, emits an attested immutable runtime Artifact, and production verifies and installs it offline. Runtime remains Vue static files → Caddy HTTPS → loopback Uvicorn/FastAPI → two SQLite databases. systemd manages the application and daily backup timer. Production does not contain the frontend build chain.
+
+The Artifact contains a hash-locked CPython 3.11 wheelhouse, final `frontend/dist`, backend runtime source, install/health/rollback scripts, Manifest, detached archive digest and Python/frontend CycloneDX SBOMs. Runtime data and Fernet keys are always external.
+
+## Verified v1.3.1 artifact gates
+
+- Backend isolated hash-lock environment: 48 PASS.
+- Frontend `npm ci`, TypeScript and Vite production build: PASS.
+- Runtime lock: all direct/transitive versions pinned with hashes; test lock is separate.
+- Wheelhouse: 22 wheels, no source distributions; `uvicorn[standard]` build extras removed from production.
+- Debian 12 x86_64 / CPython 3.11 container offline install and import smoke test: PASS.
+- Local Artifact internal hashes, detached SHA256 and final-path venv/shebang validation: PASS.
+- Remote GitHub Actions, attestation and real-server installation remain required release gates until recorded as completed.
 
 ## Verified v1.3.0 local release status
 

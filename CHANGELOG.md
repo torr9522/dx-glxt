@@ -1,6 +1,15 @@
 # Changelog
 
-本文件只记录可由 Git 历史和 Annotated Tag 核验的正式节点。日期采用仓库中的提交/Tag 日期。
+本文件记录可由 Git 历史和 Annotated Tag 核验的正式节点，以及明确标记的当前候选。日期采用仓库中的提交/Tag 日期。
+
+## v1.3.1 candidate — 2026-12-01
+
+- 将生产发布重构为 GitHub Actions CI Build / production runtime-only 模式。
+- 增加完整哈希锁、CPython 3.11 binary-only wheelhouse 和 Debian 12 离线安装门禁。
+- Artifact 只包含后端运行源码、前端 `dist`、wheelhouse、安装工具、Manifest、双 CycloneDX SBOM 和校验文件。
+- 增加 GitHub Artifact Attestation、外部 archive SHA256 与内部逐文件 SHA256。
+- 生产 venv 固定在最终路径，release 目录不可变，数据库与 Fernet key 保持在 release 目录外。
+- 明确生产禁止 Node/npm/Vite/Playwright/开发依赖/native build，并收紧匹配数据库与密钥的回滚契约。
 
 ## v1.3.0 — 2026-12-01
 

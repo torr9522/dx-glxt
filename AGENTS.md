@@ -19,6 +19,9 @@
 - 不操作其他项目、仓库、服务器、网站、DNS、Caddy 或 systemd 服务。
 - 不用 DEMO 数据覆盖真实数据，不把测试数据留在生产库。
 - 线路与记账是两个独立业务数据域；不得添加隐式跨库引用。
+- 生产只部署经过 SHA256、Manifest 和 GitHub provenance 验证的 CI Runtime Artifact。
+- 生产禁止安装 Node/npm/Playwright/构建工具，禁止运行 npm ci、Vite build、前端类型检查或联网源码编译。
+- Python venv 必须直接创建在最终路径；生产只从 Artifact wheelhouse 使用 `--no-index --require-hashes --only-binary` 安装。
 
 ## 开发规则
 
@@ -51,6 +54,8 @@
 - 记账视图：`frontend/src/components/AccountingOverview.vue`
 - 自动化测试：`backend/tests/`、`frontend/tests/`
 - 部署模板：`deploy/`
+- Artifact 构建：`scripts/build-release-artifact.sh`、`.github/workflows/ci.yml`
+- Artifact 生产工具：`deploy/artifact/`
 
 ## 最低完成门槛
 

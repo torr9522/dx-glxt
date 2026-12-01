@@ -89,3 +89,11 @@ Connection、Assignment、旧 Route API 和 `lineatlas.v1` JSON 仍承载历史�
 ## 22. 续期只滚动当前有效周期
 
 续期不是账单系统。未到期资源从原到期日起算以保留剩余时间；已过期或无到期日从 Asia/Shanghai 业务当天起算。预览是只读说明，确认时服务端重算，并在一次数据库事务中只更新周期、购买日和到期日。这个边界保护凭据、金额、商家和用户备注，也避免过早引入订单/发票模型。
+
+## 23. CI 构建，生产只运行
+
+生产服务器不承担 Node/npm 解包、TypeScript/Vite、Playwright、Python 依赖解析或
+native build。正式输入是与 Git Commit/Tag 绑定并经过 attestation 的不可变
+Artifact；Python 运行依赖使用完整 hash lock 和 Debian 12/CPython 3.11 验证过的
+binary-only wheelhouse。这样把构建压力从小型生产 VPS 移到可重复 CI，同时保留
+逐文件验证、精确回滚和供应链来源证明。

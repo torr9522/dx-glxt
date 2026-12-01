@@ -2,39 +2,50 @@
 
 ## Before upgrade
 
-1. Read release notes, migration source and rollback plan.
-2. Verify current Commit/Tag, clean source and actual database schema versions.
-3. Check storage health, free space, D-state processes and I/O pressure.
-4. Back up lineatlas.db and accounting.db independently with SQLite Backup API.
-5. Run integrity/FK checks on the backups and preserve the accounting key recovery copy.
-6. Preserve current source, environment manifest and dependency locks in a protected rollback directory.
+1. Resolve the Annotated release Tag and compare its Commit with the attested
+   artifact.
+2. Verify storage, package-manager state, free space, PSI and D-state.
+3. Create and validate independent SQLite Backup API copies of both databases.
+4. Preserve the active Fernet key and verified recovery copy with mode 0600.
+5. Record current artifact, runtime lock, `current` target and service files.
 
-## Stage
+## Build and stage
+
+GitHub Actions—not the production server—runs tests, `npm ci`, type checking,
+Vite build, wheel download, Debian 12 offline-install smoke test, SBOM creation,
+packaging and attestation. A failure in any gate prevents a deployable artifact.
+
+On production, verify the archive and provenance, extract it, and run:
 
 ```bash
-python3 -m venv .venv
-.venv/bin/pip install -r backend/requirements-dev.txt
-npm --prefix frontend ci
-.venv/bin/pytest -q backend/tests
-npm --prefix frontend run build
+sudo extracted/install/deploy-release.sh extracted
 ```
 
-Test migrations on copies, including empty initialization and previous-version upgrade. Never test against live data.
+The script creates no temporary venv and does not access npm or PyPI. It
+installs from the bundled wheelhouse, creates an immutable release directory,
+backs up live databases when replacing an active release, switches `current`
+and checks the exact health version.
 
-For v1.3.0, the line database remains schema 7. Accounting schema 3 → 4 only adds nullable `resources.contact`; the migration is idempotent and does not rewrite existing resources. Verify a copy of the real schema-3 accounting database before deployment. A code-only rollback to v1.2.9 may retain schema 4 because the old ORM ignores the extra column; do not drop the column. Restoring a schema-3 backup is a separate, explicit data-loss decision and requires the matching Fernet key.
+## Database compatibility
 
-## Deploy
+The line database remains schema 7. v1.3.0/v1.3.1 use accounting schema 4;
+upgrading from v1.2.9 migrates schema 3 by adding nullable
+`resources.contact`. Test this migration on an isolated copy before the live
+switch and verify record counts, ciphertext continuity, integrity, foreign
+keys and decryption.
 
-Install to a staging release directory, verify VERSION/Commit/build, stop only the app, switch atomically and restart. Migrations execute during FastAPI lifespan. Poll loopback health before opening user traffic.
+For the production rollback contract, v1.2.9 code is paired with the preserved
+schema-3 accounting backup. Do not treat a code-only downgrade over schema 4 as
+the standard rollback, even though the added nullable column may be tolerated.
 
 ## Post-upgrade
 
-- Expected health version and HTTPS.
-- Both schema versions and both integrity/FK checks.
-- Login, line overview/manage/graph/IP identity, accounting views/CRUD/reminders/password and both backup areas.
-- Desktop and mobile touch acceptance.
-- No test residue, no new log errors, timer healthy.
+Verify localhost and HTTPS health, line schema 7, accounting schema 4, both
+integrity/FK checks, login, line/search/graph/IP features, accounting CRUD,
+renewal/contact/reminders and password reveal. Confirm the backup timer and an
+isolated dual-database/key restore drill. Report desktop Chrome and Android
+Chrome separately; emulation is not a real-device PASS.
 
-## Failure
-
-Do not continue through migration or I/O errors. Keep evidence and follow `ROLLBACK.md`. Database restoration is a separate destructive choice; code rollback alone is preferred when additive schema remains compatible.
+Do not retry through migration, storage or integrity failures. Preserve the
+evidence and use the exact previous artifact plus its matching database/key
+set.

@@ -1,68 +1,84 @@
 # Installation
 
-This is a generic installation using the fictional host `dx-glxt.example.com`. Adapt paths deliberately; never paste production secrets into the repository.
+DX-GLXT v1.3.1 uses a CI Artifact-only production model. Production hosts run
+the application; they do not build it. Examples use only the fictional host
+`dx-glxt.example.com`.
 
-## Requirements
+## Minimal production prerequisites
 
-- Linux host with Python 3.11+ and Node.js/npm compatible with the lock file.
-- Caddy (or another TLS reverse proxy) and systemd for the provided templates.
-- A dedicated service user with write access only to the data directory.
+- Debian 12 x86_64 with CPython 3.11 and `python3-venv`.
+- systemd and Caddy (or an equivalent existing TLS proxy).
+- CA certificates and a tool capable of downloading the release.
+- `gh` is deployment-time only when provenance is verified on the host; it is
+  not an application runtime dependency.
 
-## Build application
+Do not install Node.js, npm, Playwright, TypeScript, Vite, pytest,
+`build-essential` or Rust on a production host. Git is not needed to install a
+release artifact.
 
-```bash
-git clone https://github.com/torr9522/dx-glxt.git /opt/lineatlas/app
-cd /opt/lineatlas/app
-python3 -m venv /opt/lineatlas/venv
-/opt/lineatlas/venv/bin/pip install -r backend/requirements.txt
-npm --prefix frontend ci
-npm --prefix frontend run build
+## Obtain and verify the release
+
+Download both files emitted by the tagged GitHub Actions run:
+
+```text
+dx-glxt-vX.Y.Z-linux-amd64.tar.gz
+dx-glxt-vX.Y.Z-linux-amd64.tar.gz.sha256
 ```
 
-## Create runtime directories
+Verify the detached digest, then verify GitHub's artifact attestation against
+the only authorized repository:
 
 ```bash
-sudo useradd --system --home /var/lib/lineatlas --shell /usr/sbin/nologin lineatlas
-sudo install -d -o lineatlas -g lineatlas -m 0700 /var/lib/lineatlas
-sudo install -d -o lineatlas -g lineatlas -m 0700 /var/lib/lineatlas/backups
+sha256sum -c dx-glxt-vX.Y.Z-linux-amd64.tar.gz.sha256
+gh attestation verify dx-glxt-vX.Y.Z-linux-amd64.tar.gz \
+  --repo torr9522/dx-glxt
 ```
 
-Create `/etc/lineatlas.env` from `deploy/lineatlas.env.example`. Keep it root-owned and not world-readable. Do not pre-create or share the Fernet key; the application creates it with mode 0600 at the configured path.
+The attestation verifies workflow identity and source Commit. The detached
+digest protects transfer to the host. After extraction,
+`install/verify-artifact.sh` checks every embedded file, the runtime lock and
+all wheel hashes. None of these checks may be skipped.
 
-## Install service and proxy
+## Configure runtime assets
 
-Review hard-coded paths in `deploy/lineatlas.service`, then:
+Extract the archive under a root-controlled staging directory. Create
+`/etc/lineatlas.env` from `config/lineatlas.env.example`, keep it mode 0600,
+and restore the authorized databases and Fernet key separately. The artifact
+never contains real data, secrets, host names or addresses.
 
 ```bash
-sudo install -m 0644 deploy/lineatlas.service /etc/systemd/system/lineatlas.service
-sudo systemctl daemon-reload
-sudo systemctl enable --now lineatlas.service
+sudo install -o root -g root -m 0600 lineatlas.env /etc/lineatlas.env
+sudo ./install/install-units.sh "$PWD"
+sudo ./install/deploy-release.sh "$PWD"
 ```
 
-Use `deploy/Caddyfile` as a template and replace only the fictional domain in the server's private Caddy configuration. Do not commit the real domain.
+`install-runtime.sh` creates `/opt/lineatlas/venv` directly at its final path
+and uses only:
 
-```bash
-curl http://127.0.0.1:8765/api/health
+```text
+pip --no-index --find-links wheelhouse --require-hashes --only-binary=:all:
 ```
 
-After HTTPS works, create the first administrator in the browser. Keep `LINEATLAS_COOKIE_SECURE=true` in TLS deployments.
+It never contacts PyPI and never compiles a source distribution. Do not create
+a venv elsewhere and move it; console-script shebangs contain absolute paths.
 
-## Install timed backup
+## Proxy and backups
+
+Add only the dedicated site block based on `deploy/Caddyfile` to the host's
+private Caddy configuration. Do not replace unrelated sites. Enable the timer
+after the first verified application start and execute one isolated restore
+drill before relying on it:
 
 ```bash
-sudo install -m 0644 deploy/lineatlas-backup.service /etc/systemd/system/
-sudo install -m 0644 deploy/lineatlas-backup.timer /etc/systemd/system/
-sudo systemctl daemon-reload
 sudo systemctl enable --now lineatlas-backup.timer
 ```
 
-Trigger the oneshot once and inspect both database backups and the key recovery copy before relying on the timer.
-
 ## Final checks
 
-- `/api/health` reports v1.3.0.
-- HTTPS login/setup works.
-- `lineatlas.db` schema 7 and `accounting.db` schema 4.
-- Both integrity checks are `ok`, both foreign key checks return zero rows.
-- Data and key modes are restrictive; Caddy and application services are active.
-- No DEMO data is loaded unless an administrator explicitly requests it.
+- `/api/health` reports the artifact version.
+- The service uses `/opt/lineatlas/current/backend` and the stable final venv.
+- Line schema is 7; accounting schema is 4.
+- Both integrity checks are `ok`; both foreign-key checks return zero rows.
+- Historical encrypted passwords decrypt with the restored Fernet key.
+- No Node/npm/build tools exist because of this installation.
+- No sustained D-state, abnormal I/O PSI, EXT4 error or restart loop appears.

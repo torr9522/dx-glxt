@@ -151,3 +151,14 @@ sequenceDiagram
 - `/api/health`：进程与版本健康检查。
 
 部署、升级和回滚详见对应文档；公开模板不代表任何真实生产地址。
+
+### CI Artifact boundary
+
+构建边界位于 GitHub Actions。CI 安装 Node/npm 与测试工具，完成 Vue 构建、后端
+测试、完整 Python hash lock、binary-only wheelhouse、SBOM 和 provenance。
+生产边界仅接收最终 `frontend/dist`、后端运行源码与 wheelhouse，不含
+`node_modules`、Playwright、pytest、编译器、真实数据库、环境文件或 Fernet key。
+
+生产目录采用 `/opt/lineatlas/releases/vX.Y.Z` + 原子 `current` symlink；
+`/opt/lineatlas/venv` 是直接在最终路径创建的唯一运行 venv。数据库、备份和密钥
+固定在 `/var/lib/lineatlas`，不随 release 切换。

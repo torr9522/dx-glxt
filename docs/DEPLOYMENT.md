@@ -1,52 +1,74 @@
 # Deployment
 
-## Reference topology
+## CI Build → production run
 
 ```mermaid
 flowchart LR
-    U[Browser] -->|HTTPS dx-glxt.example.com| C[Caddy]
-    C -->|127.0.0.1:8765| F[Uvicorn / FastAPI]
-    F --> S[Vue static dist]
-    F --> L[(lineatlas.db)]
-    F --> A[(accounting.db)]
-    F --> K[accounting.key]
-    T[systemd timer] --> B[sqlite_backup.py]
+    T[Git Commit / Annotated Tag] --> A[GitHub Actions]
+    A --> F[npm ci + type check + Vite build]
+    A --> B[backend tests + hash locks]
+    B --> W[binary-only CPython 3.11 wheelhouse]
+    F --> R[immutable runtime artifact]
+    W --> R
+    R --> S[SHA256 + SBOM + attestation]
+    S --> P[production: verify + offline install]
+    P --> U[loopback Uvicorn]
+    U --> C[Caddy HTTPS]
 ```
 
-The application listens only on loopback. Caddy terminates TLS and adds HSTS, content-type, frame and referrer headers. The public template contains no real host information.
+The production host never runs npm, Vite, TypeScript, Playwright or a native
+compiler. It receives final static files and a complete wheelhouse.
 
-## Service model
+## Artifact contract
 
-`deploy/lineatlas.service` runs as a dedicated `lineatlas` user with `NoNewPrivileges`, private tmp, strict system protection and only the data directory writable. Uvicorn uses one worker because SQLite writes and in-process login-rate state are intentionally simple for this private deployment.
+The archive contains:
 
-`deploy/lineatlas.env.example` documents data, backup, static and key paths. The installed `/etc/lineatlas.env` and generated keys are runtime assets, not source artifacts.
+- `backend/`: runtime application source only.
+- `frontend/dist/`: final static files, no `node_modules` or source maps.
+- `wheelhouse/`: CPython 3.11 Linux x86_64 wheels only.
+- `requirements-runtime.lock`: every direct/transitive version and accepted
+  file hash.
+- `install/`: preflight, verification, offline install, deployment, health and
+  explicit rollback tools.
+- `manifest.json`, `BUILD_INFO`, `SHA256SUMS` and separate Python/frontend
+  CycloneDX SBOMs.
+
+The archive digest is necessarily detached: embedding its own archive digest
+would be self-referential. `manifest.json` records the source identity and
+runtime-lock/wheel hashes; the adjacent `.sha256` records the archive digest;
+GitHub artifact attestation binds that digest to the workflow and Commit.
+
+## Release directories
+
+```text
+/opt/lineatlas/releases/vX.Y.Z/  immutable extracted release
+/opt/lineatlas/current           atomic symlink to one release
+/opt/lineatlas/venv/             one stable, final-path runtime venv
+/var/lib/lineatlas/              databases, backups and Fernet key
+/etc/lineatlas.env               protected runtime configuration
+```
+
+Databases and keys never live in a release directory and never switch with a
+source symlink.
 
 ## Controlled release
 
-1. Confirm authorized target, current Commit/Tag and service state.
-2. Check filesystem free space, D-state processes, I/O pressure and current-boot storage errors. Stop if storage is unhealthy; do not reboot the host as a workaround.
-3. Build and test in staging, never in the live source directory.
-4. Create verified SQLite Backup API copies of both databases and preserve the matching Fernet key recovery copy.
-5. Archive current source/env manifest to a protected rollback location.
-6. Install pinned Python/npm dependencies and build frontend.
-7. Stop only the application for the shortest switch window, atomically switch the staged release, then start it.
-8. Poll localhost health, then HTTPS; if health does not stabilize, execute the pre-verified rollback.
-9. Run desktop/mobile human acceptance and database integrity checks.
+1. Verify target identity, package-manager reliability and storage health.
+2. Verify the detached SHA256 and GitHub provenance before extraction.
+3. Run the embedded content/wheel/manifest verification.
+4. Back up both databases with SQLite Backup API and preserve the matching key.
+5. Install locked wheels offline into the final-path venv.
+6. Copy to a new immutable version directory.
+7. Stop only `lineatlas.service`, atomically switch `current`, then restart.
+8. Poll loopback health and HTTPS; validate schemas and encrypted credentials.
+9. Keep the prior artifact and its matching pre-migration database/key set.
 
-Do not modify DNS, Caddy, firewall or unrelated services during a normal application release.
+Stop before any write if the same storage D-state persists, jbd2 enters
+D-state, I/O full PSI approaches 10% and remains elevated, or EXT4/block
+errors appear. Do not reboot or weaken fsync to force a deployment through.
 
-## Health and logs
+## Service model
 
-- Process: `systemctl is-active lineatlas`.
-- Health: `GET /api/health` returns expected version.
-- Proxy: HTTPS status and security headers.
-- Logs: application journal contains no traceback/status 500 and must not contain credentials.
-- Timer: active/enabled and latest oneshot successful.
-
-## Permissions
-
-- Data/backups/key: service-owned, no broad read access; key and backups mode 0600.
-- Source/static: not writable by the service where possible.
-- Environment: root/service readable only when it contains private settings.
-
-The deployment guide describes architecture, not a universal copy/paste production command. Record every real target and checksum in a private deployment report, never in this public repository.
+The dedicated service user can write only `/var/lib/lineatlas`. Uvicorn uses
+one worker and listens on loopback. Caddy terminates TLS. The daily systemd
+timer uses SQLite Backup API for each database independently.

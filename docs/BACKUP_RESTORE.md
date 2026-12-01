@@ -47,3 +47,15 @@ Perform drills on an isolated directory:
 6. Confirm accounting credentials decrypt with the recovery key.
 
 Never use production data in public fixtures or CI.
+
+## Artifact-era rollback pairing
+
+Each production cutover records the Artifact version/Commit and checksums of
+both pre-cutover database backups plus the Fernet recovery key. The database
+files are never embedded in or stored below an immutable release directory.
+
+For v1.2.9 rollback, restore its preserved schema-3 accounting database and
+matching key together with the v1.2.9 release. For v1.3.0/v1.3.1, use schema 4.
+Do not perform the standard rollback by switching only source while retaining
+an unreviewed database version. Always preserve a forward-recovery copy before
+restoring an older snapshot.

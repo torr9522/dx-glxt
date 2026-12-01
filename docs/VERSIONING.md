@@ -2,8 +2,8 @@
 
 ## Current line
 
-- 应用版本：v1.3.0。
-- 正式 Tag：`release/v1.3.0`。
+- 应用版本：v1.3.1。
+- 计划正式 Tag：`release/v1.3.1`；真实服务器和发布门禁通过前不得创建。
 - 线路 schema：7；记账 schema：4。
 
 ## Commits
@@ -32,6 +32,10 @@
 4. 更新 VERSION/前端版本/健康响应等元数据并创建 release Commit。
 5. 创建 `release/vX.Y.Z` Annotated Tag。
 6. 部署前备份，部署后健康与真人验收。
+
+正式 Tag 触发 CI Runtime Artifact 构建，但 GitHub Release 页面只在 Artifact
+provenance、真实服务器安装和发布验收全部通过后创建。Release 附件必须是该
+tag workflow 产生并验证过的 archive 和 detached SHA256，不得本地另行重打包。
 
 ## Rollback
 

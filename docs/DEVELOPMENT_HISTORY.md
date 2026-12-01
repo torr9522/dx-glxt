@@ -200,3 +200,12 @@
 - accounting schema 4 以可重复的加法迁移新增可空 `resources.contact`；旧记录保持 NULL/空显示，不修改其他数据。
 - 资源身份第三行在桌面端为“联系方式 | 域名”，手机端依响应式表单顺序纵向堆叠。联系方式是不强制格式的独立文本，不与登录账号/备注合并。
 - 联系方式进入资源搜索，但搜索响应仍不包含账号和密码；续期只更新周期/日期，`contact` 保留。
+
+## v1.3.1 — CI Artifact-only 生产发布
+
+三台服务器 I/O 事故审计发现，两台新服务器在应用、pip、npm ci 与数据库迁移
+开始前，均在 Debian `npm` 数百包解包/配置阶段进入 D-state/JBD2/PSI 异常。
+v1.3.1 因此移除生产前端构建链：GitHub Actions 完成构建、测试、完整 hash lock、
+binary-only wheelhouse、双 SBOM、SHA256 与 provenance；生产仅验证并离线安装
+运行 Artifact。release 目录不可变，venv 在最终路径创建，数据库和 Fernet key
+继续作为独立运行资产。

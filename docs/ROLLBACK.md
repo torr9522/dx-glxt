@@ -1,31 +1,44 @@
 # Rollback
 
-## Code rollback
+## Required rollback set
 
-Prefer switching to the preserved previous release directory and environment manifest, then restart only the application and verify health/login. Current line migrations are designed additively; older code may ignore newer tables/columns, but confirm the specific release notes first.
+A rollback unit is not code alone. Preserve together:
 
-## Line database recovery
+- prior release artifact, manifest, detached SHA256 and source Commit/Tag;
+- the runtime lock and wheelhouse inside that artifact;
+- line and accounting SQLite Backup API copies from the same cutover window;
+- the Fernet key/recovery copy that decrypts the accounting ciphertext;
+- environment and systemd/Caddy configuration snapshots.
 
-1. Stop the application.
-2. Preserve the current line database with SQLite Backup API as a forensic/forward-recovery copy.
-3. Select a verified `lineatlas.db` backup from the intended timestamp.
-4. Dispose/close application connections and restore only to the line database path.
-5. Run integrity/FK/schema checks before restart.
+v1.2.9 is paired with accounting schema 3. v1.3.0/v1.3.1 are paired with
+schema 4. The supported emergency downgrade restores the matching database
+set; it does not merely switch code and leave an unreviewed schema behind.
 
-Restoring an older database discards later writes. Never do it automatically just because code rollback is needed.
+## Controlled rollback
 
-## Accounting recovery
+`install/rollback.sh` intentionally requires four explicit arguments: target
+release, line database backup, accounting database backup and key backup. It
+verifies the artifact and both databases, reinstalls that artifact's wheels
+offline into the stable final-path venv, stops only the application, restores
+the selected assets, switches `current`, starts the service and checks the
+expected version.
 
-Use only an `accounting-db-*.sqlite3` backup. Verify the active/recovery Fernet key matches the ciphertext lineage, preserve the current accounting database, restore, then test a known credential reveal through the authenticated UI.
+Restoring a backup discards later writes. First preserve the failed/newer live
+databases as forensic forward-recovery copies. Never infer permission to
+discard those writes.
 
-Never restore a line backup into accounting.db or an accounting backup into lineatlas.db.
+## Database and key rules
 
-Accounting schema 4 only adds nullable `resources.contact`. The v1.2.9/schema-3 code path ignores the extra column, so a code-only rollback may retain the schema-4 database after integrity/FK verification. Do not drop the column during rollback. Restore a pre-migration accounting backup only as an explicit data-loss decision, after preserving the newer database and matching Fernet key.
+- Never restore a line backup to `accounting.db` or vice versa.
+- `integrity_check` must be `ok`; `foreign_key_check` must return zero rows.
+- Do not generate a replacement Fernet key when restoring historical
+  ciphertext.
+- Verify a known credential decrypts without logging or displaying its value.
+- Keep databases outside immutable release directories.
 
-## Key recovery
+## Former server recovery
 
-The accounting key is not derivable from the database. Restore the protected `accounting-key-recovery.key` to the configured key path with owner `lineatlas:lineatlas` and mode 0600. A wrong/new key makes existing passwords undecryptable; do not overwrite a valid key speculatively.
-
-## Service recovery
-
-After source/data/key are internally consistent, start the app, poll localhost health, validate HTTPS, login, both systems and timer. Record exact assets/checksums and any intentionally lost time range in a private incident report.
+If a previous host remains the authorized fallback, start only its DX-GLXT
+application and timer using the recorded commands. Do not modify its Caddy,
+other sites, databases or backups. Reopening the old host and the new host for
+simultaneous writes is prohibited.

@@ -4,7 +4,7 @@ DX-GLXT 是一个私人线路与服务器资源管理系统。线路系统用于
 
 所有业务信息均由用户手工维护。项目不连接转发面板、订阅、代理核心或外部节点 API，不自动同步外部数据，也不控制代理运行。
 
-当前稳定版本为 **v1.3.0**。运行目录、环境变量和部分兼容接口仍使用历史名称 `lineatlas`。
+当前 CI Artifact 架构候选版本为 **v1.3.1**；正式发布须通过远端 CI 与真实服务器门禁。运行目录、环境变量和部分兼容接口仍使用历史名称 `lineatlas`。
 
 ## 核心能力
 
@@ -65,6 +65,15 @@ npm --prefix frontend run build
 ```
 
 浏览器测试需要先启动隔离后端，再按 [测试指南](docs/TESTING.md) 设置 `DX_GLXT_BASE_URL`。API 测试不能替代桌面和手机触摸验收。
+
+## 生产发布模型
+
+生产发布采用 CI Artifact-only：GitHub Actions 完成前端构建、后端测试、
+CPython 3.11 wheelhouse、双 SBOM、SHA256 和 provenance。生产服务器只验证
+Artifact、在最终路径建立 venv、从本地 wheelhouse 离线安装并运行静态文件与
+FastAPI。生产服务器禁止安装 Node/npm、运行 `npm ci`/Vite/Playwright 或编译
+Rust/C/C++。完整流程见 [安装指南](docs/INSTALLATION.md) 和
+[部署指南](docs/DEPLOYMENT.md)。
 
 ## 文档导航
 

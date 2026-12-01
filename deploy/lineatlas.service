@@ -6,7 +6,7 @@ After=network.target
 Type=simple
 User=lineatlas
 Group=lineatlas
-WorkingDirectory=/opt/lineatlas/app/backend
+WorkingDirectory=/opt/lineatlas/current/backend
 EnvironmentFile=/etc/lineatlas.env
 ExecStart=/opt/lineatlas/venv/bin/uvicorn app.main:app --host 127.0.0.1 --port 8765 --workers 1 --proxy-headers --forwarded-allow-ips=127.0.0.1
 Restart=on-failure
