@@ -1,5 +1,5 @@
 product=DX-GLXT
-version=1.2.8
-release_tag=release/v1.2.8
+version=1.2.9
+release_tag=release/v1.2.9
 database_schema=7
 runtime_compatibility=LineAtlas-v1

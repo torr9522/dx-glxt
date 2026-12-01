@@ -22,7 +22,7 @@ Required: name.
 
 Optional: Merchant, acquisition method, IP/address, domain, purchase amount, estimated CNY, currency, billing cycle, purchase date, expiry date, renewal URL, account, password and notes. Billing cycle UI provides common choices but the model allows custom text.
 
-Purchase and expiry dates use `YYYY-MM-DD`. The editor exposes a text field for direct typing plus an adjacent native calendar trigger; frontend and backend both reject impossible dates. Currency is selected from CNY, USD, HKD, JPY, EUR, GBP and SGD. A legacy non-standard value can remain unchanged on an existing Resource, but it cannot be assigned to a new record or changed to another unsupported value.
+Purchase and expiry dates use `YYYY-MM-DD`. The editor exposes a text field for direct typing plus an adjacent native calendar trigger; frontend and backend both reject impossible dates. Currency is selected from CNY, USD, HKD, JPY, EUR, GBP and SGD. Other values are rejected; schema 3 normalized previously stored nonstandard currencies to USD.
 
 `estimated_cny` is a nullable two-decimal stored estimate calculated from `purchase_amount` and the selected currency. The editor updates it immediately and the backend recalculates it authoritatively when saving. Rates are fixed application constants: CNY 1.0000, USD 6.7000, HKD 0.8494, JPY 0.0417, EUR 7.2472, GBP 8.6803 and SGD 5.1505 CNY per unit. The non-USD values were derived once from the European Central Bank reference rates dated 2026-11-30; no runtime exchange-rate API is used.
 

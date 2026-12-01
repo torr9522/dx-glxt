@@ -8,7 +8,7 @@
 
 `backend/tests/test_lineatlas.py` covers authentication/CSRF, search, migrations, business routes, split outputs, IPIdentity, JSON compatibility, accounting CRUD, merchant delete protection, due-date boundaries, Fernet storage/reveal, database isolation and backup/restore.
 
-The v1.2.8 local release regression recorded **45 PASS** and one third-party Starlette/anyio deprecation warning. Deployment and real HTTPS results remain separate release gates and must not be inferred from this command.
+The v1.2.9 local release regression recorded **45 PASS** and one third-party Starlette/anyio deprecation warning. The expiry-boundary test uses the same `Asia/Shanghai` business-date source as production so CI runner timezone does not change its meaning. Deployment and real HTTPS results remain separate release gates and must not be inferred from this command.
 
 ## Frontend type check and production build
 
@@ -58,7 +58,7 @@ PRAGMA integrity_check;
 PRAGMA foreign_key_check;
 ```
 
-Expected values are `ok` and zero rows. Also confirm the line and accounting paths differ, schema versions are 7 and 2, and test identifiers have zero residue.
+Expected values are `ok` and zero rows. Also confirm the line and accounting paths differ, schema versions are 7 and 3, and test identifiers have zero residue.
 
 ## Compatibility and migration
 

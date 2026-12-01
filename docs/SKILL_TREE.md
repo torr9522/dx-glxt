@@ -90,7 +90,7 @@
 - 路径：`AccountingResourceEditor.vue`、`accounting.py`、`accounting_schemas.py`。
 - 搜索：名称、商家、获取方式、地址、域名、账号、续费网站、备注；不含密码。
 - 排序：`sort_order` 固定添加顺序，编辑不移动。
-- 注意：日期支持手输和原生日历；币种为固定集合并兼容旧值原样保留；预估人民币不自动换算。不引用 Route/Node/IPIdentity，不同步外部数据。
+- 注意：日期支持手输和原生日历；币种只允许七种固定值；预估人民币按固化汇率自动换算并由后端权威保存。不引用 Route/Node/IPIdentity，不同步外部数据或实时汇率。
 
 ### B4. 到期提醒
 

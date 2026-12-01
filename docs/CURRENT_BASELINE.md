@@ -4,16 +4,17 @@ Updated: 2026-12-01 (Asia/Shanghai)
 
 ## Version and Git
 
-- Application version: v1.2.8.
-- Formal Annotated Tag: `release/v1.2.8`.
-- Current Feature Commit: `feed9ee` (fixed-rate automatic CNY estimates).
-- Current Feature Tag: `feature/034-v128-accounting-fixed-rates`.
+- Application version: v1.2.9.
+- Formal Annotated Tag: `release/v1.2.9`.
+- Current Fix Commit: `efa7275` (business-date CI test alignment).
+- Current Fix Tag: `fix/035-v129-accounting-business-date-test`.
+- Previous Feature Commit/Tag: `feed9ee` / `feature/034-v128-accounting-fixed-rates` (fixed-rate automatic CNY estimates).
 - Previous v1.2.7 Feature Tags: `feature/032-v127-accounting-resource-form` and `feature/033-v127-typography-system`.
 - Previous v1.2.6 public release Commit: `720e30ee73ae077c1cc291405dabd1f2da50f0c7`.
 - Local branch: `main`.
 - Public repository: `https://github.com/torr9522/dx-glxt`.
 - Visibility / default branch: Public / `main`.
-- Release Commit is the Commit annotated by `release/v1.2.8`; resolve it with `git rev-list -n 1 release/v1.2.8` after checkout.
+- Release Commit is the Commit annotated by `release/v1.2.9`; resolve it with `git rev-list -n 1 release/v1.2.9` after checkout.
 - Remote branches: only `main`.
 - Only `main` is a publishable branch; feature and release markers are Annotated Tags, not remote branches.
 
@@ -42,7 +43,7 @@ The Commit ID changed because first-publication history cleanup replaced product
 
 Vue SPA → Caddy HTTPS → loopback Uvicorn/FastAPI → two SQLite databases. systemd manages application and daily backup timer. Public docs intentionally omit all actual production addresses and data.
 
-## Verified v1.2.8 local release status
+## Verified v1.2.9 local release status
 
 The isolated local release checks recorded:
 
@@ -50,6 +51,7 @@ The isolated local release checks recorded:
 - Frontend type check / production build: PASS (existing large bundle warning).
 - Desktop Chromium 1440×900: PASS.
 - Mobile touch Chromium 390×844: PASS.
+- Expiry-boundary tests use the same `Asia/Shanghai` business date as production.
 - Line schema 7 and accounting schema 3 integrity checks: ok; foreign key violations: 0.
 - Test residue: 0.
 - Real iOS Safari: NOT TESTED.
