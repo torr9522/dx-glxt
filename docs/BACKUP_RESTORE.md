@@ -34,6 +34,9 @@ Restore validates the basename/prefix/suffix, creates a `before-restore` account
 ## Scheduled backup
 
 `deploy/lineatlas-backup.timer` invokes `deploy/sqlite_backup.py`. The script requires both databases and the key, backs up both independently, validates both, creates/verifies key recovery and removes database backups older than 30 days. Retention must be reviewed against local policy.
+When the release switch invokes this script as root, generated backups and the
+recovery key are explicitly assigned the same owner/group as their source
+database or active key so the unprivileged scheduled service can read them.
 
 ## Restore drill
 
