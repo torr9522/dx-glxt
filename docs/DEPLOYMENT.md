@@ -68,9 +68,21 @@ declaring health failure. A single immediate connection refusal after
 `systemctl start` is not sufficient evidence of a failed rollback; exhausting
 the bounded health loop is.
 
-Stop before any write if the same storage D-state persists, jbd2 enters
-D-state, I/O full PSI approaches 10% and remains elevated, or EXT4/block
-errors appear. Do not reboot or weaken fsync to force a deployment through.
+Deployment uses Gate v2. A snapshot with at most two D-state tasks, a brief
+jbd2 D-state, or a short I/O full PSI spike above 10% is recorded as transient
+pressure when commands and disk counters keep progressing; it does not fail a
+deployment by itself. Pause the next write stage and collect stacks when jbd2
+remains in D-state for 30 seconds, three D-state tasks persist for 30 seconds,
+or I/O full PSI avg10 remains at least 25% for 30 seconds. Continue only after
+the warning fully recovers and no hard signature exists.
+
+Immediately stop new writes for a kernel BUG/Oops/panic/NULL dereference,
+`ext4_mb_load_buddy_gfp`, an EXT4 journal abort, a read-only root remount,
+Buffer I/O or block timeout/reset/error, incomplete dpkg state, or filesystem
+inconsistency. Also hard-stop when jbd2 or an apt/dpkg write has no disk
+progress for 90 seconds, five D-state tasks persist for 60 seconds, or I/O full
+PSI avg10 remains at least 60% for 60 seconds. Never kill a D-state task,
+weaken fsync, or force a reboot merely to continue deployment.
 
 ## Service model
 

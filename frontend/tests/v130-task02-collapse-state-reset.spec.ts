@@ -10,7 +10,6 @@ async function authenticate(page: Page) {
   if (await page.getByRole('heading', { name: '创建首位管理员' }).isVisible().catch(() => false)) {
     await page.getByLabel('用户名').fill('e2e_admin')
     await page.locator('input[type="password"]').fill('E2E-only-password-8472')
-    await page.getByText('载入明确标记为 DEMO').click()
     await page.getByRole('button', { name: '创建并进入' }).click()
   } else if (await page.getByRole('heading', { name: '登录私人线路库' }).isVisible().catch(() => false)) {
     await page.getByLabel('用户名').fill('e2e_admin')
@@ -18,6 +17,71 @@ async function authenticate(page: Page) {
     await page.getByRole('button', { name: '安全登录' }).click()
   }
   await expect(page.getByRole('heading', { name: '线路总览' })).toBeVisible()
+}
+
+async function createRoute(page: Page, name: string): Promise<string> {
+  return page.evaluate(async (routeName) => {
+    const auth = await fetch('/api/auth/status', { credentials: 'same-origin' }).then((response) => response.json())
+    const response = await fetch('/api/business-routes', {
+      method: 'POST',
+      credentials: 'same-origin',
+      headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': auth.csrf_token },
+      body: JSON.stringify({
+        name: routeName,
+        status: 'active',
+        expires_on: null,
+        tags: ['E2E_TEST'],
+        source: 'isolated Task 02 fixture',
+        split_mode: null,
+        notes: 'Created and removed by v130-task02-collapse-state-reset.spec.ts',
+        extra: {},
+        person_ids: [],
+        new_person_names: [],
+        steps: [{
+          role: 'entry',
+          label: `${routeName} entry`,
+          address: '192.0.2.202',
+          domain: 'task02.example.test',
+          port: 2202,
+          protocol_type: 'E2E fixture',
+          transport: 'tcp',
+          panel_name: '',
+          aliases: '',
+          notes: '',
+        }],
+        split_outputs: [],
+      }),
+    })
+    if (!response.ok) throw new Error(`route fixture creation failed: ${response.status}`)
+    return (await response.json()).id
+  }, name)
+}
+
+async function cleanupFixtures(page: Page, routeId: string | null, resourceName: string, merchantName: string) {
+  await page.evaluate(async ({ targetRouteId, targetResourceName, targetMerchantName }) => {
+    const auth = await fetch('/api/auth/status', { credentials: 'same-origin' }).then((response) => response.json())
+    const headers = { 'X-CSRF-Token': auth.csrf_token }
+    const resources = await fetch('/api/accounting/resources', { credentials: 'same-origin' }).then((response) => response.json())
+    for (const resource of resources.filter((item: { name: string }) => item.name === targetResourceName)) {
+      const response = await fetch(`/api/accounting/resources/${resource.id}`, {
+        method: 'DELETE', credentials: 'same-origin', headers,
+      })
+      if (!response.ok && response.status !== 404) throw new Error(`resource cleanup failed: ${response.status}`)
+    }
+    const merchants = await fetch('/api/accounting/merchants', { credentials: 'same-origin' }).then((response) => response.json())
+    for (const merchant of merchants.filter((item: { name: string }) => item.name === targetMerchantName)) {
+      const response = await fetch(`/api/accounting/merchants/${merchant.id}`, {
+        method: 'DELETE', credentials: 'same-origin', headers,
+      })
+      if (!response.ok && response.status !== 404) throw new Error(`merchant cleanup failed: ${response.status}`)
+    }
+    if (targetRouteId) {
+      const response = await fetch(`/api/business-routes/${targetRouteId}`, {
+        method: 'DELETE', credentials: 'same-origin', headers,
+      })
+      if (!response.ok && response.status !== 404) throw new Error(`route cleanup failed: ${response.status}`)
+    }
+  }, { targetRouteId: routeId, targetResourceName: resourceName, targetMerchantName: merchantName })
 }
 
 async function openAccounting(page: Page, mobile: boolean) {
@@ -43,92 +107,97 @@ test.describe('v1.3.0 task 02 temporary expansion state', () => {
     const consoleErrors: string[] = []
     page.on('console', (message) => { if (message.type() === 'error') consoleErrors.push(message.text()) })
     await authenticate(page)
+    const suffix = `${testInfo.project.name}-${Date.now()}-${Math.random().toString(16).slice(2)}`
+    const routeName = `E2E_TEST_${suffix}_route`
+    const resourceName = `E2E_TEST_${suffix}_resource`
+    const merchantName = `E2E_TEST_${suffix}_merchant`
+    let routeId: string | null = null
 
-    const routes = page.locator('.business-route-record')
-    await expect(routes.first().locator('.route-expanded')).toHaveCount(0)
-    await routes.first().locator('.route-summary-row').click()
-    await expect(routes.first().locator('.route-expanded')).toBeVisible()
-    await expect(page).not.toHaveURL(/[?&]route=/)
-    await page.reload()
-    await expect(page.locator('.business-route-record.expanded')).toHaveCount(0)
+    try {
+      routeId = await createRoute(page, routeName)
+      await page.reload()
+      const route = page.locator('.business-route-record').filter({ hasText: routeName })
+      await expect(route.locator('.route-expanded')).toHaveCount(0)
+      await route.locator('.route-summary-row').click()
+      await expect(route.locator('.route-expanded')).toBeVisible()
+      await expect(page).not.toHaveURL(/[?&]route=/)
+      await page.reload()
+      await expect(page.locator('.business-route-record.expanded')).toHaveCount(0)
 
-    const routeSearch = page.getByRole('searchbox', { name: '搜索业务线路' })
-    await routeSearch.fill('示例')
-    await page.getByRole('search').getByRole('button', { name: '搜索', exact: true }).click()
-    await expect(page.locator('.active-query')).toContainText('示例')
-    await page.locator('.business-route-record').first().locator('.route-summary-row').click()
-    await expect(page.locator('.business-route-record.expanded')).toHaveCount(1)
-    await page.reload()
-    await expect(page.locator('.active-query')).toContainText('示例')
-    await expect(page.getByRole('searchbox', { name: '搜索业务线路' })).toHaveValue('示例')
-    await expect(page.locator('.business-route-record.expanded')).toHaveCount(0)
+      const routeSearch = page.getByRole('searchbox', { name: '搜索业务线路' })
+      await routeSearch.fill(routeName)
+      await page.getByRole('search').getByRole('button', { name: '搜索', exact: true }).click()
+      await expect(page.locator('.active-query')).toContainText(routeName)
+      await page.locator('.business-route-record').filter({ hasText: routeName }).locator('.route-summary-row').click()
+      await expect(page.locator('.business-route-record.expanded')).toHaveCount(1)
+      await page.reload()
+      await expect(page.locator('.active-query')).toContainText(routeName)
+      await expect(page.getByRole('searchbox', { name: '搜索业务线路' })).toHaveValue(routeName)
+      await expect(page.locator('.business-route-record.expanded')).toHaveCount(0)
 
-    await page.locator('.business-route-record').first().locator('.route-summary-row').click()
-    await openAccounting(page, mobile)
-    await page.goBack()
-    await expect(page.getByRole('heading', { name: '线路总览' })).toBeVisible()
-    await expect(page.locator('.active-query')).toContainText('示例')
-    await expect(page.locator('.business-route-record.expanded')).toHaveCount(0)
-    await page.goForward()
-    await expect(page.getByRole('heading', { name: '记账总览' })).toBeVisible()
+      await page.locator('.business-route-record').filter({ hasText: routeName }).locator('.route-summary-row').click()
+      await openAccounting(page, mobile)
+      await page.goBack()
+      await expect(page.getByRole('heading', { name: '线路总览' })).toBeVisible()
+      await expect(page.locator('.active-query')).toContainText(routeName)
+      await expect(page.locator('.business-route-record.expanded')).toHaveCount(0)
+      await page.goForward()
+      await expect(page.getByRole('heading', { name: '记账总览' })).toBeVisible()
 
-    if (!await page.getByText('还没有服务器资源').isVisible().catch(() => false)) {
-      const stale = page.locator('.accounting-resource-record').filter({ hasText: 'E2E_TEST v130 state resource' }).first()
-      if (await stale.isVisible().catch(() => false)) {
-        if (!(await stale.getAttribute('class'))?.includes('expanded')) await stale.locator('.accounting-resource-summary').click()
-        page.once('dialog', (dialog) => dialog.accept())
-        await stale.getByRole('button', { name: '删除' }).click()
-      }
+      await page.getByRole('button', { name: '新增资源' }).first().click()
+      const editor = page.getByRole('dialog', { name: '新增服务器资源' })
+      await editor.getByLabel('资源名称 *').fill(resourceName)
+      await editor.getByLabel('商家').fill(merchantName)
+      await editor.getByRole('button', { name: '新增资源' }).click()
+      let resource = page.locator('.accounting-resource-record').filter({ hasText: resourceName }).first()
+      await resource.locator('.accounting-resource-summary').click()
+      await expect(resource.locator('.accounting-resource-detail')).toBeVisible()
+      await page.reload()
+      await expect(page.locator('.accounting-resource-record.expanded')).toHaveCount(0)
+
+      const accountingSearch = page.getByRole('searchbox', { name: '搜索服务器资源' })
+      await accountingSearch.fill(resourceName)
+      await page.locator('.accounting-search').getByRole('button', { name: '搜索', exact: true }).click()
+      await expect(page.locator('.active-query')).toContainText(resourceName)
+      resource = page.locator('.accounting-resource-record').filter({ hasText: resourceName }).first()
+      await resource.locator('.accounting-resource-summary').click()
+      await openRoutes(page, mobile)
+      await page.goBack()
+      await expect(page.getByRole('heading', { name: '记账总览' })).toBeVisible()
+      await expect(page.getByRole('searchbox', { name: '搜索服务器资源' })).toHaveValue(resourceName)
+      await expect(page.locator('.active-query')).toContainText(resourceName)
+      await expect(page.locator('.accounting-resource-record.expanded')).toHaveCount(0)
+      await page.goForward()
+      await expect(page.getByRole('heading', { name: '线路总览' })).toBeVisible()
+      await page.goBack()
+
+      await page.getByRole('button', { name: '按商家' }).click()
+      const group = page.locator('.accounting-merchant-groups > section').filter({ hasText: merchantName })
+      await expect(group.locator(':scope > button')).toHaveAttribute('aria-expanded', 'false')
+      await group.locator(':scope > button').click()
+      await expect(group.locator(':scope > button')).toHaveAttribute('aria-expanded', 'true')
+      await openRoutes(page, mobile)
+      await page.goBack()
+      await expect(page.getByRole('button', { name: '按商家' })).toHaveClass(/active/)
+      await expect(page.locator('.accounting-merchant-groups > section').filter({ hasText: merchantName }).locator(':scope > button')).toHaveAttribute('aria-expanded', 'false')
+      await page.screenshot({ path: `${evidenceDir}/${testInfo.project.name}-collapsed-return-state.png`, fullPage: true })
+
+      await page.getByRole('button', { name: '按服务器' }).click()
+      resource = page.locator('.accounting-resource-record').filter({ hasText: resourceName }).first()
+      await resource.locator('.accounting-resource-summary').click()
+      page.once('dialog', (dialog) => dialog.accept())
+      await resource.getByRole('button', { name: '删除' }).click()
+      expect(consoleErrors).toEqual([])
+    } finally {
+      await cleanupFixtures(page, routeId, resourceName, merchantName)
+      await expect.poll(async () => page.evaluate(async (prefix) => {
+        const [routes, resources, merchants] = await Promise.all([
+          fetch('/api/business-routes', { credentials: 'same-origin' }).then((response) => response.json()),
+          fetch('/api/accounting/resources', { credentials: 'same-origin' }).then((response) => response.json()),
+          fetch('/api/accounting/merchants', { credentials: 'same-origin' }).then((response) => response.json()),
+        ])
+        return [...routes, ...resources, ...merchants].filter((item: { name: string }) => item.name?.startsWith(prefix)).length
+      }, `E2E_TEST_${suffix}`)).toBe(0)
     }
-    await page.getByRole('button', { name: '新增资源' }).first().click()
-    const editor = page.getByRole('dialog', { name: '新增服务器资源' })
-    await editor.getByLabel('资源名称 *').fill('E2E_TEST v130 state resource')
-    await editor.getByLabel('商家').fill('E2E_TEST v130 state merchant')
-    await editor.getByRole('button', { name: '新增资源' }).click()
-    let resource = page.locator('.accounting-resource-record').filter({ hasText: 'E2E_TEST v130 state resource' }).first()
-    await resource.locator('.accounting-resource-summary').click()
-    await expect(resource.locator('.accounting-resource-detail')).toBeVisible()
-    await page.reload()
-    await expect(page.locator('.accounting-resource-record.expanded')).toHaveCount(0)
-
-    const accountingSearch = page.getByRole('searchbox', { name: '搜索服务器资源' })
-    await accountingSearch.fill('v130 state')
-    await page.locator('.accounting-search').getByRole('button', { name: '搜索', exact: true }).click()
-    await expect(page.locator('.active-query')).toContainText('v130 state')
-    resource = page.locator('.accounting-resource-record').filter({ hasText: 'E2E_TEST v130 state resource' }).first()
-    await resource.locator('.accounting-resource-summary').click()
-    await openRoutes(page, mobile)
-    await page.goBack()
-    await expect(page.getByRole('heading', { name: '记账总览' })).toBeVisible()
-    await expect(page.getByRole('searchbox', { name: '搜索服务器资源' })).toHaveValue('v130 state')
-    await expect(page.locator('.active-query')).toContainText('v130 state')
-    await expect(page.locator('.accounting-resource-record.expanded')).toHaveCount(0)
-    await page.goForward()
-    await expect(page.getByRole('heading', { name: '线路总览' })).toBeVisible()
-    await page.goBack()
-
-    await page.getByRole('button', { name: '按商家' }).click()
-    await expect(page.locator('.accounting-merchant-groups > section')).toHaveCount(1)
-    const group = page.locator('.accounting-merchant-groups > section').first()
-    await expect(group.locator(':scope > button')).toHaveAttribute('aria-expanded', 'false')
-    await group.locator(':scope > button').click()
-    await expect(group.locator(':scope > button')).toHaveAttribute('aria-expanded', 'true')
-    await openRoutes(page, mobile)
-    await page.goBack()
-    await expect(page.getByRole('button', { name: '按商家' })).toHaveClass(/active/)
-    await expect(page.locator('.accounting-merchant-groups > section').first().locator(':scope > button')).toHaveAttribute('aria-expanded', 'false')
-    await page.screenshot({ path: `${evidenceDir}/${testInfo.project.name}-collapsed-return-state.png`, fullPage: true })
-
-    await page.getByRole('button', { name: '按服务器' }).click()
-    resource = page.locator('.accounting-resource-record').filter({ hasText: 'E2E_TEST v130 state resource' }).first()
-    await resource.locator('.accounting-resource-summary').click()
-    page.once('dialog', (dialog) => dialog.accept())
-    await resource.getByRole('button', { name: '删除' }).click()
-    await page.getByRole('button', { name: '商家管理' }).click()
-    const manager = page.getByRole('dialog', { name: '商家管理' })
-    page.once('dialog', (dialog) => dialog.accept())
-    await manager.getByRole('button', { name: '删除商家 E2E_TEST v130 state merchant' }).click()
-    await manager.getByRole('button', { name: '关闭商家管理' }).click()
-    expect(consoleErrors).toEqual([])
   })
 })

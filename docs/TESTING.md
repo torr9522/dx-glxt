@@ -33,7 +33,7 @@ Key suites:
 - `v127-accounting-resource-form`: typed/picked dates, fixed currency selection and automatic estimated CNY.
 - `v127-typography`: full-site visible-font audit and matching desktop/mobile screenshots.
 - `v130-task01-route-split-cards`: no/single/multiple split-output route cards and editor CRUD.
-- `v130-task02-collapse-state-reset`: route/resource/group collapse across reload, navigation and browser history while search/view state remains.
+- `v130-task02-collapse-state-reset`: creates uniquely named route/resource/merchant fixtures, verifies route/resource/group collapse across reload, navigation and browser history while search/view state remains, and removes only its own records in `finally`. It must pass on an empty database and alongside unrelated pre-existing data, with zero `E2E_TEST_` residue in both databases.
 - `v130-task04-lucide-migration`: visible SVG geometry, critical icon locations and Console/Vue errors after the official package migration.
 - `v130-task05-bundle-loading`: initial route resource set, route-level lazy loading, on-demand Cytoscape/Dagre and measured graph/accounting open time.
 - `v130-task07-accounting-period-select`: native Select options, repeated create/edit switching, save/reopen and desktop/mobile touch behavior.
