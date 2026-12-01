@@ -10,7 +10,7 @@ A rollback unit is not code alone. Preserve together:
 - the Fernet key/recovery copy that decrypts the accounting ciphertext;
 - environment and systemd/Caddy configuration snapshots.
 
-v1.2.9 is paired with accounting schema 3. v1.3.0 through v1.3.3 are paired with
+v1.2.9 is paired with accounting schema 3. v1.3.0 through v1.3.4 are paired with
 schema 4. The supported emergency downgrade restores the matching database
 set; it does not merely switch code and leave an unreviewed schema behind.
 

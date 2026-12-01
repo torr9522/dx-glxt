@@ -2,6 +2,11 @@
 
 本文件记录可由 Git 历史和 Annotated Tag 核验的正式节点，以及明确标记的当前候选。日期采用仓库中的提交/Tag 日期。
 
+## v1.3.4 candidate — 2026-12-02
+
+- 修复发布切换以 root 创建备份后，定时备份服务无法读取 root-owned Fernet recovery key 的问题。
+- 备份工具在 root 调用时将数据库备份和 recovery key 的 owner/group 对齐到对应活动资产；增加权限、内容和恢复资产配对回归测试。
+
 ## v1.3.3 candidate — 2026-12-02
 
 - 修复真实恢复演练发现的 SQLite sidecar 问题：`rollback.sh` 在停止应用后、复制已验证备份前，删除两个目标数据库各自的旧 `-wal/-shm`，避免旧 WAL 重放覆盖恢复内容。
