@@ -1,6 +1,6 @@
 # Data model
 
-字段以 v1.2.9 SQLAlchemy 模型为准。所有 UUID 主键均为 36 字符字符串；大多数实体带 UTC `created_at` / `updated_at`。
+字段以 v1.3.0 SQLAlchemy 模型为准。所有 UUID 主键均为 36 字符字符串；大多数实体带 UTC `created_at` / `updated_at`。
 
 ## Line database: `lineatlas.db` (schema 7)
 

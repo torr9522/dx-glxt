@@ -4,17 +4,14 @@ Updated: 2026-12-01 (Asia/Shanghai)
 
 ## Version and Git
 
-- Application version: v1.2.9.
-- Formal Annotated Tag: `release/v1.2.9`.
-- Current Fix Commit: `efa7275` (business-date CI test alignment).
-- Current Fix Tag: `fix/035-v129-accounting-business-date-test`.
-- Previous Feature Commit/Tag: `feed9ee` / `feature/034-v128-accounting-fixed-rates` (fixed-rate automatic CNY estimates).
-- Previous v1.2.7 Feature Tags: `feature/032-v127-accounting-resource-form` and `feature/033-v127-typography-system`.
-- Previous v1.2.6 public release Commit: `720e30ee73ae077c1cc291405dabd1f2da50f0c7`.
+- Application version: v1.3.0.
+- Formal Annotated Tag: `release/v1.3.0`.
+- v1.3.0 independent task Tags: `feature/036`, `fix/037`, `security/038`, `fix/039`, `perf/040`, `qa/041`, `fix/042`, `fix/043`, `feature/044`, `feature/045` and `feature/046` with their full `-v130-*` names in Git.
+- Previous formal release: `release/v1.2.9` at `408df8b7e92e1f59ff98729cc3a0104a3386bba8`.
 - Local branch: `main`.
 - Public repository: `https://github.com/torr9522/dx-glxt`.
 - Visibility / default branch: Public / `main`.
-- Release Commit is the Commit annotated by `release/v1.2.9`; resolve it with `git rev-list -n 1 release/v1.2.9` after checkout.
+- Release Commit is the Commit annotated by `release/v1.3.0`; resolve it with `git rev-list -n 1 release/v1.3.0` after checkout.
 - Remote branches: only `main`.
 - Only `main` is a publishable branch; feature and release markers are Annotated Tags, not remote branches.
 
@@ -23,7 +20,7 @@ The Commit ID changed because first-publication history cleanup replaced product
 ## Database
 
 - Line database: independent `lineatlas.db`, schema 7.
-- Accounting database: independent `accounting.db`, schema 4 on the v1.3.0 candidate; production remains schema 3 until the guarded release deployment.
+- Accounting database: independent `accounting.db`, schema 4. The v1.3.0 deployment migrates schema 3 additively by adding nullable `resources.contact`.
 - Accounting key: separate Fernet key file and recovery copy.
 - No cross-database foreign keys or automatic synchronization.
 
@@ -44,18 +41,18 @@ The Commit ID changed because first-publication history cleanup replaced product
 
 Vue SPA → Caddy HTTPS → loopback Uvicorn/FastAPI → two SQLite databases. systemd manages application and daily backup timer. Public docs intentionally omit all actual production addresses and data.
 
-## Verified v1.2.9 local release status
+## Verified v1.3.0 local release status
 
 The isolated local release checks recorded:
 
-- Backend: 45 PASS.
-- Frontend type check / production build: PASS (existing large bundle warning).
+- Backend: 48 PASS; one upstream Starlette/anyio deprecation warning.
+- Frontend TypeScript / production build: PASS; entry 132.17 kB raw / 50.32 kB gzip, largest on-demand chunk 419.47 kB, no 500 kB warning.
 - Desktop Chromium 1440×900: PASS.
-- Mobile touch Chromium 390×844: PASS.
+- Chrome mobile touch emulation 390×844: PASS. Real Android Chrome: NOT TESTED because no physical/cloud device was available.
 - Expiry-boundary tests use the same `Asia/Shanghai` business date as production.
-- v1.2.9 release evidence: line schema 7 and accounting schema 3 integrity checks were ok; the v1.3.0 isolated candidate verifies line schema 7 and accounting schema 4 with zero foreign-key violations.
+- Unified candidate regression: 22 PASS across desktop/mobile projects, with at least 654 interaction-site executions; line schema 7 and accounting schema 4 integrity checks were `ok`, foreign-key violations 0.
 - Test residue: 0.
-- Real iOS Safari: NOT TESTED.
+- `npm audit` and `pip-audit`: no known vulnerabilities in committed manifests at the local release gate. Remote Dependabot recalculation and GitHub Actions remain post-push gates.
 
 The private deployment report is the source of truth for production backup, migration and real HTTPS acceptance. Public documentation intentionally excludes actual production addresses and data.
 
@@ -84,15 +81,14 @@ The commit containing this paragraph is intentionally not self-referential; use 
 
 ## Known limitations
 
-- Real iOS Safari has not been tested on a physical device.
-- Vite reports a main bundle larger than 500 kB; no runtime/build failure, but code splitting remains future work.
-- Accounting has no external notifications, payments, automatic renewal, external sync or key-rotation UI.
+- Real Android Chrome was not available; 390×844 Chrome mobile/touch emulation is not a real-device PASS. iOS Safari is outside the current release gate.
+- Accounting has no external notifications, payment/order history, external sync or key-rotation UI. Renewal only rolls the resource's current effective period.
 - Login rate limiting is in-process and intended for the current private deployment scale.
 - No formal open-source license has been selected.
-- GitHub currently reports 23 open dependency alerts (12 high, 5 moderate, 6 low). They were not auto-upgraded because dependency upgrades were outside the first-publication scope; review them in a dedicated, tested dependency task.
+- The pre-fix GitHub baseline was 23 manifest-level alerts (12 high, 5 moderate, 6 low). Local audited manifests are clean; the current remote count must be queried after pushing the dependency commit and must not be inferred from local scans.
 
 ## Next recommendations
 
-1. Add physical iOS Safari acceptance when a device is available.
-2. Evaluate Vite route/component chunking as a dedicated performance task.
-3. Design tested Fernet key rotation before adding any rotation UI.
+1. Add real Android Chrome acceptance when a physical or authorized cloud device is available.
+2. Design tested Fernet key rotation before adding any rotation UI.
+3. Consider renewal history only if an actual order/payment audit requirement emerges.

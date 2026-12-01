@@ -2,9 +2,9 @@
 
 ## Current line
 
-- 应用版本：v1.2.9。
-- 正式 Tag：`release/v1.2.9`。
-- 线路 schema：7；记账 schema：3。
+- 应用版本：v1.3.0。
+- 正式 Tag：`release/v1.3.0`。
+- 线路 schema：7；记账 schema：4。
 
 ## Commits
 

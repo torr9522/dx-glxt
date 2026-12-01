@@ -8,7 +8,7 @@
 
 `backend/tests/test_lineatlas.py` covers authentication/CSRF, search, migrations, business routes, split outputs, IPIdentity, JSON compatibility, accounting CRUD, merchant delete protection, due-date boundaries, Fernet storage/reveal, database isolation and backup/restore.
 
-The v1.2.9 local release regression recorded **45 PASS** and one third-party Starlette/anyio deprecation warning. The expiry-boundary test uses the same `Asia/Shanghai` business-date source as production so CI runner timezone does not change its meaning. Deployment and real HTTPS results remain separate release gates and must not be inferred from this command.
+The v1.3.0 local release regression recorded **48 PASS** and one third-party Starlette/anyio deprecation warning. The expiry-boundary test uses the same `Asia/Shanghai` business-date source as production so CI runner timezone does not change its meaning. Deployment and real HTTPS results remain separate release gates and must not be inferred from this command.
 
 ## Frontend type check and production build
 
@@ -16,7 +16,7 @@ The v1.2.9 local release regression recorded **45 PASS** and one third-party Sta
 npm --prefix frontend run build
 ```
 
-This runs `vue-tsc -b && vite build`. Vite's existing large single-bundle warning is a performance warning, not a build failure; it must still be reported.
+This runs `vue-tsc -b && vite build`. The v1.3.0 baseline entry is 132.17 kB raw / 50.32 kB gzip; the largest on-demand graph-engine chunk is 419.47 kB raw / 134.28 kB gzip, below Vite's default 500 kB warning threshold.
 
 ## Browser tests
 

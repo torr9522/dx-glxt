@@ -54,29 +54,42 @@ async function createResource(page: Page, name: string, purchase: string, expiry
 }
 
 async function deleteResource(page: Page, name: string) {
-  const matches = page.locator('.accounting-resource-record').filter({ hasText: name })
-  while (true) {
-    const before = await matches.count()
-    if (!before) break
-    const row = matches.first()
-    if (!(await row.getAttribute('class'))?.includes('expanded')) await row.locator('.accounting-resource-summary').click()
-    page.once('dialog', (dialog) => dialog.accept())
-    await row.getByRole('button', { name: '删除' }).click()
-    await expect.poll(() => matches.count()).toBeLessThan(before)
-  }
-  await expect(matches).toHaveCount(0)
+  await page.evaluate(async (targetName) => {
+    const auth = await fetch('/api/auth/status', { credentials: 'same-origin' }).then((response) => response.json())
+    const resources = await fetch('/api/accounting/resources', { credentials: 'same-origin' }).then((response) => response.json())
+    for (const resource of resources.filter((item: { name: string }) => item.name === targetName)) {
+      const response = await fetch(`/api/accounting/resources/${resource.id}`, {
+        method: 'DELETE',
+        credentials: 'same-origin',
+        headers: { 'X-CSRF-Token': auth.csrf_token },
+      })
+      if (!response.ok) throw new Error(`resource cleanup failed: ${response.status}`)
+    }
+  }, name)
+  await page.reload()
+  await expect(page.getByRole('heading', { name: '记账总览' })).toBeVisible()
+  await expect(page.locator('.accounting-resource-record').filter({ hasText: name })).toHaveCount(0)
 }
 
 async function deleteRenewalMerchant(page: Page, merchantName: string) {
-  await page.getByRole('button', { name: '商家管理' }).click()
-  const modal = page.getByRole('dialog', { name: '商家管理' })
-  const row = modal.locator('.merchant-manager-list > div').filter({ hasText: merchantName })
-  if (await row.count()) {
-    page.once('dialog', (dialog) => dialog.accept())
-    await row.getByRole('button', { name: `删除商家 ${merchantName}` }).click()
-    await expect(row).toHaveCount(0)
-  }
-  await modal.getByRole('button', { name: '关闭商家管理' }).click()
+  await page.evaluate(async (targetName) => {
+    const auth = await fetch('/api/auth/status', { credentials: 'same-origin' }).then((response) => response.json())
+    const merchants = await fetch('/api/accounting/merchants', { credentials: 'same-origin' }).then((response) => response.json())
+    for (const merchant of merchants.filter((item: { name: string }) => item.name === targetName)) {
+      const response = await fetch(`/api/accounting/merchants/${merchant.id}`, {
+        method: 'DELETE',
+        credentials: 'same-origin',
+        headers: { 'X-CSRF-Token': auth.csrf_token },
+      })
+      if (!response.ok) throw new Error(`merchant cleanup failed: ${response.status}`)
+    }
+  }, merchantName)
+  await page.reload()
+  await expect(page.getByRole('heading', { name: '记账总览' })).toBeVisible()
+  await expect.poll(async () => page.evaluate(async (targetName) => {
+    const merchants = await fetch('/api/accounting/merchants', { credentials: 'same-origin' }).then((response) => response.json())
+    return merchants.filter((item: { name: string }) => item.name === targetName).length
+  }, merchantName)).toBe(0)
 }
 
 test.describe('v1.3.0 task 10 resource renewal', () => {
