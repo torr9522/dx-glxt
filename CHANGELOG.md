@@ -2,6 +2,13 @@
 
 本文件记录可由 Git 历史和 Annotated Tag 核验的正式节点，以及明确标记的当前候选。日期采用仓库中的提交/Tag 日期。
 
+## v1.3.2 candidate — 2026-12-02
+
+- 修复 Task 02 E2E 对“示例”生产数据、第一条线路和唯一商家组的隐式依赖；测试改为创建唯一线路/资源/商家并在 `finally` 中只清理自身记录。
+- 更新历史浏览器用例以匹配当前线路总览、分流卡、刷新收起与 URL 编码契约，并验证空库及存在无关中英文数据时测试仍可靠。
+- 将 Artifact 部署预检从旧单信号 Gate v1 改为 Gate v2：短暂 D-state/jbd2/PSI 峰值只记录，内核 Oops、EXT4/块错误、只读根文件系统和不完整 dpkg 状态仍立即阻断。
+- 增加 Gate v2 脚本回归测试，覆盖瞬时压力放行和四类硬停止条件。
+
 ## v1.3.1 candidate — 2026-12-01
 
 - 将生产发布重构为 GitHub Actions CI Build / production runtime-only 模式。

@@ -28,7 +28,7 @@ and checks the exact health version.
 
 ## Database compatibility
 
-The line database remains schema 7. v1.3.0/v1.3.1 use accounting schema 4;
+The line database remains schema 7. v1.3.0 through v1.3.2 use accounting schema 4;
 upgrading from v1.2.9 migrates schema 3 by adding nullable
 `resources.contact`. Test this migration on an isolated copy before the live
 switch and verify record counts, ciphertext continuity, integrity, foreign

@@ -2,8 +2,9 @@
 
 ## Current line
 
-- 应用版本：v1.3.1。
-- 计划正式 Tag：`release/v1.3.1`；真实服务器和发布门禁通过前不得创建。
+- 应用候选版本：v1.3.2。
+- 计划正式 Tag：`release/v1.3.2`；远端 CI、Artifact 与真实服务器发布门禁通过前不得创建 GitHub Release。
+- 上一正式版本：v1.3.1 / `release/v1.3.1`。
 - 线路 schema：7；记账 schema：4。
 
 ## Commits

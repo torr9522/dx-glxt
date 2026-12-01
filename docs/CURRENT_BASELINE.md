@@ -1,11 +1,13 @@
 # Current baseline
 
-Updated: 2026-12-01 (Asia/Shanghai)
+Updated: 2026-12-02 (Asia/Shanghai)
 
 ## Version and Git
 
-- Application version: v1.3.1.
-- Formal Annotated Tag: `release/v1.3.1` (created only after the v1.3.1 release gates pass).
+- Application version candidate: v1.3.2.
+- Planned Formal Annotated Tag: `release/v1.3.2` (created only after the v1.3.2 release gates pass).
+- Previous Formal Annotated Tag: `release/v1.3.1`.
+- v1.3.2 fixes isolate the Task 02 E2E fixture from business data and replace deployment Gate v1 with the duration/progress-aware Gate v2 policy.
 - CI Artifact architecture feature Tag: `feature/047-v131-ci-artifact-deployment`.
 - CI frontend SBOM working-directory fix Tag: `fix/048-v131-frontend-sbom-cwd`.
 - CI detached-checksum working-directory fix Tag: `fix/049-v131-artifact-checksum-cwd`.
