@@ -48,6 +48,7 @@ function togglePassword() {
           <div><dt>商家</dt><dd>{{ detail.merchant_name || '未指定' }}</dd></div>
           <div><dt>获取方式</dt><dd>{{ detail.acquisition_method || '未记录' }}</dd></div>
           <div><dt>IP / 地址</dt><dd><span>{{ detail.address || '未记录' }}</span><button v-if="detail.address" type="button" aria-label="复制 IP / 地址" @click="copy(detail.address, 'address')"><Copy :size="14" /></button></dd></div>
+          <div><dt>联系方式</dt><dd>{{ detail.contact || '未记录' }}</dd></div>
           <div><dt>域名</dt><dd>{{ detail.domain || '未记录' }}</dd></div>
           <div><dt>购买金额</dt><dd>{{ detail.purchase_amount ? `${detail.purchase_amount} ${detail.currency}`.trim() : '未记录' }}</dd></div>
           <div><dt>预估 CNY</dt><dd>{{ detail.estimated_cny ? `${detail.estimated_cny} CNY` : '未记录' }}</dd></div>

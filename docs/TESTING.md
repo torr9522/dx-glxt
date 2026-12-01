@@ -30,7 +30,7 @@ Key suites:
 - `v124-task02/03`: IP library and hidden Tooltip.
 - `v125-graph-light-blue`: graph palette.
 - `v126-task01/02/03`: IP visual, split auto draft and accounting.
-- `v127-accounting-resource-form`: typed/picked dates, fixed currency selection, automatic estimated CNY and schema 3.
+- `v127-accounting-resource-form`: typed/picked dates, fixed currency selection and automatic estimated CNY.
 - `v127-typography`: full-site visible-font audit and matching desktop/mobile screenshots.
 - `v130-task01-route-split-cards`: no/single/multiple split-output route cards and editor CRUD.
 - `v130-task02-collapse-state-reset`: route/resource/group collapse across reload, navigation and browser history while search/view state remains.
@@ -40,6 +40,7 @@ Key suites:
 - Task 08 estimated-CNY wording regression reuses `v127-accounting-resource-form`: create/edit labels and expanded detail must show `预估 CNY`, while the former UI label must be absent.
 - `v130-task09-accounting-date-binding`: 1/3/6/12-month forward and reverse calculation, month-end/leap-year/cross-year clamping, last-user-edit anchoring, one-time/other freedom, save/reopen stability and desktop/mobile interaction.
 - `v130-task10-resource-renewal`: list/detail entry points, cancel safety, four cycle previews, unexpired/expired/no-expiry bases, month clamping, transactional save, field/password preservation, due-state refresh and desktop/mobile scrollability.
+- `v130-task11-resource-contact`: schema 3→4 idempotent migration, old-record null compatibility, desktop contact/domain row, mobile stacking, create/edit/detail/search/clear and renewal preservation.
 
 Use a fresh temporary `LINEATLAS_DATA_DIR`, a test-only administrator and TEST-NET fixture values. Never point destructive specs at production. Save screenshots/Trace outside the public Git tree or under ignored `evidence/`.
 
@@ -69,7 +70,7 @@ PRAGMA integrity_check;
 PRAGMA foreign_key_check;
 ```
 
-Expected values are `ok` and zero rows. Also confirm the line and accounting paths differ, schema versions are 7 and 3, and test identifiers have zero residue.
+Expected values are `ok` and zero rows. Also confirm the line and accounting paths differ, schema versions are 7 and 4, and test identifiers have zero residue.
 
 ## Compatibility and migration
 

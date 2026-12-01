@@ -23,7 +23,7 @@ The Commit ID changed because first-publication history cleanup replaced product
 ## Database
 
 - Line database: independent `lineatlas.db`, schema 7.
-- Accounting database: independent `accounting.db`, schema 3.
+- Accounting database: independent `accounting.db`, schema 4 on the v1.3.0 candidate; production remains schema 3 until the guarded release deployment.
 - Accounting key: separate Fernet key file and recovery copy.
 - No cross-database foreign keys or automatic synchronization.
 
@@ -36,6 +36,7 @@ The Commit ID changed because first-publication history cleanup replaced product
 - Grouped navigation and independent accounting Resource/Merchant system.
 - Server/Merchant views, search, CRUD, due alerts and authenticated password reveal.
 - Typed or calendar-selected purchase/expiry dates, seven fixed currencies and automatic fixed-rate estimated CNY.
+- Fixed billing-cycle Select, soft calendar-month date assistance, transactional renewal and searchable free-form resource contact.
 - Global Typography tokens for navigation, tables, forms, dialogs, auxiliary text and graph labels.
 - Separate database migrations and backup/restore.
 
@@ -52,7 +53,7 @@ The isolated local release checks recorded:
 - Desktop Chromium 1440×900: PASS.
 - Mobile touch Chromium 390×844: PASS.
 - Expiry-boundary tests use the same `Asia/Shanghai` business date as production.
-- Line schema 7 and accounting schema 3 integrity checks: ok; foreign key violations: 0.
+- v1.2.9 release evidence: line schema 7 and accounting schema 3 integrity checks were ok; the v1.3.0 isolated candidate verifies line schema 7 and accounting schema 4 with zero foreign-key violations.
 - Test residue: 0.
 - Real iOS Safari: NOT TESTED.
 

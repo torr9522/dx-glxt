@@ -20,6 +20,8 @@ Use only an `accounting-db-*.sqlite3` backup. Verify the active/recovery Fernet 
 
 Never restore a line backup into accounting.db or an accounting backup into lineatlas.db.
 
+Accounting schema 4 only adds nullable `resources.contact`. The v1.2.9/schema-3 code path ignores the extra column, so a code-only rollback may retain the schema-4 database after integrity/FK verification. Do not drop the column during rollback. Restore a pre-migration accounting backup only as an explicit data-loss decision, after preserving the newer database and matching Fernet key.
+
 ## Key recovery
 
 The accounting key is not derivable from the database. Restore the protected `accounting-key-recovery.key` to the configured key path with owner `lineatlas:lineatlas` and mode 0600. A wrong/new key makes existing passwords undecryptable; do not overwrite a valid key speculatively.

@@ -194,7 +194,7 @@ onDeactivated(resetExpandedState)
       <button v-for="item in overview.alerts" :key="item.id" type="button" @click="focusAlert(item)"><span>{{ item.name }}</span><b :class="`expiry-${item.expiration_status}`">{{ item.expiration_status === 'expired' ? '已过期' : item.expiration_status === 'today' ? '今天到期' : `${item.days_until_expiry} 天后到期` }}</b></button>
     </section>
 
-    <form class="route-searchbar accounting-search" role="search" @submit.prevent="search"><Search :size="18" /><input v-model="input" type="search" aria-label="搜索服务器资源" placeholder="搜索资源、商家、获取方式、IP、域名、账号、续费网站或备注" /><button v-if="input" type="button" title="清空搜索" aria-label="清空搜索" @click="input = ''; search()"><X :size="16" /></button><button class="button primary" type="submit">搜索</button></form>
+    <form class="route-searchbar accounting-search" role="search" @submit.prevent="search"><Search :size="18" /><input v-model="input" type="search" aria-label="搜索服务器资源" placeholder="搜索资源、商家、获取方式、IP、联系方式、域名、账号、续费网站或备注" /><button v-if="input" type="button" title="清空搜索" aria-label="清空搜索" @click="input = ''; search()"><X :size="16" /></button><button class="button primary" type="submit">搜索</button></form>
     <div class="route-controls accounting-controls"><ViewToggle :model-value="viewMode" label="记账视图" :options="viewOptions" @update:model-value="viewMode = $event === 'merchants' ? 'merchants' : 'resources'" /><span class="route-count">{{ resources.length }} 条资源</span></div>
     <p v-if="submitted" class="active-query"><span>当前搜索：<strong>{{ submitted }}</strong></span><button type="button" @click="input = ''; search()">返回全部资源</button></p>
     <p v-if="error" class="form-error">{{ error }}</p>

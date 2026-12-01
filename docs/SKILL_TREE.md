@@ -87,9 +87,9 @@
 
 ### B3. Resource
 
-- 职责：一个独立购买资源的名称、来源、地址、原币金额、预估 CNY、周期、日期、续费、账号和备注。
+- 职责：一个独立购买资源的名称、来源、地址、联系方式、原币金额、预估 CNY、周期、日期、续费、账号和备注。
 - 路径：`AccountingResourceEditor.vue`、`accounting.py`、`accounting_schemas.py`。
-- 搜索：名称、商家、获取方式、地址、域名、账号、续费网站、备注；不含密码。
+- 搜索：名称、商家、获取方式、地址、联系方式、域名、账号、续费网站、备注；不含密码。
 - 排序：`sort_order` 固定添加顺序，编辑不移动。
 - 注意：日期支持手输和原生日历；币种只允许七种固定值；预估 CNY 按固化汇率自动换算并由后端权威保存。不引用 Route/Node/IPIdentity，不同步外部数据或实时汇率。
 
@@ -126,7 +126,7 @@
 ### C2. 记账数据库
 
 - 路径：`accounting_database.py`、`accounting_models.py`、`accounting_migrations.py`。
-- 文件：`accounting.db`，当前 schema 3。
+- 文件：`accounting.db`，当前 schema 4。
 - 特性：独立 Engine/Session/迁移表，不含线路外键。
 
 ### C3. JSON 兼容

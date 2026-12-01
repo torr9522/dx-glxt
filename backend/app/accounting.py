@@ -63,6 +63,7 @@ def resource_json(item: Resource, *, detail: bool = False) -> dict:
         "merchant_name": item.merchant.name if item.merchant else "",
         "acquisition_method": item.acquisition_method,
         "address": item.address,
+        "contact": item.contact or "",
         "domain": item.domain,
         "purchase_amount": amount_json(item.purchase_amount),
         "estimated_cny": amount_json(item.estimated_cny),
@@ -202,7 +203,7 @@ def list_resources(q: str = "", _session: LoginSession = Depends(get_current_ses
         term = f"%{query}%"
         statement = statement.where(or_(
             Resource.name.ilike(term), Merchant.name.ilike(term), Resource.acquisition_method.ilike(term),
-            Resource.address.ilike(term), Resource.domain.ilike(term), Resource.account.ilike(term),
+            Resource.address.ilike(term), Resource.contact.ilike(term), Resource.domain.ilike(term), Resource.account.ilike(term),
             Resource.renewal_url.ilike(term), Resource.notes.ilike(term),
         ))
     return [resource_json(item) for item in db.scalars(statement).unique().all()]

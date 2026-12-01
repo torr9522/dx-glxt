@@ -36,6 +36,7 @@ class ResourceInput(BaseModel):
     merchant_name: str = Field(default="", max_length=160)
     acquisition_method: str = Field(default="", max_length=160)
     address: str = Field(default="", max_length=255)
+    contact: str = Field(default="", max_length=500)
     domain: str = Field(default="", max_length=255)
     purchase_amount: Decimal | None = Field(default=None, ge=0, max_digits=14, decimal_places=2)
     currency: str = Field(default="", max_length=24)
@@ -54,7 +55,7 @@ class ResourceInput(BaseModel):
         return normalize_required(value)
 
     @field_validator(
-        "merchant_name", "acquisition_method", "address", "domain", "currency",
+        "merchant_name", "acquisition_method", "address", "contact", "domain", "currency",
         "renewal_url", "account", "notes",
     )
     @classmethod

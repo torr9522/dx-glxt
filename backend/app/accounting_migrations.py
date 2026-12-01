@@ -7,7 +7,7 @@ from .accounting_rates import FIXED_CNY_RATES, estimate_cny
 from . import accounting_models  # noqa: F401
 
 
-ACCOUNTING_SCHEMA_VERSION = 3
+ACCOUNTING_SCHEMA_VERSION = 4
 
 
 def run_accounting_migrations(engine: Engine) -> None:
@@ -48,6 +48,13 @@ def run_accounting_migrations(engine: Engine) -> None:
                     "UPDATE resources SET currency = ?, estimated_cny = ? WHERE id = ?",
                     (normalized, format(estimated, ".2f") if estimated is not None else None, resource_id),
                 )
+        connection.exec_driver_sql(
+            "INSERT OR IGNORE INTO accounting_schema_migrations(version) VALUES (3)"
+        )
+        if "contact" not in columns:
+            connection.exec_driver_sql(
+                "ALTER TABLE resources ADD COLUMN contact VARCHAR(500)"
+            )
         connection.exec_driver_sql(
             "INSERT OR IGNORE INTO accounting_schema_migrations(version) VALUES (?)",
             (ACCOUNTING_SCHEMA_VERSION,),

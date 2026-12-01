@@ -1016,6 +1016,7 @@ def accounting_resource_payload(name: str, **overrides):
         "merchant_name": "ExampleCloud",
         "acquisition_method": "论坛收购",
         "address": "203.0.113.26",
+        "contact": "NS 用户名：abc123",
         "domain": "resource.example.test",
         "purchase_amount": "88.50",
         "currency": "USD",
@@ -1031,7 +1032,7 @@ def accounting_resource_payload(name: str, **overrides):
     return payload
 
 
-def test_accounting_schema_v3_normalizes_currency_and_calculates_estimated_cny(tmp_path: Path):
+def test_accounting_schema_v4_normalizes_currency_and_adds_contact(tmp_path: Path):
     database = tmp_path / "accounting-schema1.sqlite3"
     connection = sqlite3.connect(database)
     connection.executescript(
@@ -1071,15 +1072,51 @@ def test_accounting_schema_v3_normalizes_currency_and_calculates_estimated_cny(t
     with migration_engine.connect() as migrated:
         assert migrated.exec_driver_sql(
             "SELECT MAX(version) FROM accounting_schema_migrations"
-        ).scalar_one() == 3
+        ).scalar_one() == 4
         columns = {row[1] for row in migrated.exec_driver_sql("PRAGMA table_info(resources)").all()}
         assert "estimated_cny" in columns
+        assert "contact" in columns
         preserved = migrated.exec_driver_sql(
-            "SELECT name, purchase_amount, currency, estimated_cny, notes FROM resources WHERE id='resource-legacy'"
+            "SELECT name, purchase_amount, currency, estimated_cny, contact, notes FROM resources WHERE id='resource-legacy'"
         ).one()
-        assert tuple(preserved) == ("保留资源", 36.9, "USD", 247.23, "保留备注")
+        assert tuple(preserved) == ("保留资源", 36.9, "USD", 247.23, None, "保留备注")
         assert migrated.exec_driver_sql("PRAGMA integrity_check").scalar_one() == "ok"
         assert migrated.exec_driver_sql("PRAGMA foreign_key_check").all() == []
+
+
+def test_accounting_schema_v4_upgrades_schema3_idempotently(tmp_path: Path):
+    database = tmp_path / "accounting-schema3.sqlite3"
+    connection = sqlite3.connect(database)
+    connection.executescript(
+        """
+        CREATE TABLE accounting_schema_migrations (
+          version INTEGER PRIMARY KEY, applied_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+        );
+        INSERT INTO accounting_schema_migrations(version) VALUES (1), (3);
+        CREATE TABLE resources (
+          id VARCHAR(36) PRIMARY KEY, purchase_amount NUMERIC(14, 2),
+          estimated_cny NUMERIC(14, 2), currency VARCHAR(24) NOT NULL
+        );
+        INSERT INTO resources(id,purchase_amount,estimated_cny,currency)
+        VALUES ('schema3-resource',36.90,247.23,'USD');
+        """
+    )
+    connection.commit()
+    connection.close()
+
+    migration_engine = create_engine(f"sqlite:///{database}")
+    run_accounting_migrations(migration_engine)
+    run_accounting_migrations(migration_engine)
+    with migration_engine.connect() as migrated:
+        assert migrated.exec_driver_sql(
+            "SELECT MAX(version) FROM accounting_schema_migrations"
+        ).scalar_one() == 4
+        columns = {row[1] for row in migrated.exec_driver_sql("PRAGMA table_info(resources)").all()}
+        assert "contact" in columns
+        assert migrated.exec_driver_sql(
+            "SELECT contact FROM resources WHERE id='schema3-resource'"
+        ).scalar_one_or_none() is None
+        assert migrated.exec_driver_sql("PRAGMA integrity_check").scalar_one() == "ok"
 
 
 def test_fixed_currency_rates_round_to_two_decimal_cny():
@@ -1157,6 +1194,7 @@ def test_accounting_resource_renewal_is_atomic_and_preserves_other_fields(client
     assert body["name"] == "提前续期资源"
     assert body["merchant_name"] == "ExampleCloud"
     assert body["address"] == "203.0.113.26"
+    assert body["contact"] == "NS 用户名：abc123"
     assert body["domain"] == "resource.example.test"
     assert body["purchase_amount"] == "88.50"
     assert body["estimated_cny"] == "592.95"
@@ -1224,6 +1262,7 @@ def test_accounting_is_private_independent_and_encrypts_credentials(client: Test
     assert "renewal_url" not in listed[0]
     detail = get_json(client, f"/api/accounting/resources/{resource_id}")
     assert detail["account"] == "private-account@example.test"
+    assert detail["contact"] == "NS 用户名：abc123"
     assert detail["purchase_date"] == "2026-11-01"
     assert detail["currency"] == "USD"
     assert detail["estimated_cny"] == "592.95"
@@ -1277,7 +1316,7 @@ def test_accounting_is_private_independent_and_encrypts_credentials(client: Test
     amount_without_estimate = client.post(
         "/api/accounting/resources",
         headers=headers(csrf),
-        json=accounting_resource_payload("无购买金额", purchase_amount=None, account="", password=""),
+        json=accounting_resource_payload("无购买金额", purchase_amount=None, account="", contact="", password=""),
     )
     assert amount_without_estimate.status_code == 201, amount_without_estimate.text
     assert amount_without_estimate.json()["estimated_cny"] is None
@@ -1299,6 +1338,17 @@ def test_accounting_is_private_independent_and_encrypts_credentials(client: Test
     assert account_search.status_code == 200
     assert [item["id"] for item in account_search.json()] == [resource_id]
     assert "account" not in account_search.json()[0]
+    contact_search = client.get("/api/accounting/resources", params={"q": "abc123"})
+    assert contact_search.status_code == 200
+    assert [item["id"] for item in contact_search.json()] == [resource_id]
+    cleared_contact = client.put(
+        f"/api/accounting/resources/{resource_id}",
+        headers=headers(csrf),
+        json=accounting_resource_payload("示例资源 A", contact="", password=""),
+    )
+    assert cleared_contact.status_code == 200
+    assert cleared_contact.json()["contact"] == ""
+    assert client.get("/api/accounting/resources", params={"q": "abc123"}).json() == []
     password_search = client.get("/api/accounting/resources", params={"q": "Secret-resource-password-126"})
     assert password_search.status_code == 200
     assert password_search.json() == []
@@ -1393,6 +1443,6 @@ def test_accounting_backup_restore_is_independent(client: TestClient):
     assert [item["name"] for item in get_json(client, "/api/accounting/resources")] == ["备份资源"]
     assert [item["name"] for item in get_json(client, "/api/hosts")] == ["线路库保留主机"]
     with accounting_engine.connect() as connection:
-        assert connection.exec_driver_sql("SELECT MAX(version) FROM accounting_schema_migrations").scalar_one() == 3
+        assert connection.exec_driver_sql("SELECT MAX(version) FROM accounting_schema_migrations").scalar_one() == 4
         assert connection.exec_driver_sql("PRAGMA integrity_check").scalar_one() == "ok"
         assert connection.exec_driver_sql("PRAGMA foreign_key_check").all() == []

@@ -71,7 +71,7 @@ Route 是业务中心。删除 Route 会 CASCADE 删除 RouteConnection、RouteS
 
 迁移只向前执行并在 ORM 建表前运行。任何新变更都必须追加版本，不得修改已发布迁移语义。
 
-## Accounting database: `accounting.db` (schema 3)
+## Accounting database: `accounting.db` (schema 4)
 
 ### Merchant (`merchants`)
 
@@ -79,13 +79,13 @@ Route 是业务中心。删除 Route 会 CASCADE 删除 RouteConnection、RouteS
 
 ### Resource (`resources`)
 
-`id`; `name`(必填); 可空 `merchant_id`(RESTRICT); `acquisition_method`; `address`; `domain`; `purchase_amount`(Numeric 14,2、非负); `estimated_cny`(Numeric 14,2、非负、可空); `currency`; `billing_cycle`; `purchase_date`; `expires_on`; `renewal_url`; `account`; `password_ciphertext`; `notes`; `sort_order`; 时间戳。
+`id`; `name`(必填); 可空 `merchant_id`(RESTRICT); `acquisition_method`; `address`; 可空 `contact`(String 500); `domain`; `purchase_amount`(Numeric 14,2、非负); `estimated_cny`(Numeric 14,2、非负、可空); `currency`; `billing_cycle`; `purchase_date`; `expires_on`; `renewal_url`; `account`; `password_ciphertext`; `notes`; `sort_order`; 时间戳。
 
 `password_ciphertext` 只保存 Fernet 密文。API 列表/详情不返回该字段；`sort_order` 固定添加顺序。Resource 不包含 Route、RouteStep、Connection、Host、Endpoint 或 IpIdentity 外键。
 
 ### Migration history
 
-`accounting_schema_migrations(version, applied_at)` 由 `accounting_migrations.py` 管理，独立于线路 schema。schema 1 建立 Merchant/Resource；schema 2 以加法迁移增加可空 `estimated_cny`；schema 3 将非标准旧币种规范为 USD，并按固化汇率重算已有预估 CNY。
+`accounting_schema_migrations(version, applied_at)` 由 `accounting_migrations.py` 管理，独立于线路 schema。schema 1 建立 Merchant/Resource；schema 2 以加法迁移增加可空 `estimated_cny`；schema 3 将非标准旧币种规范为 USD，并按固化汇率重算已有预估 CNY；schema 4 以加法迁移增加可空 `contact`，不重写旧记录。
 
 ## Delete and isolation rules
 

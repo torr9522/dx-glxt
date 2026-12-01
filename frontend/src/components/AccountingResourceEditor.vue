@@ -26,6 +26,7 @@ const form = reactive({
   merchant_name: props.resource?.merchant_name || '',
   acquisition_method: props.resource?.acquisition_method || '',
   address: props.resource?.address || '',
+  contact: props.resource?.contact || '',
   domain: props.resource?.domain || '',
   purchase_amount: props.resource?.purchase_amount || '',
   currency: initialCurrency,
@@ -126,6 +127,7 @@ async function save() {
         <label><span>商家</span><input v-model="form.merchant_name" list="accounting-merchant-suggestions" maxlength="160" placeholder="选择已有商家或直接输入新商家" /></label>
         <label><span>获取方式</span><input v-model="form.acquisition_method" maxlength="160" placeholder="官方购买、论坛收购、租用 Root…" /></label>
         <label><span>IP / 地址</span><input v-model="form.address" maxlength="255" placeholder="可选" /></label>
+        <label><span>联系方式</span><input v-model="form.contact" maxlength="500" placeholder="论坛用户名、Telegram、联系账号…" /></label>
         <label><span>域名</span><input v-model="form.domain" maxlength="255" placeholder="可选" /></label>
       </div>
     </section>

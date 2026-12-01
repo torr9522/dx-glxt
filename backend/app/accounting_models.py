@@ -36,6 +36,7 @@ class Resource(AccountingBase, AccountingTimestampMixin):
     merchant_id: Mapped[str | None] = mapped_column(ForeignKey("merchants.id", ondelete="RESTRICT"), nullable=True, index=True)
     acquisition_method: Mapped[str] = mapped_column(String(160), default="", index=True)
     address: Mapped[str] = mapped_column(String(255), default="", index=True)
+    contact: Mapped[str | None] = mapped_column(String(500), nullable=True, default=None)
     domain: Mapped[str] = mapped_column(String(255), default="", index=True)
     purchase_amount: Mapped[Decimal | None] = mapped_column(Numeric(14, 2), nullable=True, default=None)
     estimated_cny: Mapped[Decimal | None] = mapped_column(Numeric(14, 2), nullable=True, default=None)

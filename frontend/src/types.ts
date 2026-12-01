@@ -167,6 +167,7 @@ export interface AccountingResource {
   merchant_name: string
   acquisition_method: string
   address: string
+  contact: string
   domain: string
   purchase_amount: string | null
   estimated_cny: string | null
