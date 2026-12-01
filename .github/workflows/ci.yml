@@ -52,7 +52,7 @@ jobs:
       - name: Generate frontend CycloneDX SBOM
         run: |
           mkdir -p build/frontend-assets
-          npm sbom --package-lock-only --sbom-format cyclonedx > build/frontend-assets/SBOM-frontend.cdx.json
+          npm --prefix frontend sbom --package-lock-only --sbom-format cyclonedx > build/frontend-assets/SBOM-frontend.cdx.json
           cp -a frontend/dist build/frontend-assets/dist
       - uses: actions/upload-artifact@v4
         with:
