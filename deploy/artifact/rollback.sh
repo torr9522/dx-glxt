@@ -43,4 +43,13 @@ import json, sys
 print(json.load(open(sys.argv[1], encoding='utf-8'))['version'])
 PY
 )
-"$target/install/health-check.sh" http://127.0.0.1:8765/api/health "$version"
+for _ in $(seq 1 20); do
+  if "$target/install/health-check.sh" \
+    http://127.0.0.1:8765/api/health "$version"; then
+    exit 0
+  fi
+  sleep 1
+done
+
+echo "rollback health check failed" >&2
+exit 1
