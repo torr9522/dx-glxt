@@ -27,10 +27,29 @@ async function searchFor(page: Page, query: string, routeName: string) {
 }
 
 test.describe('v1.2.3 task 04 free route fields', () => {
+  let cleanupRouteName: string | null = null
+
+  test.afterEach(async ({ page }) => {
+    if (!cleanupRouteName) return
+    await authenticate(page)
+    await page.evaluate(async (routeName) => {
+      const auth = await fetch('/api/auth/status', { credentials: 'same-origin' }).then((response) => response.json())
+      const routes = await fetch('/api/business-routes', { credentials: 'same-origin' }).then((response) => response.json())
+      for (const route of routes.filter((item: { name: string }) => item.name === routeName)) {
+        const response = await fetch(`/api/business-routes/${route.id}`, {
+          method: 'DELETE', credentials: 'same-origin', headers: { 'X-CSRF-Token': auth.csrf_token },
+        })
+        if (!response.ok && response.status !== 404) throw new Error(`route cleanup failed: ${response.status}`)
+      }
+    }, cleanupRouteName)
+    cleanupRouteName = null
+  })
+
   test('stores, searches, and directly edits protocol, transport, panel, and user-only notes', async ({ page }, testInfo) => {
     test.setTimeout(90_000)
     await authenticate(page)
-    const routeName = `E2E_TEST TASK04 ${testInfo.project.name}`
+    const routeName = `E2E_TEST TASK04 ${testInfo.project.name}-${Date.now()}`
+    cleanupRouteName = routeName
     const existing = page.locator('.business-route-record').filter({ hasText: routeName }).first()
     if (await existing.isVisible().catch(() => false)) {
       if (!(await existing.getAttribute('class'))?.includes('expanded')) await existing.locator('.route-summary-row').click()
@@ -102,12 +121,16 @@ test.describe('v1.2.3 task 04 free route fields', () => {
     await fieldRow(inspector, '协议 / 转发类型').getByRole('button').click()
     await inspector.getByLabel('协议 / 转发类型').fill('Reality 自定义')
     await inspector.getByLabel('协议 / 转发类型').press('Enter')
+    await expect(fieldRow(inspector, '协议 / 转发类型')).toContainText('Reality 自定义')
+    await expect(inspector.getByLabel('协议 / 转发类型')).toHaveCount(0)
     await fieldRow(inspector, '传输方式').getByRole('button').click()
     await inspector.getByLabel('传输方式').selectOption('TCP+UDP')
     await fieldRow(inspector, '传输方式').getByRole('button', { name: '保存' }).click()
+    await expect(inspector.getByLabel('传输方式')).toHaveCount(0)
     await fieldRow(inspector, '面板').getByRole('button').click()
     await inspector.getByLabel('来源面板').fill('E2E_TEST 图内自由面板')
     await inspector.getByLabel('来源面板').press('Enter')
+    await expect(inspector.getByLabel('来源面板')).toHaveCount(0)
     await expect(inspector).toContainText('Reality 自定义')
     await expect(inspector).toContainText('E2E_TEST 图内自由面板')
     await expect(fieldRow(inspector, '备注')).toContainText('E2E_TEST 用户备注甲')

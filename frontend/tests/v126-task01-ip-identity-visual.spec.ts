@@ -43,6 +43,24 @@ async function removeIdentity(page: Page, serverName: string, required = false) 
 }
 
 test.describe('v1.2.6 task 01 IP identity readability', () => {
+  let cleanupNames: string[] = []
+
+  test.afterEach(async ({ page }) => {
+    if (!cleanupNames.length) return
+    await authenticate(page)
+    await page.evaluate(async (names) => {
+      const auth = await fetch('/api/auth/status', { credentials: 'same-origin' }).then((response) => response.json())
+      const identities = await fetch('/api/ip-identities', { credentials: 'same-origin' }).then((response) => response.json())
+      for (const identity of identities.filter((item: { server_name: string }) => names.includes(item.server_name))) {
+        const response = await fetch(`/api/ip-identities/${identity.id}`, {
+          method: 'DELETE', credentials: 'same-origin', headers: { 'X-CSRF-Token': auth.csrf_token },
+        })
+        if (!response.ok && response.status !== 404) throw new Error(`identity cleanup failed: ${response.status}`)
+      }
+    }, cleanupNames)
+    cleanupNames = []
+  })
+
   test('keeps two isolated mappings readable while improving typography and touch targets', async ({ page }, testInfo) => {
     const consoleErrors: string[] = []
     page.on('console', (message) => {
@@ -51,16 +69,25 @@ test.describe('v1.2.6 task 01 IP identity readability', () => {
     await authenticate(page)
     await page.goto('/manage?kind=ip-identities')
     await expect(page.getByRole('heading', { name: 'IP 识别库管理' })).toBeVisible()
+    const suffix = `${testInfo.project.name}-${Date.now()}`
+    const alphaName = `E2E_TEST identity alpha ${suffix}`
+    const betaName = `E2E_TEST identity beta ${suffix}`
+    cleanupNames = [alphaName, betaName]
     await removeIdentity(page, 'E2E_TEST example server alpha')
     await removeIdentity(page, 'E2E_TEST example server beta')
-    await expect(page.locator('.record-row')).toHaveCount(0)
-    await createIdentity(page, '192.0.2.121', 'E2E_TEST example server alpha')
-    await createIdentity(page, '198.51.100.87', 'E2E_TEST example server beta')
-    await expect(page.locator('.record-row')).toHaveCount(2)
-    await expect(page.locator('.record-row').nth(0)).toContainText('192.0.2.121')
-    await expect(page.locator('.record-row').nth(0)).toContainText('E2E_TEST example server alpha')
-    await expect(page.locator('.record-row').nth(1)).toContainText('198.51.100.87')
-    await expect(page.locator('.record-row').nth(1)).toContainText('E2E_TEST example server beta')
+    const baselineCount = await page.evaluate(async () => {
+      const response = await fetch('/api/ip-identities', { credentials: 'same-origin' })
+      if (!response.ok) throw new Error(`Failed to load identity baseline: ${response.status}`)
+      return (await response.json()).length
+    })
+    await expect(page.locator('.record-row')).toHaveCount(baselineCount)
+    await createIdentity(page, '192.0.2.121', alphaName)
+    await createIdentity(page, '198.51.100.87', betaName)
+    await expect(page.locator('.record-row')).toHaveCount(baselineCount + 2)
+    const alphaRow = page.locator('.record-row').filter({ hasText: alphaName })
+    const betaRow = page.locator('.record-row').filter({ hasText: betaName })
+    await expect(alphaRow).toContainText('192.0.2.121')
+    await expect(betaRow).toContainText('198.51.100.87')
 
     const metrics = await page.evaluate(() => {
       const style = (selector: string) => getComputedStyle(document.querySelector(selector)!)
@@ -84,10 +111,10 @@ test.describe('v1.2.6 task 01 IP identity readability', () => {
     expect(metrics.editWidth).toBeGreaterThanOrEqual(40)
     expect(metrics.editHeight).toBeGreaterThanOrEqual(40)
 
-    await page.locator('.record-row').first().getByRole('button', { name: '编辑' }).click()
+    await alphaRow.getByRole('button', { name: '编辑' }).click()
     const editModal = page.locator('.data-modal')
     await expect(editModal.getByLabel('IP 地址 *')).toHaveValue('192.0.2.121')
-    await expect(editModal.getByLabel('服务器名称 *')).toHaveValue('E2E_TEST example server alpha')
+    await expect(editModal.getByLabel('服务器名称 *')).toHaveValue(alphaName)
     const formMetrics = await editModal.evaluate((element) => ({
       title: getComputedStyle(element.querySelector('h2')!).fontSize,
       label: getComputedStyle(element.querySelector('label > span')!).fontSize,
@@ -101,13 +128,13 @@ test.describe('v1.2.6 task 01 IP identity readability', () => {
     await expect(createModal.getByLabel('IP 地址 *')).toBeVisible()
     await expect(createModal.getByLabel('服务器名称 *')).toBeVisible()
     await createModal.getByRole('button', { name: '取消' }).click()
-    await expect(page.locator('.record-row')).toHaveCount(2)
+    await expect(page.locator('.record-row')).toHaveCount(baselineCount + 2)
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true)
     expect(consoleErrors).toEqual([])
     await page.screenshot({ path: `${evidenceDir}/${testInfo.project.name}-ip-identity-readability.png`, fullPage: true })
     await testInfo.attach('browser-console-errors', { body: consoleErrors.join('\n') || 'No console errors', contentType: 'text/plain' })
-    await removeIdentity(page, 'E2E_TEST example server alpha', true)
-    await removeIdentity(page, 'E2E_TEST example server beta', true)
-    await expect(page.locator('.record-row')).toHaveCount(0)
+    await removeIdentity(page, alphaName, true)
+    await removeIdentity(page, betaName, true)
+    await expect(page.locator('.record-row')).toHaveCount(baselineCount)
   })
 })

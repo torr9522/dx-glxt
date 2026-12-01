@@ -53,6 +53,28 @@ async function search(page: Page, value: string) {
 }
 
 test.describe('v1.2.6 task 03 independent accounting system', () => {
+  let cleanupSuffix: string | null = null
+
+  test.afterEach(async ({ page }) => {
+    if (!cleanupSuffix) return
+    await authenticate(page)
+    await page.evaluate(async (suffix) => {
+      const auth = await fetch('/api/auth/status', { credentials: 'same-origin' }).then((response) => response.json())
+      const headers = { 'X-CSRF-Token': auth.csrf_token }
+      const resources = await fetch('/api/accounting/resources', { credentials: 'same-origin' }).then((response) => response.json())
+      for (const resource of resources.filter((item: { name: string }) => item.name.includes(suffix))) {
+        const response = await fetch(`/api/accounting/resources/${resource.id}`, { method: 'DELETE', credentials: 'same-origin', headers })
+        if (!response.ok && response.status !== 404) throw new Error(`resource cleanup failed: ${response.status}`)
+      }
+      const merchants = await fetch('/api/accounting/merchants', { credentials: 'same-origin' }).then((response) => response.json())
+      for (const merchant of merchants.filter((item: { name: string }) => item.name.includes(suffix))) {
+        const response = await fetch(`/api/accounting/merchants/${merchant.id}`, { method: 'DELETE', credentials: 'same-origin', headers })
+        if (!response.ok && response.status !== 404) throw new Error(`merchant cleanup failed: ${response.status}`)
+      }
+    }, cleanupSuffix)
+    cleanupSuffix = null
+  })
+
   test('uses grouped navigation, independent resource views, encrypted credentials, reminders and backups', async ({ page }, testInfo) => {
     test.setTimeout(240_000)
     const mobile = testInfo.project.name === 'mobile-chromium'
@@ -75,81 +97,99 @@ test.describe('v1.2.6 task 03 independent accounting system', () => {
       await expect(page.getByRole('heading', { name: '手工建立真实关系' })).toBeVisible()
     }
     await openAccounting(page, mobile)
-    await expect(page.getByText('还没有服务器资源')).toBeVisible()
-    await expect(page.locator('.accounting-stats article').nth(0)).toContainText('0')
+    await expect(page.locator('.loading-state')).toHaveCount(0)
+    const baselineStats = (await page.locator('.accounting-stats article strong').allTextContents()).map((value) => Number(value))
+    const [baselineResources, baselineExpiring, baselineExpired] = baselineStats
+    const baselineAlerts = await page.locator('.accounting-alerts > button').count()
+    const suffix = `${testInfo.project.name}-${Date.now()}`
+    cleanupSuffix = suffix
+    const merchantA = `E2E_TEST ExampleCloud ${suffix}`
+    const merchantB = `E2E_TEST SampleCloud ${suffix}`
+    const resourceNames = {
+      a: `E2E_TEST ${suffix} resource A`,
+      b: `E2E_TEST ${suffix} resource B`,
+      c: `E2E_TEST ${suffix} resource C`,
+      tomorrow: `E2E_TEST ${suffix} tomorrow`,
+      expired: `E2E_TEST ${suffix} expired`,
+      undated: `E2E_TEST ${suffix} undated`,
+    }
+    await expect(page.locator('.accounting-stats article').nth(0)).toContainText(String(baselineResources))
 
     await page.getByRole('button', { name: '商家管理' }).click()
     const merchantDialog = page.getByRole('dialog', { name: '商家管理' })
-    await merchantDialog.getByLabel('新增商家').fill('ExampleCloud')
+    await merchantDialog.getByLabel('新增商家').fill(merchantA)
     await merchantDialog.getByRole('button', { name: '新增商家' }).click()
-    await expect(merchantDialog.getByText('ExampleCloud')).toBeVisible()
-    await merchantDialog.getByLabel('新增商家').fill('SampleCloud')
+    await expect(merchantDialog.getByText(merchantA)).toBeVisible()
+    await merchantDialog.getByLabel('新增商家').fill(merchantB)
     await merchantDialog.getByRole('button', { name: '新增商家' }).click()
-    await expect(merchantDialog.getByText('SampleCloud')).toBeVisible()
-    await merchantDialog.getByLabel('新增商家').fill('examplecloud')
+    await expect(merchantDialog.getByText(merchantB)).toBeVisible()
+    await merchantDialog.getByLabel('新增商家').fill(merchantA.toLowerCase())
     await merchantDialog.getByRole('button', { name: '新增商家' }).click()
     await expect(merchantDialog.getByText('该商家已存在')).toBeVisible()
     expect(consoleErrors.every((message) => message.includes('409'))).toBe(true)
     consoleErrors.length = 0
     await merchantDialog.getByRole('button', { name: '关闭商家管理' }).click()
 
-    await createResource(page, { name: 'E2E_TEST 示例资源 A', merchant: 'ExampleCloud', expiry: dateOffset(0), account: 'hk-account@example.test', password: 'E2E-secret-Resource-126', address: '203.0.113.61' })
-    await createResource(page, { name: 'E2E_TEST 示例资源 B', merchant: 'ExampleCloud', expiry: dateOffset(7), address: '203.0.113.62' })
-    await createResource(page, { name: 'E2E_TEST 示例资源 C', merchant: 'SampleCloud', expiry: dateOffset(8), address: '203.0.113.63' })
-    await createResource(page, { name: 'E2E_TEST 明天到期', expiry: dateOffset(1) })
-    await createResource(page, { name: 'E2E_TEST 已过期', expiry: dateOffset(-1) })
-    await createResource(page, { name: 'E2E_TEST 未记录到期' })
-    await expect(page.locator('.accounting-resource-record')).toHaveCount(6)
-    await expect(page.locator('.accounting-stats article').nth(0)).toContainText('6')
-    await expect(page.locator('.accounting-stats article').nth(1)).toContainText('3')
-    await expect(page.locator('.accounting-stats article').nth(2)).toContainText('1')
-    await expect(page.locator('.accounting-alerts > button')).toHaveCount(4)
+    await createResource(page, { name: resourceNames.a, merchant: merchantA, expiry: dateOffset(0), account: `${suffix}@example.test`, password: 'E2E-secret-Resource-126', address: '203.0.113.61' })
+    await createResource(page, { name: resourceNames.b, merchant: merchantA, expiry: dateOffset(7), address: '203.0.113.62' })
+    await createResource(page, { name: resourceNames.c, merchant: merchantB, expiry: dateOffset(8), address: '203.0.113.63' })
+    await createResource(page, { name: resourceNames.tomorrow, expiry: dateOffset(1) })
+    await createResource(page, { name: resourceNames.expired, expiry: dateOffset(-1) })
+    await createResource(page, { name: resourceNames.undated })
+    await expect(page.locator('.accounting-resource-record')).toHaveCount(baselineResources + 6)
+    await expect(page.locator('.accounting-stats article').nth(0)).toContainText(String(baselineResources + 6))
+    await expect(page.locator('.accounting-stats article').nth(1)).toContainText(String(baselineExpiring + 3))
+    await expect(page.locator('.accounting-stats article').nth(2)).toContainText(String(baselineExpired + 1))
+    await expect(page.locator('.accounting-alerts > button')).toHaveCount(baselineAlerts + 4)
 
     await page.getByRole('button', { name: '按商家' }).click()
     const groups = page.locator('.accounting-merchant-groups > section')
-    await expect(groups).toHaveCount(3)
-    await expect(groups.filter({ hasText: 'ExampleCloud' }).first()).toContainText('2 条资源')
-    await expect(groups.filter({ hasText: 'SampleCloud' }).first()).toContainText('1 条资源')
-    await expect(groups.filter({ hasText: '未指定商家' }).first()).toContainText('3 条资源')
-    await expect(groups.filter({ hasText: 'ExampleCloud' }).first().getByText('E2E_TEST 示例资源 A')).toHaveCount(0)
-    await groups.filter({ hasText: 'ExampleCloud' }).first().locator(':scope > button').click()
-    await expect(groups.filter({ hasText: 'ExampleCloud' }).first().getByText('E2E_TEST 示例资源 A')).toBeVisible()
+    await expect(groups.filter({ hasText: merchantA }).first()).toContainText('2 条资源')
+    await expect(groups.filter({ hasText: merchantB }).first()).toContainText('1 条资源')
+    await expect(groups.filter({ hasText: merchantA }).first().getByText(resourceNames.a)).toHaveCount(0)
+    await groups.filter({ hasText: merchantA }).first().locator(':scope > button').click()
+    await expect(groups.filter({ hasText: merchantA }).first().getByText(resourceNames.a)).toBeVisible()
     await page.getByRole('button', { name: '按服务器' }).click()
 
-    let hk = page.locator('.accounting-resource-record').filter({ hasText: 'E2E_TEST 示例资源 A' }).first()
+    let hk = page.locator('.accounting-resource-record').filter({ hasText: resourceNames.a }).first()
     await hk.locator('.accounting-resource-summary').click()
-    await expect(hk.getByText('hk-account@example.test')).toBeVisible()
+    await expect(hk.getByText(`${suffix}@example.test`)).toBeVisible()
     await hk.getByRole('button', { name: '查看密码' }).click()
     await expect(hk.getByText('E2E-secret-Resource-126')).toBeVisible()
     await hk.getByRole('button', { name: '隐藏密码' }).click()
     await hk.getByRole('button', { name: '编辑' }).click()
     let editor = page.getByRole('dialog', { name: /编辑资源/ })
-    await editor.getByLabel('资源名称 *').fill('E2E_TEST 示例资源 A 修改')
+    const updatedName = `${resourceNames.a} updated`
+    await editor.getByLabel('资源名称 *').fill(updatedName)
     await editor.getByRole('button', { name: '保存修改' }).click()
-    await expect(page.getByText('E2E_TEST 示例资源 A 修改').first()).toBeVisible()
-    await expect(page.getByText('E2E_TEST 示例资源 B').first()).toBeVisible()
+    await expect(page.getByText(updatedName).first()).toBeVisible()
+    await expect(page.getByText(resourceNames.b).first()).toBeVisible()
 
-    await search(page, 'hk-account@example.test')
+    await search(page, `${suffix}@example.test`)
     await expect(page.locator('.accounting-resource-record')).toHaveCount(1)
-    await expect(page.locator('.accounting-resource-record')).toContainText('E2E_TEST 示例资源 A 修改')
+    await expect(page.locator('.accounting-resource-record')).toContainText(updatedName)
     await search(page, 'E2E-secret-Resource-126')
     await expect(page.locator('.accounting-resource-record')).toHaveCount(0)
     await page.getByRole('button', { name: '返回全部资源' }).click()
-    await expect(page.locator('.accounting-resource-record')).toHaveCount(6)
+    await expect(page.locator('.accounting-resource-record')).toHaveCount(baselineResources + 6)
 
+    const backupListLoaded = page.waitForResponse((response) => response.url().includes('/api/accounting/backup/list') && response.ok())
     if (mobile) await page.locator('.mobile-nav').getByRole('link', { name: '备份' }).tap()
     else await page.locator('.sidebar').getByRole('link', { name: '备份恢复' }).click()
+    const backupListResponse = await backupListLoaded
     await expect(page.getByRole('heading', { name: '备份恢复', exact: true })).toBeVisible()
     const backupRows = page.locator('.accounting-backup-list .backup-rows > div')
-    const backupCount = await backupRows.count()
+    const backupCount = (await backupListResponse.json()).length
+    await expect(backupRows).toHaveCount(backupCount)
     await page.getByRole('button', { name: /创建记账数据库备份/ }).click()
     await expect(backupRows).toHaveCount(backupCount + 1)
     await openAccounting(page, mobile)
-    hk = page.locator('.accounting-resource-record').filter({ hasText: 'E2E_TEST 示例资源 A 修改' }).first()
+    hk = page.locator('.accounting-resource-record').filter({ hasText: updatedName }).first()
     await hk.locator('.accounting-resource-summary').click()
     await hk.getByRole('button', { name: '编辑' }).click()
     editor = page.getByRole('dialog', { name: /编辑资源/ })
-    await editor.getByLabel('资源名称 *').fill('E2E_TEST 备份后修改')
+    const afterBackupName = `${resourceNames.a} after backup`
+    await editor.getByLabel('资源名称 *').fill(afterBackupName)
     await editor.getByRole('button', { name: '保存修改' }).click()
     if (mobile) await page.locator('.mobile-nav').getByRole('link', { name: '备份' }).tap()
     else await page.locator('.sidebar').getByRole('link', { name: '备份恢复' }).click()
@@ -157,30 +197,31 @@ test.describe('v1.2.6 task 03 independent accounting system', () => {
     await page.locator('.accounting-backup-list .backup-rows > div').first().getByRole('button', { name: '恢复记账' }).click()
     await expect(page.getByText('记账数据库已恢复')).toBeVisible()
     await openAccounting(page, mobile)
-    await expect(page.getByText('E2E_TEST 示例资源 A 修改').first()).toBeVisible()
-    await expect(page.getByText('E2E_TEST 备份后修改')).toHaveCount(0)
+    await expect(page.getByText(updatedName).first()).toBeVisible()
+    await expect(page.getByText(afterBackupName)).toHaveCount(0)
 
     await page.getByRole('button', { name: '商家管理' }).click()
     const manager = page.getByRole('dialog', { name: '商家管理' })
     page.once('dialog', (dialog) => dialog.accept())
-    await manager.getByRole('button', { name: '删除商家 ExampleCloud' }).click()
+    await manager.getByRole('button', { name: `删除商家 ${merchantA}` }).click()
     await expect(manager.getByText('仍有关联资源')).toBeVisible()
     expect(consoleErrors.every((message) => message.includes('409'))).toBe(true)
     consoleErrors.length = 0
-    const samplecloudRow = manager.locator('.merchant-manager-list > div').filter({ hasText: 'SampleCloud' })
+    const samplecloudRow = manager.locator('.merchant-manager-list > div').filter({ hasText: merchantB })
     await samplecloudRow.getByRole('button', { name: '编辑' }).click()
-    await manager.getByLabel('修改商家名称').fill('SampleCloud Cloud')
+    const merchantBUpdated = `${merchantB} updated`
+    await manager.getByLabel('修改商家名称').fill(merchantBUpdated)
     await manager.getByRole('button', { name: '保存名称' }).click()
-    await expect(manager.getByText('SampleCloud Cloud')).toBeVisible()
+    await expect(manager.getByText(merchantBUpdated)).toBeVisible()
     await manager.getByRole('button', { name: '关闭商家管理' }).click()
-    await expect(page.getByText('SampleCloud Cloud').first()).toBeVisible()
+    await expect(page.getByText(merchantBUpdated).first()).toBeVisible()
 
     await page.screenshot({ path: `${evidenceDir}/${testInfo.project.name}-accounting-system.png`, fullPage: true })
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true)
     expect(consoleErrors).toEqual([])
     await testInfo.attach('browser-console-errors', { body: consoleErrors.join('\n') || 'No console errors', contentType: 'text/plain' })
 
-    for (const name of ['E2E_TEST 示例资源 A 修改', 'E2E_TEST 示例资源 B', 'E2E_TEST 示例资源 C', 'E2E_TEST 明天到期', 'E2E_TEST 已过期', 'E2E_TEST 未记录到期']) {
+    for (const name of [updatedName, resourceNames.b, resourceNames.c, resourceNames.tomorrow, resourceNames.expired, resourceNames.undated]) {
       const record = page.locator('.accounting-resource-record').filter({ hasText: name }).first()
       if (!(await record.getAttribute('class'))?.includes('expanded')) await record.locator('.accounting-resource-summary').click()
       page.once('dialog', (dialog) => dialog.accept())
@@ -189,11 +230,11 @@ test.describe('v1.2.6 task 03 independent accounting system', () => {
     }
     await page.getByRole('button', { name: '商家管理' }).click()
     const cleanupManager = page.getByRole('dialog', { name: '商家管理' })
-    for (const name of ['ExampleCloud', 'SampleCloud Cloud']) {
+    for (const name of [merchantA, merchantBUpdated]) {
       page.once('dialog', (dialog) => dialog.accept())
       await cleanupManager.getByRole('button', { name: `删除商家 ${name}` }).click()
     }
     await cleanupManager.getByRole('button', { name: '关闭商家管理' }).click()
-    await expect(page.getByText('还没有服务器资源')).toBeVisible()
+    await expect(page.locator('.accounting-resource-record')).toHaveCount(baselineResources)
   })
 })

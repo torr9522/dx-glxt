@@ -18,10 +18,14 @@ async function authenticate(page: Page) {
 test.describe('v1.2.3 task 03 graph labels and inspector cleanup', () => {
   test('uses one label rule and keeps real graph edges without duplicate relationship controls', async ({ page }, testInfo) => {
     await authenticate(page)
+    const routes = await page.evaluate(async () => {
+      const response = await fetch('/api/business-routes', { credentials: 'same-origin' })
+      if (!response.ok) throw new Error(`Failed to load route fixture: ${response.status}`)
+      return response.json()
+    })
     await page.route(/\/api\/business-routes$/, async (route) => {
-      const response = await route.fetch()
-      const routes = await response.json()
-      const source = routes[0]
+      const fixture = structuredClone(routes)
+      const source = fixture[0]
       const template = source.steps[0]
       source.name = `E2E_TEST TASK03 ${testInfo.project.name}`
       source.path_summary = '标签规则隔离验收'
@@ -34,7 +38,7 @@ test.describe('v1.2.3 task 03 graph labels and inspector cleanup', () => {
         { ...template, id: 'label-4', position: 3, role: 'landing', role_label: '落地', label: '', address: '198.51.100.34', domain: '', port: 443 },
         { ...template, id: 'label-5', position: 4, role: 'other', role_label: '节点', label: '', address: '', domain: '', port: 55555 },
       ]
-      await route.fulfill({ response, json: routes })
+      await route.fulfill({ status: 200, contentType: 'application/json', json: fixture })
     })
     await page.reload()
 

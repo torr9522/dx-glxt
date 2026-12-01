@@ -48,6 +48,24 @@ async function deleteRoute(page: Page, name: string) {
 }
 
 test.describe('v1.2.3 task 05 persistent insertion order', () => {
+  let cleanupToken: string | null = null
+
+  test.afterEach(async ({ page }) => {
+    if (!cleanupToken) return
+    await authenticate(page)
+    await page.evaluate(async (token) => {
+      const auth = await fetch('/api/auth/status', { credentials: 'same-origin' }).then((response) => response.json())
+      const routes = await fetch('/api/business-routes', { credentials: 'same-origin' }).then((response) => response.json())
+      for (const route of routes.filter((item: { name: string }) => item.name.includes(token))) {
+        const response = await fetch(`/api/business-routes/${route.id}`, {
+          method: 'DELETE', credentials: 'same-origin', headers: { 'X-CSRF-Token': auth.csrf_token },
+        })
+        if (!response.ok && response.status !== 404) throw new Error(`route cleanup failed: ${response.status}`)
+      }
+    }, cleanupToken)
+    cleanupToken = null
+  })
+
   test('keeps one order through create, update, search, filter, person view, reload, and login', async ({ page }, testInfo) => {
     test.setTimeout(90_000)
     await authenticate(page)
@@ -60,11 +78,13 @@ test.describe('v1.2.3 task 05 persistent insertion order', () => {
       await record.getByRole('button', { name: '删除' }).click()
       await expect(leftovers).toHaveCount(count - 1)
     }
-    const suffix = testInfo.project.name
+    const suffix = `${testInfo.project.name}-${Date.now()}`
+    const searchToken = `TASK05-${suffix}`
+    cleanupToken = searchToken
     const names = [
-      `E2E_TEST TASK05 A ${suffix}`,
-      `E2E_TEST TASK05 B ${suffix}`,
-      `E2E_TEST TASK05 C ${suffix}`,
+      `E2E_TEST ${searchToken} A`,
+      `E2E_TEST ${searchToken} B`,
+      `E2E_TEST ${searchToken} C`,
     ]
     for (const name of names) {
       if (await page.locator('.business-route-record').filter({ hasText: name }).isVisible().catch(() => false)) {
@@ -75,6 +95,12 @@ test.describe('v1.2.3 task 05 persistent insertion order', () => {
     await expect(page.locator('.route-filter-controls option', { hasText: '最近更新' })).toHaveCount(0)
     await expect(page.locator('.route-filter-controls option', { hasText: '名称排序' })).toHaveCount(0)
     await expect(page.locator('.route-filter-controls option', { hasText: '到期时间' })).toHaveCount(0)
+    const baselineCount = await page.evaluate(async () => {
+      const response = await fetch('/api/business-routes', { credentials: 'same-origin' })
+      if (!response.ok) throw new Error(`Failed to load route baseline: ${response.status}`)
+      return (await response.json()).length
+    })
+    await expect(page.locator('.business-route-record')).toHaveCount(baselineCount)
     const before = await routeNames(page)
     await createRoute(page, names[0], 'E2E_TEST ORDER NODE A')
     await createRoute(page, names[1], 'E2E_TEST ORDER NODE B')
@@ -101,7 +127,7 @@ test.describe('v1.2.3 task 05 persistent insertion order', () => {
     await expect(editor).toHaveCount(0)
     expect((await routeNames(page)).slice(-3)).toEqual([editedA, names[1], names[2]])
 
-    await page.getByRole('search').getByLabel('搜索业务线路').fill(suffix)
+    await page.getByRole('search').getByLabel('搜索业务线路').fill(searchToken)
     await page.getByRole('search').getByRole('button', { name: '搜索', exact: true }).click()
     await expect(page.locator('.business-route-record')).toHaveCount(3)
     expect(await routeNames(page)).toEqual([editedA, names[1], names[2]])
@@ -126,12 +152,14 @@ test.describe('v1.2.3 task 05 persistent insertion order', () => {
     await deleteRoute(page, names[1])
     expect((await routeNames(page)).slice(-2)).toEqual([editedA, names[2]])
     await page.reload()
+    await expect(page.locator('.business-route-record')).toHaveCount(before.length + 2)
     expect((await routeNames(page)).slice(-2)).toEqual([editedA, names[2]])
     const viewport = page.viewportSize()
     if (testInfo.project.name === 'mobile-chromium') await page.setViewportSize({ width: 1440, height: 900 })
     await page.getByRole('button', { name: '退出登录' }).click()
     if (viewport) await page.setViewportSize(viewport)
     await authenticate(page)
+    await expect(page.locator('.business-route-record')).toHaveCount(before.length + 2)
     expect((await routeNames(page)).slice(-2)).toEqual([editedA, names[2]])
     expect((await routeNames(page)).slice(0, before.length)).toEqual(before)
     await page.screenshot({ path: `${evidenceDir}/${suffix}-persistent-insertion-order.png`, fullPage: true })
