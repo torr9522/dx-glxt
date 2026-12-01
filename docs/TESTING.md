@@ -37,6 +37,7 @@ Key suites:
 - `v130-task04-lucide-migration`: visible SVG geometry, critical icon locations and Console/Vue errors after the official package migration.
 - `v130-task05-bundle-loading`: initial route resource set, route-level lazy loading, on-demand Cytoscape/Dagre and measured graph/accounting open time.
 - `v130-task07-accounting-period-select`: native Select options, repeated create/edit switching, save/reopen and desktop/mobile touch behavior.
+- Task 08 estimated-CNY wording regression reuses `v127-accounting-resource-form`: create/edit labels and expanded detail must show `预估 CNY`, while the former UI label must be absent.
 
 Use a fresh temporary `LINEATLAS_DATA_DIR`, a test-only administrator and TEST-NET fixture values. Never point destructive specs at production. Save screenshots/Trace outside the public Git tree or under ignored `evidence/`.
 

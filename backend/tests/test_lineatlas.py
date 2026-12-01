@@ -1153,7 +1153,7 @@ def test_accounting_is_private_independent_and_encrypts_credentials(client: Test
     )
     assert invalid_billing_cycle.status_code == 422
     assert "付款周期必须从固定选项中选择" in invalid_billing_cycle.text
-    manual_estimate = accounting_resource_payload("禁止手填预估人民币", password="")
+    manual_estimate = accounting_resource_payload("禁止手填预估 CNY", password="")
     manual_estimate["estimated_cny"] = "999999.99"
     rejected_manual_estimate = client.post(
         "/api/accounting/resources", headers=headers(csrf), json=manual_estimate,
