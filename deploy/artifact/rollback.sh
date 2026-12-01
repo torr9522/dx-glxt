@@ -31,6 +31,14 @@ for path in sys.argv[1:]:
         if db.execute('PRAGMA foreign_key_check').fetchall():
             raise SystemExit(f'foreign-key violation in rollback database: {path}')
 PY
+# A live SQLite database can retain WAL/SHM sidecars after the service stops.
+# Replaying those files against a restored main database can silently replace
+# pages from the selected backup, so remove only these database sidecars first.
+rm -f \
+  "$data_dir/lineatlas.db-wal" \
+  "$data_dir/lineatlas.db-shm" \
+  "$data_dir/accounting.db-wal" \
+  "$data_dir/accounting.db-shm"
 install -o lineatlas -g lineatlas -m 0600 "$line_backup" "$data_dir/lineatlas.db"
 install -o lineatlas -g lineatlas -m 0600 "$accounting_backup" "$data_dir/accounting.db"
 install -o lineatlas -g lineatlas -m 0600 "$key_backup" "$data_dir/accounting.key"

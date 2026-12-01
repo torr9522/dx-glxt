@@ -21,7 +21,10 @@ release, line database backup, accounting database backup and key backup. It
 verifies the artifact and both databases, reinstalls that artifact's wheels
 offline into the stable final-path venv, stops only the application, restores
 the selected assets, switches `current`, starts the service and checks the
-expected version.
+expected version. After the service stops, it removes only the two databases'
+`-wal` and `-shm` sidecars before copying the selected main database files.
+Retaining sidecars from the previous live database can replay stale pages over
+the restored backup and is therefore prohibited.
 
 Restoring a backup discards later writes. First preserve the failed/newer live
 databases as forensic forward-recovery copies. Never infer permission to
