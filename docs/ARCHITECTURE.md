@@ -52,6 +52,12 @@ Playwright 的 `v127-typography.spec.ts` 在桌面和手机触摸视口遍历主
 
 Vue 界面图标来自 Lucide 官方支持包 `@lucide/vue`。各组件按图标名称做静态命名导入，保留 Vite/Rollup tree-shaking；不得从全量图标对象动态查找，也不以 Emoji 替代业务命令图标。尺寸、线宽和颜色继续由既有组件属性与 CSS 决定，因此升级图标数据不会改变导航、按钮和工具栏的布局契约。
 
+### Frontend loading boundaries
+
+Vue Router 对线路总览、数据管理、记账和备份四个页面使用动态导入；登录外壳只包含认证、导航和公共 API 代码。线路总览中的完整线路编辑器、关系图编辑器和关系图创建器也按弹窗入口动态加载，因此只查看线路列表不会下载 Cytoscape。
+
+关系图依赖通过 Vite 的两个稳定 manual chunks 分为 `graph-engine`（Cytoscape）和 `graph-layout`（Dagre 适配及其依赖）。它们仍由关系图组件动态引用，不会进入线路首屏，也没有把公共代码拆成大量微小请求。新增页面应先使用路由级动态导入；只有明显大型且真正按交互打开的模块才增加组件级边界。
+
 ## Backend
 
 `backend/app/main.py` 创建 FastAPI、执行两个迁移、注册安全 Header 和路由。线路 CRUD 的兼容 API 留在 `main.py`；业务线路聚合 API 在 `business_routes.py`；记账 API 在 `accounting.py`。

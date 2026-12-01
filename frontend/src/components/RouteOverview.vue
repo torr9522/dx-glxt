@@ -1,15 +1,16 @@
 <script setup lang="ts">
-import { computed, nextTick, onActivated, onDeactivated, onMounted, onUnmounted, ref, watch } from 'vue'
+import { computed, defineAsyncComponent, nextTick, onActivated, onDeactivated, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { AlertCircle, FileText, ListFilter, LoaderCircle, Network, Plus, RotateCcw, Search, UserRound, Waypoints, X } from '@lucide/vue'
 import { api, isCancelledRequest, remove } from '../api'
 import { parseBusinessRoutes, parseBusinessRouteSearchResult } from '../contracts'
 import type { BusinessRoute, BusinessRouteSearchResult } from '../types'
-import BusinessRouteEditor from './BusinessRouteEditor.vue'
-import BusinessRouteGraph from './BusinessRouteGraph.vue'
-import BusinessRouteGraphCreator from './BusinessRouteGraphCreator.vue'
 import BusinessRouteRecord from './BusinessRouteRecord.vue'
 import ViewToggle from './ViewToggle.vue'
+
+const BusinessRouteEditor = defineAsyncComponent(() => import('./BusinessRouteEditor.vue'))
+const BusinessRouteGraph = defineAsyncComponent(() => import('./BusinessRouteGraph.vue'))
+const BusinessRouteGraphCreator = defineAsyncComponent(() => import('./BusinessRouteGraphCreator.vue'))
 
 const currentRoute = useRoute()
 const router = useRouter()

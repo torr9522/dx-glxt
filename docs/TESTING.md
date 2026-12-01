@@ -34,6 +34,8 @@ Key suites:
 - `v127-typography`: full-site visible-font audit and matching desktop/mobile screenshots.
 - `v130-task01-route-split-cards`: no/single/multiple split-output route cards and editor CRUD.
 - `v130-task02-collapse-state-reset`: route/resource/group collapse across reload, navigation and browser history while search/view state remains.
+- `v130-task04-lucide-migration`: visible SVG geometry, critical icon locations and Console/Vue errors after the official package migration.
+- `v130-task05-bundle-loading`: initial route resource set, route-level lazy loading, on-demand Cytoscape/Dagre and measured graph/accounting open time.
 
 Use a fresh temporary `LINEATLAS_DATA_DIR`, a test-only administrator and TEST-NET fixture values. Never point destructive specs at production. Save screenshots/Trace outside the public Git tree or under ignored `evidence/`.
 

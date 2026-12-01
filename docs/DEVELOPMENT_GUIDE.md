@@ -110,6 +110,12 @@ npx --prefix frontend playwright test frontend/tests/v127-typography.spec.ts
 
 Use named imports from the official `@lucide/vue` package, for example `import { Search } from '@lucide/vue'`. Keep icon size, stroke width, accessible label and surrounding touch target in the owning component. Do not import the complete icon catalog, replace commands with Emoji, or return to the deprecated `lucide-vue-next` package. After a package update, build and inspect navigation, search/edit/delete actions, graph tools and accounting controls on desktop and mobile; a successful type check alone does not prove that every SVG rendered.
 
+## Frontend loading performance
+
+Top-level pages in `router.ts` are lazy route factories. Keep Cytoscape imports behind the async relation-graph components; importing `GraphView.vue` from the application shell or route-list static path will move the graph engine back into the first view. `vite.config.ts` deliberately has only two manual graph chunks. Do not raise `chunkSizeWarningLimit` to hide a regression or create one vendor chunk per small package.
+
+For a bundle change, record the pre/post raw and gzip table from `npm run build`, then use `v130-task05-bundle-loading.spec.ts` to prove the accounting, management, backup and graph chunks are absent from the initial route view and arrive when opened. Also exercise the actual graph and accounting features; chunk names alone are not a functional test.
+
 ## Change workflow
 
 Read `AGENTS.md`, keep scope narrow, add tests, update related docs, inspect `git diff`, scan for secrets, then create one Commit and one Annotated Tag for an independent function. Production actions require separate authorization and the deployment checklist.

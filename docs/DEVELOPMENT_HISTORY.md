@@ -159,3 +159,9 @@
 - 根因：npm 已将整个 `lucide-vue-next` 包标记弃用，并明确要求使用官方 `@lucide/vue`，不是单个图标或接口的弃用。
 - 方案：迁移到固定版本 `@lucide/vue` 1.84.0；所有组件继续使用原有同名静态导入，保留图标组件属性、CSS 尺寸/颜色/线宽和 tree-shaking，没有引入其他图标库或 Emoji。
 - 验证：全局搜索旧包名、TypeScript、生产构建、桌面/手机关键页面 SVG 渲染和 Console 都是独立验收项；包迁移不与后续 Bundle 拆分混合。
+
+### Vite Bundle 按需加载
+
+- 基线：Task 04 后的单一主 JS 为 799.89 kB（gzip 257.59 kB），四个业务页面、编辑器和 Cytoscape/Dagre 都由首屏静态导入。
+- 方案：四个顶层页面改为 Vue Router 动态导入；线路表单、关系图编辑和关系图创建使用异步组件；图引擎与布局依赖拆为两个可缓存、仍按需加载的 manual chunks。没有调高 Vite warning 阈值。
+- 结果：入口降至 132.17 kB（gzip 50.32 kB），原始体积减少 83.48%、gzip 减少 80.47%；最大按需 chunk 为 graph-engine 419.47 kB，构建不再出现 500 kB warning。桌面和手机网络证据确认首屏不请求记账、数据管理、备份或图引擎。

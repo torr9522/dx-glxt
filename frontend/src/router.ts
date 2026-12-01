@@ -1,8 +1,9 @@
 import { createRouter, createWebHistory } from 'vue-router'
-import BackupView from './components/BackupView.vue'
-import DataManager from './components/DataManager.vue'
-import RouteOverview from './components/RouteOverview.vue'
-import AccountingOverview from './components/AccountingOverview.vue'
+
+const RouteOverview = () => import('./components/RouteOverview.vue')
+const DataManager = () => import('./components/DataManager.vue')
+const AccountingOverview = () => import('./components/AccountingOverview.vue')
+const BackupView = () => import('./components/BackupView.vue')
 
 export const router = createRouter({
   history: createWebHistory(),
