@@ -8,6 +8,7 @@ Updated: 2026-12-01 (Asia/Shanghai)
 - Formal Annotated Tag: `release/v1.3.1` (created only after the v1.3.1 release gates pass).
 - CI Artifact architecture feature Tag: `feature/047-v131-ci-artifact-deployment`.
 - CI frontend SBOM working-directory fix Tag: `fix/048-v131-frontend-sbom-cwd`.
+- CI detached-checksum working-directory fix Tag: `fix/049-v131-artifact-checksum-cwd`.
 - v1.3.0 independent task Tags: `feature/036`, `fix/037`, `security/038`, `fix/039`, `perf/040`, `qa/041`, `fix/042`, `fix/043`, `feature/044`, `feature/045` and `feature/046` with their full `-v130-*` names in Git.
 - Previous formal release: `release/v1.2.9` at `408df8b7e92e1f59ff98729cc3a0104a3386bba8`.
 - Local branch: `main`.
