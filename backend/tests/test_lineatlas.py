@@ -19,6 +19,7 @@ from sqlalchemy.orm import Session
 
 from backend.app.database import Base, SessionLocal, engine
 from backend.app.accounting_database import AccountingBase, AccountingSessionLocal, accounting_engine
+from backend.app.accounting import today_local
 from backend.app.accounting_migrations import run_accounting_migrations
 from backend.app.accounting_models import Merchant, Resource
 from backend.app.accounting_rates import estimate_cny
@@ -1240,7 +1241,7 @@ def test_accounting_merchants_resources_order_and_restrict_delete(client: TestCl
 
 def test_accounting_expiration_boundaries_use_business_dates(client: TestClient):
     csrf = setup_admin(client, load_demo=False)
-    today = date.today()
+    today = today_local()
     cases = [
         ("已过期", today - timedelta(days=1), "expired"),
         ("今天到期", today, "today"),
