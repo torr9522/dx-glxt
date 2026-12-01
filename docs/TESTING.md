@@ -8,7 +8,7 @@
 
 `backend/tests/test_lineatlas.py` covers authentication/CSRF, search, migrations, business routes, split outputs, IPIdentity, JSON compatibility, accounting CRUD, merchant delete protection, due-date boundaries, Fernet storage/reveal, database isolation and backup/restore.
 
-The v1.3.0 local release regression recorded **48 PASS** and one third-party Starlette/anyio deprecation warning. The expiry-boundary test uses the same `Asia/Shanghai` business-date source as production so CI runner timezone does not change its meaning. Deployment and real HTTPS results remain separate release gates and must not be inferred from this command.
+The v1.3.4 release regression recorded **55 PASS** and one known third-party Starlette/anyio warning. The expiry-boundary test uses the same `Asia/Shanghai` business-date source as production so CI runner timezone does not change its meaning. Deployment and real HTTPS results remain separate release gates and must not be inferred from this command.
 
 ## Frontend type check and production build
 
@@ -41,6 +41,8 @@ Key suites:
 - `v130-task09-accounting-date-binding`: 1/3/6/12-month forward and reverse calculation, month-end/leap-year/cross-year clamping, last-user-edit anchoring, one-time/other freedom, save/reopen stability and desktop/mobile interaction.
 - `v130-task10-resource-renewal`: list/detail entry points, cancel safety, four cycle previews, unexpired/expired/no-expiry bases, month clamping, transactional save, field/password preservation, due-state refresh and desktop/mobile scrollability.
 - `v130-task11-resource-contact`: schema 3→4 idempotent migration, old-record null compatibility, desktop contact/domain row, mobile stacking, create/edit/detail/search/clear and renewal preservation.
+
+Post-v1.3.4 browser fixtures must create unique data, wait for the specific response/state they mutate, and perform failure-path cleanup through the API. They must not assume the first route, an empty IP Identity table, a single merchant group, an empty backup list or a fixed Chinese search value. The final desktop Google Chrome regression recorded 21 PASS and 673 meaningful Trace-counted UI actions with zero `E2E_TEST_` residue.
 
 Use a fresh temporary `LINEATLAS_DATA_DIR`, a test-only administrator and TEST-NET fixture values. Never point destructive specs at production. Save screenshots/Trace outside the public Git tree or under ignored `evidence/`.
 

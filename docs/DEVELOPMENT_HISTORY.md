@@ -207,6 +207,12 @@
 - 备份工具现在仅在 root 调用时，将每个生成资产的 owner/group 对齐到对应活动数据库或 key；0600 权限、内容一致性和完整性检查保持不变。
 - 回归测试覆盖双库备份内容、0600、owner/group 和 key 配对。
 
+### v1.3.4 发布后测试隔离收尾
+
+- `ae042ab` / `fix/054-v134-e2e-real-data-isolation` 修复浏览器测试在真实既有数据环境中的五类假设：Node 侧请求未走 SSH 隧道、关系图字段保存竞态、搜索词碰撞、IP Identity 空表假设和记账空库/备份列表假设。
+- 测试使用唯一 fixture，等待明确响应并在失败路径通过 API 精确清理；桌面 Google Chrome 完整回归 21 PASS，Trace 统计 673 次有意义交互，双库测试残留为 0。
+- 该提交只修改测试，不改变 `release/v1.3.4` Runtime Artifact；运行版本仍由正式 Tag、Artifact SHA256 和 Attestation 确定。
+
 ## v1.3.3 — SQLite 恢复 sidecar 安全
 
 - 真实双库迁移演练发现：仅覆盖 SQLite 主文件但保留旧 `-wal/-shm`，会让旧 WAL 在服务重启时重新应用并替换已恢复页面。

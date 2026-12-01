@@ -1,25 +1,30 @@
 # Changelog
 
-本文件记录可由 Git 历史和 Annotated Tag 核验的正式节点，以及明确标记的当前候选。日期采用仓库中的提交/Tag 日期。
+本文件记录可由 Git 历史和 Annotated Tag 核验的正式节点。日期采用仓库中的提交/Tag 日期。
 
-## v1.3.4 candidate — 2026-12-02
+## Post-v1.3.4 QA maintenance — 2026-12-02
+
+- 修复五处浏览器测试对既有业务数据或加载时序的隐式依赖：服务端请求隧道、关系图异步保存、搜索碰撞、IP Identity 空表假设和记账空库/备份列表假设。
+- fixture 使用唯一名称并在失败路径通过 API 精确清理；桌面 Google Chrome 完整回归 21 PASS，按 Trace 统计 673 次有意义交互，双库 `E2E_TEST_` 残留为 0。
+
+## v1.3.4 — 2026-12-02
 
 - 修复发布切换以 root 创建备份后，定时备份服务无法读取 root-owned Fernet recovery key 的问题。
 - 备份工具在 root 调用时将数据库备份和 recovery key 的 owner/group 对齐到对应活动资产；增加权限、内容和恢复资产配对回归测试。
 
-## v1.3.3 candidate — 2026-12-02
+## v1.3.3 — 2026-12-02
 
 - 修复真实恢复演练发现的 SQLite sidecar 问题：`rollback.sh` 在停止应用后、复制已验证备份前，删除两个目标数据库各自的旧 `-wal/-shm`，避免旧 WAL 重放覆盖恢复内容。
 - 增加回滚脚本顺序和 SQLite sidecar 清理回归测试；线路与记账 schema 保持 7/4，不改变业务功能。
 
-## v1.3.2 candidate — 2026-12-02
+## v1.3.2 — 2026-12-02
 
 - 修复 Task 02 E2E 对“示例”生产数据、第一条线路和唯一商家组的隐式依赖；测试改为创建唯一线路/资源/商家并在 `finally` 中只清理自身记录。
 - 更新历史浏览器用例以匹配当前线路总览、分流卡、刷新收起与 URL 编码契约，并验证空库及存在无关中英文数据时测试仍可靠。
 - 将 Artifact 部署预检从旧单信号 Gate v1 改为 Gate v2：短暂 D-state/jbd2/PSI 峰值只记录，内核 Oops、EXT4/块错误、只读根文件系统和不完整 dpkg 状态仍立即阻断。
 - 增加 Gate v2 脚本回归测试，覆盖瞬时压力放行和四类硬停止条件。
 
-## v1.3.1 candidate — 2026-12-01
+## v1.3.1 — 2026-12-01
 
 - 将生产发布重构为 GitHub Actions CI Build / production runtime-only 模式。
 - 增加完整哈希锁、CPython 3.11 binary-only wheelhouse 和 Debian 12 离线安装门禁。

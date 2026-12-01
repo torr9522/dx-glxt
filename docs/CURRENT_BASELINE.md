@@ -4,9 +4,9 @@ Updated: 2026-12-02 (Asia/Shanghai)
 
 ## Version and Git
 
-- Application version candidate: v1.3.4.
-- Planned Formal Annotated Tag: `release/v1.3.4` (created only after the v1.3.4 release gates pass).
-- Previous Formal Annotated Tag: `release/v1.3.3`.
+- Formal application version: v1.3.4.
+- Formal Annotated Tag: `release/v1.3.4`, pointing to release Commit `d7d3e20dca20d4afb81dfe746597294370245c00`.
+- Current `main` also includes the post-release test-only fixture isolation fix tagged `fix/054-v134-e2e-real-data-isolation`; it does not change the v1.3.4 runtime Artifact.
 - v1.3.4 preserves runtime-service ownership for release-switch database backups and the Fernet recovery key, so the unprivileged scheduled backup remains operational.
 - v1.3.3 removes stale SQLite WAL/SHM sidecars after stopping the application and before restoring verified database backups, preventing old WAL pages from replacing restored data.
 - v1.3.2 fixes isolate the Task 02 E2E fixture from business data and replace deployment Gate v1 with the duration/progress-aware Gate v2 policy.
@@ -15,11 +15,11 @@ Updated: 2026-12-02 (Asia/Shanghai)
 - CI detached-checksum working-directory fix Tag: `fix/049-v131-artifact-checksum-cwd`.
 - Supply-chain policy Tag: `security/050-v131-pinned-ci-provenance`.
 - v1.3.0 independent task Tags: `feature/036`, `fix/037`, `security/038`, `fix/039`, `perf/040`, `qa/041`, `fix/042`, `fix/043`, `feature/044`, `feature/045` and `feature/046` with their full `-v130-*` names in Git.
-- Previous formal release: `release/v1.2.9` at `408df8b7e92e1f59ff98729cc3a0104a3386bba8`.
+- Previous formal release: `release/v1.3.3`.
 - Local branch: `main`.
 - Public repository: `https://github.com/torr9522/dx-glxt`.
 - Visibility / default branch: Public / `main`.
-- Release Commit is the Commit annotated by `release/v1.3.0`; resolve it with `git rev-list -n 1 release/v1.3.0` after checkout.
+- Resolve any release Commit with `git rev-list -n 1 release/vX.Y.Z`; do not assume current `main` is byte-identical to the latest runtime release after test/documentation maintenance.
 - Remote branches: only `main`.
 - Only `main` is a publishable branch; feature and release markers are Annotated Tags, not remote branches.
 
@@ -51,27 +51,33 @@ GitHub Actions builds/tests Vue and Python dependencies, emits an attested immut
 
 The Artifact contains a hash-locked CPython 3.11 wheelhouse, final `frontend/dist`, backend runtime source, install/health/rollback scripts, Manifest, detached archive digest and Python/frontend CycloneDX SBOMs. Runtime data and Fernet keys are always external.
 
-## Verified v1.3.1 artifact gates
+## Verified v1.3.4 release gates
 
-- Backend isolated hash-lock environment: 48 PASS.
+- Backend isolated hash-lock environment: 55 PASS; one known upstream Starlette/anyio warning.
 - Frontend `npm ci`, TypeScript and Vite production build: PASS.
 - Runtime lock: all direct/transitive versions pinned with hashes; test lock is separate.
 - Wheelhouse: 22 wheels, no source distributions; `uvicorn[standard]` build extras removed from production.
 - Debian 12 x86_64 / CPython 3.11 container offline install and import smoke test: PASS.
-- Local Artifact internal hashes, detached SHA256 and final-path venv/shebang validation: PASS.
-- Remote GitHub Actions, attestation and real-server installation remain required release gates until recorded as completed.
+- Artifact `dx-glxt-v1.3.4-linux-amd64.tar.gz`: 13,121,721 bytes; SHA256 `dadb596d49dc69f1a22a3ae38d52bf17aac935ecf08d46fc426f5bf592157c29`.
+- Internal hashes, Manifest, dual SBOMs, detached SHA256, final-path venv/shebang validation and GitHub Artifact Attestation: PASS.
+- GitHub Release and runtime-only real-server installation/HTTPS/backup/restore/rollback acceptance: PASS; private deployment details remain outside the public repository.
+- Post-release `main` CI run `46709707616`: all three jobs PASS at `ae042ab840747149637ba61fbb0813aaecdf415e`.
 
-## Verified v1.3.0 local release status
+## Browser and data acceptance
 
-The isolated local release checks recorded:
+The final isolated and deployed acceptance recorded:
 
-- Backend: 48 PASS; one upstream Starlette/anyio deprecation warning.
+- Desktop Google Chrome full regression: 21 PASS, with 673 meaningful Trace-counted UI actions.
+- Public HTTPS Task 02 fixture-isolation regression: PASS.
+- Empty databases, unrelated pre-existing data and non-Chinese data no longer affect the isolated fixtures.
+- Line schema 7 and accounting schema 4 integrity checks were `ok`; foreign-key violations and `E2E_TEST_` residue were 0.
+- Synthetic nonempty Fernet ciphertext encrypt/reveal/backup/restore: PASS. Whether a private deployment contains historical nonempty ciphertext is intentionally not stated here.
+- Desktop Chrome mobile/touch emulation remains separate from real Android Chrome. Real Android Chrome is BLOCKED/NOT TESTED because no authorized physical or cloud Android endpoint was available.
+
+The v1.3.0 performance baseline remains:
+
 - Frontend TypeScript / production build: PASS; entry 132.17 kB raw / 50.32 kB gzip, largest on-demand chunk 419.47 kB, no 500 kB warning.
-- Desktop Chromium 1440×900: PASS.
-- Chrome mobile touch emulation 390×844: PASS. Real Android Chrome: NOT TESTED because no physical/cloud device was available.
 - Expiry-boundary tests use the same `Asia/Shanghai` business date as production.
-- Unified candidate regression: 22 PASS across desktop/mobile projects, with at least 654 interaction-site executions; line schema 7 and accounting schema 4 integrity checks were `ok`, foreign-key violations 0.
-- Test residue: 0.
 - `npm audit` and `pip-audit`: no known vulnerabilities in committed manifests at the local release gate. Remote Dependabot recalculation and GitHub Actions remain post-push gates.
 
 The private deployment report is the source of truth for production backup, migration and real HTTPS acceptance. Public documentation intentionally excludes actual production addresses and data.
