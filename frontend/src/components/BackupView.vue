@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
-import { Archive, Database, Download, FileJson, History, RotateCcw, Upload } from 'lucide-vue-next'
+import { Archive, Database, Download, FileJson, History, RotateCcw, Upload } from '@lucide/vue'
 import { api, post } from '../api'
 
 interface Backup { filename: string; size: number; modified_at: number }

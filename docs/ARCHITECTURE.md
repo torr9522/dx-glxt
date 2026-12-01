@@ -48,6 +48,10 @@ flowchart LR
 
 Playwright 的 `v127-typography.spec.ts` 在桌面和手机触摸视口遍历主要页面、弹窗、下拉与空状态，记录可见的 12px 以下文字并保存前后截图。字号调整仍需人工检查换行、遮挡和触控区域，自动计算值不能替代视觉验收。
 
+### Icon system
+
+Vue 界面图标来自 Lucide 官方支持包 `@lucide/vue`。各组件按图标名称做静态命名导入，保留 Vite/Rollup tree-shaking；不得从全量图标对象动态查找，也不以 Emoji 替代业务命令图标。尺寸、线宽和颜色继续由既有组件属性与 CSS 决定，因此升级图标数据不会改变导航、按钮和工具栏的布局契约。
+
 ## Backend
 
 `backend/app/main.py` 创建 FastAPI、执行两个迁移、注册安全 Header 和路由。线路 CRUD 的兼容 API 留在 `main.py`；业务线路聚合 API 在 `business_routes.py`；记账 API 在 `accounting.py`。

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, onActivated, onDeactivated, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { AlertCircle, FileText, ListFilter, LoaderCircle, Network, Plus, RotateCcw, Search, UserRound, Waypoints, X } from 'lucide-vue-next'
+import { AlertCircle, FileText, ListFilter, LoaderCircle, Network, Plus, RotateCcw, Search, UserRound, Waypoints, X } from '@lucide/vue'
 import { api, isCancelledRequest, remove } from '../api'
 import { parseBusinessRoutes, parseBusinessRouteSearchResult } from '../contracts'
 import type { BusinessRoute, BusinessRouteSearchResult } from '../types'

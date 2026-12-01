@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ref } from 'vue'
-import { CalendarDays, Copy, Edit3, ExternalLink, Eye, EyeOff, KeyRound, Trash2 } from 'lucide-vue-next'
+import { CalendarDays, Copy, Edit3, ExternalLink, Eye, EyeOff, KeyRound, Trash2 } from '@lucide/vue'
 import type { AccountingResource } from '../types'
 
 const props = defineProps<{

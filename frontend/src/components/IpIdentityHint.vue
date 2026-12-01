@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { CircleAlert } from 'lucide-vue-next'
+import { CircleAlert } from '@lucide/vue'
 import { useIpIdentities } from '../ipIdentities'
 
 const props = defineProps<{ address: string; normalizedIp?: string | null }>()

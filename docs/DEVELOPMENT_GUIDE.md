@@ -106,6 +106,10 @@ DX_GLXT_TYPOGRAPHY_PHASE=after \
 npx --prefix frontend playwright test frontend/tests/v127-typography.spec.ts
 ```
 
+## Frontend icons
+
+Use named imports from the official `@lucide/vue` package, for example `import { Search } from '@lucide/vue'`. Keep icon size, stroke width, accessible label and surrounding touch target in the owning component. Do not import the complete icon catalog, replace commands with Emoji, or return to the deprecated `lucide-vue-next` package. After a package update, build and inspect navigation, search/edit/delete actions, graph tools and accounting controls on desktop and mobile; a successful type check alone does not prove that every SVG rendered.
+
 ## Change workflow
 
 Read `AGENTS.md`, keep scope narrow, add tests, update related docs, inspect `git diff`, scan for secrets, then create one Commit and one Annotated Tag for an independent function. Production actions require separate authorization and the deployment checklist.

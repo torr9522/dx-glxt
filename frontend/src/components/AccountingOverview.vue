@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, onActivated, onDeactivated, ref } from 'vue'
-import { AlertCircle, BellRing, Building2, CalendarClock, Plus, ReceiptText, Search, Server, Settings2, Trash2, X } from 'lucide-vue-next'
+import { AlertCircle, BellRing, Building2, CalendarClock, Plus, ReceiptText, Search, Server, Settings2, Trash2, X } from '@lucide/vue'
 import { api, post, put, remove } from '../api'
 import type { AccountingMerchant, AccountingOverviewData, AccountingResource } from '../types'
 import AccountingResourceEditor from './AccountingResourceEditor.vue'

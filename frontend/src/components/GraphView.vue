@@ -2,7 +2,7 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import cytoscape, { type Core } from 'cytoscape'
 import dagre from 'cytoscape-dagre'
-import { Focus, LocateFixed, Minus, Plus, Scan, Workflow } from 'lucide-vue-next'
+import { Focus, LocateFixed, Minus, Plus, Scan, Workflow } from '@lucide/vue'
 import type { Connection, Endpoint } from '../types'
 import { useIpIdentities } from '../ipIdentities'
 

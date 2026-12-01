@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { ArrowDown, ArrowUp, Cable, CircleUserRound, Edit3, GitFork, LoaderCircle, MonitorCog, Network, Plus, Route as RouteIcon, ScanSearch, Search, Server, Trash2, TriangleAlert, X } from 'lucide-vue-next'
+import { ArrowDown, ArrowUp, Cable, CircleUserRound, Edit3, GitFork, LoaderCircle, MonitorCog, Network, Plus, Route as RouteIcon, ScanSearch, Search, Server, Trash2, TriangleAlert, X } from '@lucide/vue'
 import { api, post, put, remove } from '../api'
 import { replaceIpIdentities } from '../ipIdentities'
 import type { Assignment, Connection, Endpoint, Host, IpIdentity, Panel, Person, Route } from '../types'

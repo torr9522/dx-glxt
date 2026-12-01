@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref, watch } from 'vue'
-import { ArrowDown, ArrowUp, Plus, Trash2 } from 'lucide-vue-next'
+import { ArrowDown, ArrowUp, Plus, Trash2 } from '@lucide/vue'
 import { api, post, put } from '../api'
 import type { BusinessRoute, BusinessRoutePayload, BusinessRouteSplitOutputInput, BusinessRouteStepInput, Panel, Person } from '../types'
 import IpIdentityHint from './IpIdentityHint.vue'

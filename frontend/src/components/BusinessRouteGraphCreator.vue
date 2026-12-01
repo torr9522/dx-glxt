@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref, watch } from 'vue'
-import { ArrowDown, ArrowUp, Eye, Link2, Link2Off, Network, Plus, Save, Trash2, X } from 'lucide-vue-next'
+import { ArrowDown, ArrowUp, Eye, Link2, Link2Off, Network, Plus, Save, Trash2, X } from '@lucide/vue'
 import { api, post } from '../api'
 import type { BusinessRoute, BusinessRoutePayload, BusinessRouteSplitOutputInput, BusinessRouteStepInput, Connection, Endpoint, Panel, Person } from '../types'
 import GraphView from './GraphView.vue'

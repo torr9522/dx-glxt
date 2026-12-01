@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
-import { Eye, EyeOff, LockKeyhole, Network } from 'lucide-vue-next'
+import { Eye, EyeOff, LockKeyhole, Network } from '@lucide/vue'
 import { post, setCsrfToken } from '../api'
 import { parseAuthState } from '../contracts'
 import type { AuthState } from '../types'

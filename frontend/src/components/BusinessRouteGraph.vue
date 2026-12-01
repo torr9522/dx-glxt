@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
-import { Check, Edit3, Network, X } from 'lucide-vue-next'
+import { Check, Edit3, Network, X } from '@lucide/vue'
 import { api, put } from '../api'
 import type { BusinessRoute, BusinessRoutePayload, BusinessRouteSplitOutput, BusinessRouteSplitOutputInput, BusinessRouteStep, BusinessRouteStepInput, Connection, Endpoint, Panel } from '../types'
 import IpIdentityHint from './IpIdentityHint.vue'

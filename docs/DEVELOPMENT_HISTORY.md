@@ -153,3 +153,9 @@
 - 审计基线：GitHub 显示 23 条 manifest-level Dependabot alerts（12 High、5 Moderate、6 Low），对应 12 个唯一公告；同一运行依赖同时出现在 `requirements.txt` 和通过 `-r` 引用它的开发清单中，因此部分公告重复计数。前端 `npm audit` 为 0。
 - 修复：按每个上游公告的最高最低安全门槛，将 `cryptography` 46.0.7 → 50.0.0、`python-multipart` 0.0.20 → 0.0.31、开发依赖 `pytest` 8.3.4 → 9.0.3；独立 `pip-audit` 还发现 FastAPI 0.115.6 间接锁定的 Starlette 0.41.3 有漏洞，因此采用首个官方支持 Starlette 1.0+ 的 FastAPI 0.133.0，并明确固定最高最低安全门槛 Starlette 1.3.1。没有执行 `audit --force` 或无关依赖树升级。
 - 兼容边界：应用只使用 Fernet，不使用 cryptography 49/50 发生破坏性变化的旧类型别名、证书或有限域 DH 接口；FastAPI/Starlette 升级以全新 Python 环境、完整后端测试、认证/表单/备份路径和独立 `pip-audit` 作为实际兼容性证据。
+
+### Lucide 官方包迁移
+
+- 根因：npm 已将整个 `lucide-vue-next` 包标记弃用，并明确要求使用官方 `@lucide/vue`，不是单个图标或接口的弃用。
+- 方案：迁移到固定版本 `@lucide/vue` 1.84.0；所有组件继续使用原有同名静态导入，保留图标组件属性、CSS 尺寸/颜色/线宽和 tree-shaking，没有引入其他图标库或 Emoji。
+- 验证：全局搜索旧包名、TypeScript、生产构建、桌面/手机关键页面 SVG 渲染和 Console 都是独立验收项；包迁移不与后续 Bundle 拆分混合。

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import { CalendarDays, ChevronDown, Edit3, Network, Trash2, UserRound } from 'lucide-vue-next'
+import { CalendarDays, ChevronDown, Edit3, Network, Trash2, UserRound } from '@lucide/vue'
 import type { BusinessRoute } from '../types'
 import IpIdentityHint from './IpIdentityHint.vue'
 

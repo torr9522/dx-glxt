@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { onMounted, onUnmounted, ref, watch } from 'vue'
 import { RouterLink, RouterView, useRoute, useRouter } from 'vue-router'
-import { AlertCircle, Archive, ChevronDown, Database, LogOut, Network, ReceiptText, RotateCcw, Route as RouteIcon, ShieldCheck } from 'lucide-vue-next'
+import { AlertCircle, Archive, ChevronDown, Database, LogOut, Network, ReceiptText, RotateCcw, Route as RouteIcon, ShieldCheck } from '@lucide/vue'
 import { api, isCancelledRequest, post, setCsrfToken } from './api'
 import { parseAuthState } from './contracts'
 import type { AuthState } from './types'

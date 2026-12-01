@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, reactive, ref } from 'vue'
-import { CalendarDays, Eye, EyeOff } from 'lucide-vue-next'
+import { CalendarDays, Eye, EyeOff } from '@lucide/vue'
 import { post, put } from '../api'
 import { estimateCny, fixedCnyRates, supportedCurrencies, type SupportedCurrency } from '../accountingRates'
 import type { AccountingMerchant, AccountingResource } from '../types'
