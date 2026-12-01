@@ -111,9 +111,9 @@ test.describe('v1.2.6 task 03 independent accounting system', () => {
     await expect(groups.filter({ hasText: 'ExampleCloud' }).first()).toContainText('2 条资源')
     await expect(groups.filter({ hasText: 'SampleCloud' }).first()).toContainText('1 条资源')
     await expect(groups.filter({ hasText: '未指定商家' }).first()).toContainText('3 条资源')
-    await groups.filter({ hasText: 'ExampleCloud' }).first().locator(':scope > button').click()
     await expect(groups.filter({ hasText: 'ExampleCloud' }).first().getByText('E2E_TEST 示例资源 A')).toHaveCount(0)
     await groups.filter({ hasText: 'ExampleCloud' }).first().locator(':scope > button').click()
+    await expect(groups.filter({ hasText: 'ExampleCloud' }).first().getByText('E2E_TEST 示例资源 A')).toBeVisible()
     await page.getByRole('button', { name: '按服务器' }).click()
 
     let hk = page.locator('.accounting-resource-record').filter({ hasText: 'E2E_TEST 示例资源 A' }).first()

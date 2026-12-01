@@ -32,6 +32,8 @@ Key suites:
 - `v126-task01/02/03`: IP visual, split auto draft and accounting.
 - `v127-accounting-resource-form`: typed/picked dates, fixed currency selection, automatic estimated CNY and schema 3.
 - `v127-typography`: full-site visible-font audit and matching desktop/mobile screenshots.
+- `v130-task01-route-split-cards`: no/single/multiple split-output route cards and editor CRUD.
+- `v130-task02-collapse-state-reset`: route/resource/group collapse across reload, navigation and browser history while search/view state remains.
 
 Use a fresh temporary `LINEATLAS_DATA_DIR`, a test-only administrator and TEST-NET fixture values. Never point destructive specs at production. Save screenshots/Trace outside the public Git tree or under ignored `evidence/`.
 

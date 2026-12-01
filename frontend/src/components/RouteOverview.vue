@@ -36,7 +36,7 @@ let editorTrigger: HTMLElement | null = null
 let routesController: AbortController | null = null
 let searchController: AbortController | null = null
 
-const expandedId = computed(() => typeof currentRoute.query.route === 'string' ? currentRoute.query.route : '')
+const expandedId = ref('')
 const sourceRoutes = computed(() => submitted.value
   ? searchResult.value?.results.map((item) => item.route) || []
   : routes.value)
@@ -137,8 +137,7 @@ async function setView(value: string) {
   await router.replace({ query: { ...currentRoute.query, view: normalized === 'people' ? 'people' : undefined } })
 }
 async function openRoute(id: string, replace = false) {
-  const method = replace ? router.replace : router.push
-  await method({ query: { ...currentRoute.query, route: expandedId.value === id && !replace ? undefined : id } })
+  expandedId.value = replace ? id : expandedId.value === id ? '' : id
   if (expandedId.value) await nextTick(() => document.querySelector(`[data-route-id="${id}"]`)?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }))
 }
 
@@ -149,7 +148,7 @@ async function deleteRoute(route: BusinessRoute) {
     await remove(`/api/business-routes/${route.id}`)
     routes.value = routes.value.filter((item) => item.id !== route.id)
     if (searchResult.value) searchResult.value.results = searchResult.value.results.filter((item) => item.route.id !== route.id)
-    if (expandedId.value === route.id) await router.replace({ query: { ...currentRoute.query, route: undefined } })
+    if (expandedId.value === route.id) expandedId.value = ''
   } catch (caught) { loadError.value = caught instanceof Error ? caught.message : '删除失败' }
 }
 
@@ -158,14 +157,20 @@ function restoreScroll() { requestAnimationFrame(() => window.scrollTo(0, Number
 
 watch(() => currentRoute.query.q, (value) => { void search(typeof value === 'string' ? value : '') }, { immediate: true })
 watch(() => currentRoute.query.view, (value) => { viewMode.value = value === 'people' ? 'people' : 'routes' }, { immediate: true })
-onMounted(async () => { await loadRoutes(); restoreScroll(); window.addEventListener('scroll', saveScroll, { passive: true }) })
+watch(() => currentRoute.fullPath, () => { expandedId.value = '' })
+onMounted(async () => {
+  if ('route' in currentRoute.query) await router.replace({ query: { ...currentRoute.query, route: undefined } })
+  await loadRoutes()
+  restoreScroll()
+  window.addEventListener('scroll', saveScroll, { passive: true })
+})
 onUnmounted(() => {
   routesController?.abort()
   searchController?.abort()
   window.removeEventListener('scroll', saveScroll)
 })
-onActivated(restoreScroll)
-onDeactivated(saveScroll)
+onActivated(() => { expandedId.value = ''; restoreScroll() })
+onDeactivated(() => { expandedId.value = ''; saveScroll() })
 </script>
 
 <template>

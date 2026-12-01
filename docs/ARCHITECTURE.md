@@ -36,6 +36,10 @@ flowchart LR
 
 `frontend/src/api.ts` 统一请求、CSRF Header、超时和 AbortSignal。请求竞态由调用侧用序列号/取消保护，避免旧响应覆盖新页面状态。
 
+### Temporary expansion state
+
+线路详情、记账资源详情和商家分组展开都只属于当前查看会话。它们保存在各页面组件的局部 `ref` 中，不写 URL、localStorage 或 sessionStorage；`KeepAlive` 页面在 `onActivated` / `onDeactivated` 时清空这些值。线路搜索词和视图模式仍由 URL query 表达，记账搜索词与视图模式仍由缓存组件保留，因此重置展开不会误清业务筛选。编辑器和关系图弹窗在同一页面内打开/关闭，不触发整页展开重置。
+
 ### Typography system
 
 全站字体架构集中在 `frontend/src/styles.css`。`:root` 定义页面标题、模块标题、卡片标题、正文、表格、控件、标签、导航、按钮、状态、辅助信息和元数据的语义 tokens；各组件通过末尾的 semantic typography bindings 映射到这些角色，而不是用通配选择器强制同一字号。

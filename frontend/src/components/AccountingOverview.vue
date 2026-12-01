@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, onActivated, ref } from 'vue'
+import { computed, nextTick, onActivated, onDeactivated, ref } from 'vue'
 import { AlertCircle, BellRing, Building2, CalendarClock, Plus, ReceiptText, Search, Server, Settings2, Trash2, X } from 'lucide-vue-next'
 import { api, post, put, remove } from '../api'
 import type { AccountingMerchant, AccountingOverviewData, AccountingResource } from '../types'
@@ -54,7 +54,6 @@ async function load(query = submitted.value) {
     resources.value = resourceData
     merchants.value = merchantData
     overview.value = overviewData
-    openGroups.value = new Set(groups.value.map((group) => group.id))
   } catch (reason) {
     error.value = reason instanceof Error ? reason.message : '记账数据读取失败'
   } finally {
@@ -117,6 +116,11 @@ function toggleGroup(id: string) {
   openGroups.value = next
 }
 
+function resetExpandedState() {
+  expandedId.value = ''
+  openGroups.value = new Set()
+}
+
 async function focusAlert(resource: AccountingResource) {
   input.value = ''
   submitted.value = ''
@@ -153,7 +157,8 @@ async function deleteMerchant(merchant: AccountingMerchant) {
   catch (reason) { merchantError.value = reason instanceof Error ? reason.message : '商家删除失败' }
 }
 
-onActivated(() => load())
+onActivated(() => { resetExpandedState(); void load() })
+onDeactivated(resetExpandedState)
 </script>
 
 <template>
