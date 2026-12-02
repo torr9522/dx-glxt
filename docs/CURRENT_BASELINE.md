@@ -4,8 +4,8 @@ Updated: 2026-12-02 (Asia/Shanghai)
 
 ## Version and Git
 
-- Candidate application version: v1.3.8. It becomes formal only after the release Tag, CI Artifact, provenance and deployment gates pass.
-- Planned formal Annotated Tag: `release/v1.3.8`; current formal Tag `release/v1.3.7` points to release Commit `30a470eb0186b1d389f6c755ff6230769b520696`.
+- Current application version: v1.3.8.
+- Formal Annotated Tag `release/v1.3.8` points to release Commit `5fd81e7626b92a80c0880d5b6a6824a01cb9fc4e`; previous formal Tag `release/v1.3.7` points to `30a470eb0186b1d389f6c755ff6230769b520696`.
 - v1.3.8 independent task Tags: `fix/065-v138-expiry-status-colors`, `feature/066-v138-expired-resource-view`, `feature/067-v138-merchant-first-column`, `feature/068-v138-resource-second-column` and `feature/070-v138-inline-address-copy`.
 - v1.3.8 test-maintenance Tags: `test/069-v138-resource-empty-label` and `test/071-v138-expiry-mobile-navigation`; these change tests only, not runtime behavior.
 - v1.3.7 independent graph-label Tag: `fix/063-v137-graph-label-lines`.
@@ -20,7 +20,7 @@ Updated: 2026-12-02 (Asia/Shanghai)
 - CI detached-checksum working-directory fix Tag: `fix/049-v131-artifact-checksum-cwd`.
 - Supply-chain policy Tag: `security/050-v131-pinned-ci-provenance`.
 - v1.3.0 independent task Tags: `feature/036`, `fix/037`, `security/038`, `fix/039`, `perf/040`, `qa/041`, `fix/042`, `fix/043`, `feature/044`, `feature/045` and `feature/046` with their full `-v130-*` names in Git.
-- Current formal release: `release/v1.3.7`; v1.3.8 is the release candidate.
+- Current formal release: `release/v1.3.8`.
 - Local branch: `main`.
 - Public repository: `https://github.com/torr9522/dx-glxt`.
 - Visibility / default branch: Public / `main`.
@@ -63,13 +63,17 @@ GitHub Actions builds/tests Vue and Python dependencies, emits an attested immut
 
 The Artifact contains a hash-locked CPython 3.11 wheelhouse, final `frontend/dist`, backend runtime source, install/health/rollback scripts, Manifest, detached archive digest and Python/frontend CycloneDX SBOMs. Runtime data and Fernet keys are always external.
 
-## v1.3.8 candidate gates
+## Verified v1.3.8 release gates
 
 - Five independent runtime changes have separate atomic Commits and Annotated Tags; two later test-only compatibility fixes also have separate annotated test Tags.
 - Backend regression: 70 PASS. Frontend TypeScript and production build: PASS. Startup lifecycle: 14 PASS. Final focused expiry/navigation compatibility rerun on fresh dual databases: 4 PASS and two conditional skips, with integrity `ok`, zero foreign-key violations and zero `E2E_TEST_` residue.
 - Broad browser sweep: 75 PASS, 11 conditional skips, three failures and one unrun case. One failure is the explicitly retained pre-existing `v120-line-centric` browser-history assertion; one was its serial fixture contamination; the mobile navigation expectation was corrected by the test-only `test/071-v138-expiry-mobile-navigation` change. Fresh-database reruns of modern specifications passed, so there is no new product failure.
 - Line schema remains 7 and accounting schema remains 5. The five changes do not modify production Resources, Merchants, Routes, credentials, Fernet keys or graph topology.
-- GitHub release CI/Artifact, production deployment, rollback/forward and real desktop Chrome remain release gates. Real Android Chrome remains BLOCKED until an authorized device exists.
+- GitHub Actions release Tag run `46858524685` and main run `46858519041`: all jobs PASS.
+- Artifact `dx-glxt-v1.3.8-linux-amd64.tar.gz`: SHA256 `3212b8aa673e20a373d36927ee202ebe46a641fb7faf947803cf1d5ec7d9144c`. GitHub provenance, 139-item internal SHA256SUMS, Manifest/BUILD_INFO, dual CycloneDX SBOMs, 22 binary wheels and zero source distributions: PASS.
+- GitHub Release, Artifact-only production deployment, HTTPS, Gate v2, schema/integrity/foreign-key invariance, paired dual-database backup and v1.3.8 → v1.3.7 → v1.3.8 rollback/forward acceptance: PASS.
+- Real Google Chrome 158 production acceptance at 1920×1080, 1440×900 and 1366×768 verified Shanghai status text/colors, exact five-column alignment, merchant/account and Resource/address hierarchy, 22px address copy, keyboard access, mutually exclusive scopes, refresh/history, grouping and same-ID renewal return. Console errors, failed requests and final `E2E_TEST_` residue were zero.
+- Production remained at 10 Routes, 20 Resources and 10 Merchants with line/accounting schemas 7/5 and byte-stable business-row digests across deployment. Real Android Chrome remains BLOCKED because no authorized physical or cloud device was available.
 
 ## Verified v1.3.7 release gates
 
@@ -115,6 +119,7 @@ The final isolated and deployed acceptance recorded:
 - Desktop Chrome mobile/touch emulation remains separate from real Android Chrome. Real Android Chrome is BLOCKED/NOT TESTED because no authorized physical or cloud Android endpoint was available.
 - v1.3.6 real Google Chrome acceptance covered CAD and refreshed fixed-rate calculations. Private operator-data acceptance and backups passed without publishing business records or credentials.
 - v1.3.7 real Google Chrome acceptance covered graph label lines, owner/detail information affordances and graph view controls at three desktop widths. Real Android status remains unchanged.
+- v1.3.8 real Google Chrome acceptance covered the complete Resource expiry lifecycle and shared list presentation at three desktop widths. Real Android status remains unchanged.
 
 The v1.3.0 performance baseline remains:
 
