@@ -120,7 +120,7 @@ test.describe('v1.3.5 task 02 account and renewal URL overview', () => {
     await expect(linked).not.toHaveClass(/expanded/)
 
     const empty = page.locator('.accounting-resource-record').filter({ hasText: emptyName }).first()
-    await expect(empty.locator('.accounting-resource-summary small')).toHaveText(['未记录地址', '未记录', '未记录', '未记录日期'])
+    await expect(empty.locator('.accounting-resource-summary small')).toHaveText(['未记录', '未记录', '未记录', '未记录日期'])
     const unsafe = page.locator('.accounting-resource-record').filter({ hasText: unsafeName }).first()
     await expect(unsafe.locator('.accounting-resource-summary').getByRole('link')).toHaveCount(0)
     await expect(unsafe.locator('.accounting-resource-summary')).toContainText('未记录')
