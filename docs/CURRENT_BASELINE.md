@@ -4,8 +4,8 @@ Updated: 2026-12-02 (Asia/Shanghai)
 
 ## Version and Git
 
-- Candidate application version: v1.3.7. It becomes formal only after the release Tag, CI Artifact, provenance and deployment gates pass.
-- Planned formal Annotated Tag: `release/v1.3.7`; previous formal Tag `release/v1.3.6` points to release Commit `9107bafbaaf613024022d027145cb8abeda3fc27`.
+- Current application version: v1.3.7.
+- Formal Annotated Tag `release/v1.3.7` points to release Commit `30a470eb0186b1d389f6c755ff6230769b520696`; previous formal Tag `release/v1.3.6` points to `9107bafbaaf613024022d027145cb8abeda3fc27`.
 - v1.3.7 independent graph-label Tag: `fix/063-v137-graph-label-lines`.
 - v1.3.6 independent currency Tag: `feature/061-v136-fixed-rates-cad`.
 - v1.3.5 independent task Tags: `feature/056-v135-server-config`, `feature/057-v135-resource-overview-links`, `fix/058-v135-resource-grid-alignment` and `feature/059-v135-route-card-rows`.
@@ -18,7 +18,7 @@ Updated: 2026-12-02 (Asia/Shanghai)
 - CI detached-checksum working-directory fix Tag: `fix/049-v131-artifact-checksum-cwd`.
 - Supply-chain policy Tag: `security/050-v131-pinned-ci-provenance`.
 - v1.3.0 independent task Tags: `feature/036`, `fix/037`, `security/038`, `fix/039`, `perf/040`, `qa/041`, `fix/042`, `fix/043`, `feature/044`, `feature/045` and `feature/046` with their full `-v130-*` names in Git.
-- Current formal release: `release/v1.3.6`.
+- Current formal release: `release/v1.3.7`.
 - Local branch: `main`.
 - Public repository: `https://github.com/torr9522/dx-glxt`.
 - Visibility / default branch: Public / `main`.
@@ -40,6 +40,7 @@ The Commit ID changed because first-publication history cleanup replaced product
 - Business-line-centered Route list, person projection, global search and fixed addition order.
 - Ordered base steps, optional asset references, AI/full split modes, multiple outputs and automatic empty draft.
 - Cytoscape relation graph, direct editing, touched-position preservation and light-blue palette.
+- Relation-graph addresses and ports use separate label lines; complete addresses do not wrap at dot boundaries, while the canvas keeps owner Tooltips without a duplicate information glyph.
 - IP identity CRUD and hidden desktop/touch Tooltip.
 - Grouped navigation and independent accounting Resource/Merchant system.
 - Server/Merchant views, search, CRUD, due alerts and authenticated password reveal.
@@ -58,11 +59,16 @@ GitHub Actions builds/tests Vue and Python dependencies, emits an attested immut
 
 The Artifact contains a hash-locked CPython 3.11 wheelhouse, final `frontend/dist`, backend runtime source, install/health/rollback scripts, Manifest, detached archive digest and Python/frontend CycloneDX SBOMs. Runtime data and Fernet keys are always external.
 
-## v1.3.7 candidate gates
+## Verified v1.3.7 release gates
 
 - The graph address/port label fix has an independent atomic Commit and Annotated Tag.
 - Backend 58 PASS, frontend type/build, graph-focused browser regression 12 PASS with two project-conditional skips, and startup lifecycle 14 PASS completed before release preparation.
-- Full release CI, attested Artifact, deployment, database invariance, real desktop Chrome and rollback remain separate gates and must be recorded only after they run.
+- GitHub Actions release Tag run `46837900850` and main run `46837895094`: all jobs PASS.
+- Artifact `dx-glxt-v1.3.7-linux-amd64.tar.gz`: SHA256 `121abefbbe172b9a7c3bd9fb406c925ab529f2ed08b534f6356efe98ff6bf98b`.
+- Internal 138-item SHA256SUMS, Manifest/BUILD_INFO, dual SBOMs, 22 binary wheels, zero source distributions and GitHub Artifact Attestation: PASS.
+- GitHub Release, runtime-only deployment, HTTPS, schema/integrity/foreign-key invariance and v1.3.7 → v1.3.6 → v1.3.7 rollback/forward acceptance: PASS; private deployment details remain outside the public repository.
+- Real desktop Google Chrome 158 production acceptance at 1920, 1440 and 1366 CSS-pixel widths verified complete address lines, separate `端口 N` lines, hidden canvas information glyphs, retained owner Tooltip and detail-panel information control, stable node/edge counts, zoom/reset controls and clean Console/Network results.
+- A broad pre-release browser sweep recorded 66 PASS, 11 conditional skips, two failures and one unrun case. The reproducible failure is a pre-existing v1.2.0 browser-history expectation unrelated to graph labels; the other failure was downstream serial-state contamination and its isolated fresh-database rerun passed. Focused graph and production release gates were unaffected.
 
 ## Verified v1.3.6 release gates
 
@@ -96,6 +102,7 @@ The final isolated and deployed acceptance recorded:
 - Synthetic nonempty Fernet ciphertext encrypt/reveal/backup/restore: PASS. Whether a private deployment contains historical nonempty ciphertext is intentionally not stated here.
 - Desktop Chrome mobile/touch emulation remains separate from real Android Chrome. Real Android Chrome is BLOCKED/NOT TESTED because no authorized physical or cloud Android endpoint was available.
 - v1.3.6 real Google Chrome acceptance covered CAD and refreshed fixed-rate calculations. Private operator-data acceptance and backups passed without publishing business records or credentials.
+- v1.3.7 real Google Chrome acceptance covered graph label lines, owner/detail information affordances and graph view controls at three desktop widths. Real Android status remains unchanged.
 
 The v1.3.0 performance baseline remains:
 
