@@ -143,7 +143,7 @@ test.describe('v1.2.4 task 03 hidden IP identity hints', () => {
       const node = matches?.[matches.length - 1]
       return node ? { label: String(node.data('label')), position: node.renderedPosition() } : null
     }, mappedIp)
-    expect(mappedNode?.label).toContain('ⓘ')
+    expect(mappedNode?.label).not.toContain('ⓘ')
     expect(mappedNode?.label).not.toContain('example server alpha')
     if (mobile) await canvas.tap({ position: mappedNode!.position })
     else await canvas.hover({ position: mappedNode!.position })
