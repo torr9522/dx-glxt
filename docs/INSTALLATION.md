@@ -1,6 +1,6 @@
 # Installation
 
-DX-GLXT v1.3.7 uses a CI Artifact-only production model. Production hosts run
+DX-GLXT v1.3.8 uses a CI Artifact-only production model. Production hosts run
 the application; they do not build it. Examples use only the fictional host
 `dx-glxt.example.com`.
 

@@ -221,6 +221,12 @@
 - 画布标签不再显示重复的 `ⓘ`；节点 Hover/触摸归属 Tooltip、右侧详情信息按钮、选择、编辑和拓扑数据保持不变。
 - 线路 schema 仍为 7，记账 schema 仍为 5；本次没有 API、数据库或业务数据变更。
 
+## v1.3.8 — 资源到期生命周期与列表层级
+
+- `fix/065-v138-expiry-status-colors` 独立统一上海业务日期状态、文字和浅蓝底色；`feature/066-v138-expired-resource-view` 独立增加七天宽限和互斥的派生过期视图，不复制或搬迁记录。
+- `feature/067-v138-merchant-first-column` 与 `feature/068-v138-resource-second-column` 分别调整共享列表第一、第二列；`feature/070-v138-inline-address-copy` 独立增加紧凑的精确地址复制交互。
+- 五项运行变更可分别回滚；线路 schema 仍为 7，记账 schema 仍为 5，关系图和真实业务数据不变。`test/069-v138-resource-empty-label` 与 `test/071-v138-expiry-mobile-navigation` 仅维护测试契约。
+
 ## v1.3.4 — 定时备份资产所有权
 
 - 发布切换会以 root 运行 SQLite Backup API；首次生成的 Fernet recovery key 曾因此归 root 所有，后续 `lineatlas` 用户运行的定时备份无法读取。

@@ -4,8 +4,10 @@ Updated: 2026-12-02 (Asia/Shanghai)
 
 ## Version and Git
 
-- Current application version: v1.3.7.
-- Formal Annotated Tag `release/v1.3.7` points to release Commit `30a470eb0186b1d389f6c755ff6230769b520696`; previous formal Tag `release/v1.3.6` points to `9107bafbaaf613024022d027145cb8abeda3fc27`.
+- Candidate application version: v1.3.8. It becomes formal only after the release Tag, CI Artifact, provenance and deployment gates pass.
+- Planned formal Annotated Tag: `release/v1.3.8`; current formal Tag `release/v1.3.7` points to release Commit `30a470eb0186b1d389f6c755ff6230769b520696`.
+- v1.3.8 independent task Tags: `fix/065-v138-expiry-status-colors`, `feature/066-v138-expired-resource-view`, `feature/067-v138-merchant-first-column`, `feature/068-v138-resource-second-column` and `feature/070-v138-inline-address-copy`.
+- v1.3.8 test-maintenance Tags: `test/069-v138-resource-empty-label` and `test/071-v138-expiry-mobile-navigation`; these change tests only, not runtime behavior.
 - v1.3.7 independent graph-label Tag: `fix/063-v137-graph-label-lines`.
 - v1.3.6 independent currency Tag: `feature/061-v136-fixed-rates-cad`.
 - v1.3.5 independent task Tags: `feature/056-v135-server-config`, `feature/057-v135-resource-overview-links`, `fix/058-v135-resource-grid-alignment` and `feature/059-v135-route-card-rows`.
@@ -18,7 +20,7 @@ Updated: 2026-12-02 (Asia/Shanghai)
 - CI detached-checksum working-directory fix Tag: `fix/049-v131-artifact-checksum-cwd`.
 - Supply-chain policy Tag: `security/050-v131-pinned-ci-provenance`.
 - v1.3.0 independent task Tags: `feature/036`, `fix/037`, `security/038`, `fix/039`, `perf/040`, `qa/041`, `fix/042`, `fix/043`, `feature/044`, `feature/045` and `feature/046` with their full `-v130-*` names in Git.
-- Current formal release: `release/v1.3.7`.
+- Current formal release: `release/v1.3.7`; v1.3.8 is the release candidate.
 - Local branch: `main`.
 - Public repository: `https://github.com/torr9522/dx-glxt`.
 - Visibility / default branch: Public / `main`.
@@ -48,6 +50,8 @@ The Commit ID changed because first-publication history cleanup replaced product
 - Fixed billing-cycle Select, soft calendar-month date assistance, transactional renewal and searchable free-form resource contact.
 - Optional server configuration fields in resource create/edit/detail, with blank values stored as NULL.
 - Authenticated resource overview account and safe renewal links; passwords and ciphertext remain excluded.
+- Shared Shanghai-business-date expiry badges, a seven-day post-expiry grace period and mutually exclusive overview/expired derived views without database movement or scheduled jobs.
+- Merchant/account first and Resource/address second in the shared resource-row layout, with an inline accessible exact-address copy control.
 - Shared resource Grid tracks across header/data/actions and responsive vertical mobile cards.
 - Independent route card rows with unchanged fields, ordering and interaction behavior.
 - Global Typography tokens for navigation, tables, forms, dialogs, auxiliary text and graph labels.
@@ -58,6 +62,14 @@ The Commit ID changed because first-publication history cleanup replaced product
 GitHub Actions builds/tests Vue and Python dependencies, emits an attested immutable runtime Artifact, and production verifies and installs it offline. Runtime remains Vue static files → Caddy HTTPS → loopback Uvicorn/FastAPI → two SQLite databases. systemd manages the application and daily backup timer. Production does not contain the frontend build chain.
 
 The Artifact contains a hash-locked CPython 3.11 wheelhouse, final `frontend/dist`, backend runtime source, install/health/rollback scripts, Manifest, detached archive digest and Python/frontend CycloneDX SBOMs. Runtime data and Fernet keys are always external.
+
+## v1.3.8 candidate gates
+
+- Five independent runtime changes have separate atomic Commits and Annotated Tags; two later test-only compatibility fixes also have separate annotated test Tags.
+- Backend regression: 70 PASS. Frontend TypeScript and production build: PASS. Startup lifecycle: 14 PASS. Final focused expiry/navigation compatibility rerun on fresh dual databases: 4 PASS and two conditional skips, with integrity `ok`, zero foreign-key violations and zero `E2E_TEST_` residue.
+- Broad browser sweep: 75 PASS, 11 conditional skips, three failures and one unrun case. One failure is the explicitly retained pre-existing `v120-line-centric` browser-history assertion; one was its serial fixture contamination; the mobile navigation expectation was corrected by the test-only `test/071-v138-expiry-mobile-navigation` change. Fresh-database reruns of modern specifications passed, so there is no new product failure.
+- Line schema remains 7 and accounting schema remains 5. The five changes do not modify production Resources, Merchants, Routes, credentials, Fernet keys or graph topology.
+- GitHub release CI/Artifact, production deployment, rollback/forward and real desktop Chrome remain release gates. Real Android Chrome remains BLOCKED until an authorized device exists.
 
 ## Verified v1.3.7 release gates
 
