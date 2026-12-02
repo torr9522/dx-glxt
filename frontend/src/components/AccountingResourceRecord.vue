@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { ref } from 'vue'
-import { CalendarDays, Copy, Edit3, ExternalLink, Eye, EyeOff, KeyRound, RefreshCw, Trash2 } from '@lucide/vue'
+import { computed, ref } from 'vue'
+import { CalendarDays, Check, Copy, Edit3, ExternalLink, Eye, EyeOff, KeyRound, RefreshCw, Trash2 } from '@lucide/vue'
 import { renewalUrlLabel, safeRenewalUrl } from '../renewalUrls'
 import type { AccountingResource } from '../types'
 import AccountingExpiryStatus from './AccountingExpiryStatus.vue'
@@ -14,12 +14,26 @@ const props = defineProps<{
 const emit = defineEmits<{ toggle: []; edit: []; renew: []; delete: []; reveal: [] }>()
 const passwordVisible = ref(false)
 const copied = ref('')
+const copyError = ref('')
+const listAddress = computed(() => props.resource.address?.trim() || '')
 
 async function copy(value: string, label: string) {
   if (!value) return
-  await navigator.clipboard.writeText(value)
-  copied.value = label
-  window.setTimeout(() => { if (copied.value === label) copied.value = '' }, 1400)
+  try {
+    await navigator.clipboard.writeText(value)
+    copyError.value = ''
+    copied.value = label
+    window.setTimeout(() => { if (copied.value === label) copied.value = '' }, 1400)
+  } catch {
+    copyError.value = '复制失败，请重试'
+    window.setTimeout(() => { copyError.value = '' }, 2400)
+  }
+}
+
+function toggleFromKeyboard(event: KeyboardEvent) {
+  if (event.target !== event.currentTarget || !['Enter', ' '].includes(event.key)) return
+  event.preventDefault()
+  emit('toggle')
 }
 
 function togglePassword() {
@@ -31,12 +45,13 @@ function togglePassword() {
 
 <template>
   <article class="accounting-resource-record" :class="{ expanded }" :data-resource-id="resource.id">
-    <div class="accounting-resource-summary-wrap"><button class="accounting-resource-summary" type="button" :aria-expanded="expanded" @click="emit('toggle')">
+    <div class="accounting-resource-summary-wrap"><div class="accounting-resource-summary" role="button" tabindex="0" :aria-expanded="expanded" @click="emit('toggle')" @keydown="toggleFromKeyboard">
         <span class="resource-merchant-summary"><strong>{{ resource.merchant_name || '未指定商家' }}</strong><small>{{ resource.account || '未记录' }}</small></span>
-        <span class="resource-name-summary"><strong>{{ resource.name }}</strong><small class="resource-address-summary">{{ resource.address || '未记录' }}</small></span>
+        <span class="resource-name-summary"><strong>{{ resource.name }}</strong><small class="resource-address-summary"><span>{{ listAddress || '未记录' }}</span><button v-if="listAddress" class="resource-address-copy" type="button" :aria-label="`复制 IP / 地址：${listAddress}`" :title="copied === 'list-address' ? '已复制' : '复制 IP / 地址'" :data-copied="copied === 'list-address'" @click.stop="copy(listAddress, 'list-address')"><Check v-if="copied === 'list-address'" :size="12" /><Copy v-else :size="12" /></button></small></span>
         <span><span>{{ resource.billing_cycle || '未记录' }}</span><small><a v-if="safeRenewalUrl(resource.renewal_url)" :href="safeRenewalUrl(resource.renewal_url)" target="_blank" rel="noopener noreferrer" @click.stop>{{ renewalUrlLabel(resource.renewal_url) }}</a><span v-else>未记录</span></small></span>
         <AccountingExpiryStatus :status="resource.expiration_status" :expires-on="resource.expires_on" />
-      </button><button class="button secondary small resource-renew-quick" type="button" :aria-label="`续期 ${resource.name}`" @click="emit('renew')"><RefreshCw :size="14" />续期</button></div>
+      </div><button class="button secondary small resource-renew-quick" type="button" :aria-label="`续期 ${resource.name}`" @click="emit('renew')"><RefreshCw :size="14" />续期</button></div>
+    <p v-if="copyError" class="form-error resource-copy-error" role="alert">{{ copyError }}</p>
     <div v-if="expanded" class="accounting-resource-detail">
       <div class="resource-detail-toolbar"><div><strong>资源详情</strong><span>敏感密码仅在主动查看时解密</span></div><div><button class="button secondary small" type="button" @click="emit('renew')"><RefreshCw :size="14" />续期</button><button class="button secondary small" type="button" @click="emit('edit')"><Edit3 :size="14" />编辑</button><button class="button danger small" type="button" @click="emit('delete')"><Trash2 :size="14" />删除</button></div></div>
       <div v-if="!detail" class="resource-detail-loading">正在读取完整资料…</div>
