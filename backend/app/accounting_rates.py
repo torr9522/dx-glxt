@@ -1,16 +1,17 @@
 from decimal import Decimal, ROUND_HALF_UP
 
 
-RATE_SOURCE = "European Central Bank reference rates, 2026-11-30"
-RATE_SOURCE_URL = "https://www.ecb.europa.eu/stats/eurofxref/eurofxref-daily.xml"
+RATE_SOURCE = "Bank of Canada daily average exchange rates, 2026-12-01"
+RATE_SOURCE_URL = "https://www.bankofcanada.ca/valet/docs"
 FIXED_CNY_RATES: dict[str, Decimal] = {
     "CNY": Decimal("1.0000"),
-    "USD": Decimal("6.7000"),
-    "HKD": Decimal("0.8494"),
-    "JPY": Decimal("0.0417"),
-    "EUR": Decimal("7.2472"),
-    "GBP": Decimal("8.6803"),
-    "SGD": Decimal("5.1505"),
+    "USD": Decimal("6.6628"),
+    "HKD": Decimal("0.8501"),
+    "JPY": Decimal("0.0415"),
+    "EUR": Decimal("7.2433"),
+    "GBP": Decimal("8.6773"),
+    "SGD": Decimal("5.1541"),
+    "CAD": Decimal("4.6707"),
 }
 
 

@@ -1087,7 +1087,7 @@ def test_accounting_schema_v5_normalizes_currency_and_adds_optional_fields(tmp_p
             "server_location, traffic_spec, notes FROM resources WHERE id='resource-legacy'"
         ).one()
         assert tuple(preserved) == (
-            "保留资源", 36.9, "USD", 247.23, None, None, None, None, None, "保留备注",
+            "保留资源", 36.9, "USD", 245.86, None, None, None, None, None, "保留备注",
         )
         assert migrated.exec_driver_sql("PRAGMA integrity_check").scalar_one() == "ok"
         assert migrated.exec_driver_sql("PRAGMA foreign_key_check").all() == []
@@ -1193,12 +1193,13 @@ def test_accounting_schema_v5_upgrades_schema4_without_changing_existing_data(tm
 def test_fixed_currency_rates_round_to_two_decimal_cny():
     expected = {
         "CNY": "10.00",
-        "USD": "67.00",
-        "HKD": "8.49",
+        "USD": "66.63",
+        "HKD": "8.50",
         "JPY": "0.42",
-        "EUR": "72.47",
-        "GBP": "86.80",
-        "SGD": "51.51",
+        "EUR": "72.43",
+        "GBP": "86.77",
+        "SGD": "51.54",
+        "CAD": "46.71",
     }
     assert {
         currency: format(estimate_cny(Decimal("10.00"), currency), ".2f")
@@ -1268,7 +1269,7 @@ def test_accounting_resource_renewal_is_atomic_and_preserves_other_fields(client
     assert body["contact"] == "NS 用户名：abc123"
     assert body["domain"] == "resource.example.test"
     assert body["purchase_amount"] == "88.50"
-    assert body["estimated_cny"] == "592.95"
+    assert body["estimated_cny"] == "589.66"
     assert body["renewal_url"] == "https://billing.example.test/renew"
     assert body["account"] == "private-account@example.test"
     assert body["notes"] == "独立资源备注"
@@ -1322,7 +1323,7 @@ def test_accounting_is_private_independent_and_encrypts_credentials(client: Test
     assert created.status_code == 201, created.text
     resource_id = created.json()["id"]
     assert created.json()["merchant_name"] == "ExampleCloud"
-    assert created.json()["estimated_cny"] == "592.95"
+    assert created.json()["estimated_cny"] == "589.66"
     assert created.json()["compute_spec"] == "1C1G"
     assert created.json()["disk_spec"] == "50G SSD"
     assert created.json()["server_location"] == "示例区域"
@@ -1345,7 +1346,7 @@ def test_accounting_is_private_independent_and_encrypts_credentials(client: Test
     assert detail["traffic_spec"] == "100G/月"
     assert detail["purchase_date"] == "2026-11-01"
     assert detail["currency"] == "USD"
-    assert detail["estimated_cny"] == "592.95"
+    assert detail["estimated_cny"] == "589.66"
     assert "password" not in detail
 
     updated = client.put(
@@ -1360,7 +1361,7 @@ def test_accounting_is_private_independent_and_encrypts_credentials(client: Test
     assert updated.json()["purchase_date"] == "2026-12-02"
     assert updated.json()["expires_on"] == "2027-12-03"
     assert updated.json()["currency"] == "HKD"
-    assert updated.json()["estimated_cny"] == "75.17"
+    assert updated.json()["estimated_cny"] == "75.23"
 
     invalid_currency = client.post(
         "/api/accounting/resources",
@@ -1387,12 +1388,14 @@ def test_accounting_is_private_independent_and_encrypts_credentials(client: Test
         json=accounting_resource_payload("示例资源 A", currency="AUD", password=""),
     )
     assert rejected_legacy_currency.status_code == 422
-    rejected_new_legacy_currency = client.put(
+    accepted_cad = client.put(
         f"/api/accounting/resources/{resource_id}",
         headers=headers(csrf),
         json=accounting_resource_payload("示例资源 A", currency="CAD", password=""),
     )
-    assert rejected_new_legacy_currency.status_code == 422
+    assert accepted_cad.status_code == 200
+    assert accepted_cad.json()["currency"] == "CAD"
+    assert accepted_cad.json()["estimated_cny"] == "413.36"
     amount_without_estimate = client.post(
         "/api/accounting/resources",
         headers=headers(csrf),

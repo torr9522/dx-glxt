@@ -41,7 +41,7 @@ The Commit ID changed because first-publication history cleanup replaced product
 - IP identity CRUD and hidden desktop/touch Tooltip.
 - Grouped navigation and independent accounting Resource/Merchant system.
 - Server/Merchant views, search, CRUD, due alerts and authenticated password reveal.
-- Typed or calendar-selected purchase/expiry dates, seven fixed currencies and automatic fixed-rate estimated CNY.
+- Typed or calendar-selected purchase/expiry dates, eight fixed currencies and automatic fixed-rate estimated CNY.
 - Fixed billing-cycle Select, soft calendar-month date assistance, transactional renewal and searchable free-form resource contact.
 - Optional server configuration fields in resource create/edit/detail, with blank values stored as NULL.
 - Authenticated resource overview account and safe renewal links; passwords and ciphertext remain excluded.

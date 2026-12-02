@@ -111,7 +111,7 @@ test.describe('v1.3.0 task 10 resource renewal', () => {
     await row.getByRole('button', { name: `续期 ${futureName}` }).click()
     let modal = page.getByRole('dialog', { name: `续期资源：${futureName}` })
     await expect(modal.getByText('36.90 USD')).toBeVisible()
-    await expect(modal.getByText('247.23 CNY')).toBeVisible()
+    await expect(modal.getByText('245.86 CNY')).toBeVisible()
     const cycle = modal.getByLabel('本次续期周期')
     await expect(cycle.locator('option')).toHaveText(['月付', '季付', '半年付', '年付'])
     for (const value of ['月付', '季付', '半年付', '年付']) await cycle.selectOption(value)

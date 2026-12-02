@@ -119,7 +119,7 @@ test.describe('global typography system', () => {
     await resourceDialog.getByLabel('资源名称 *').fill(`E2E_TEST 字体 ${project}`)
     await resourceDialog.getByLabel('货币').selectOption('USD')
     await resourceDialog.getByLabel('购买金额').fill('36.90')
-    await expect(resourceDialog.getByLabel('预估 CNY')).toHaveValue('247.23')
+    await expect(resourceDialog.getByLabel('预估 CNY')).toHaveValue('245.86')
     await resourceDialog.getByLabel('购买日期', { exact: true }).fill('2026-11-30')
     await resourceDialog.getByLabel('到期日期', { exact: true }).fill('2027-11-30')
     await screenshot(page, project, 'accounting-resource-form', resourceDialog)
@@ -129,7 +129,7 @@ test.describe('global typography system', () => {
 
     const resource = page.locator('.accounting-resource-record').filter({ hasText: `E2E_TEST 字体 ${project}` }).first()
     await resource.locator('.accounting-resource-summary').click()
-    await expect(resource.getByText('247.23 CNY')).toBeVisible()
+    await expect(resource.getByText('245.86 CNY')).toBeVisible()
     await screenshot(page, project, 'accounting-resource-detail')
     await audit('accounting-resource-detail')
     await resource.getByRole('button', { name: '编辑' }).click()
