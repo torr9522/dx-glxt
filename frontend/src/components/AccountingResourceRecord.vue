@@ -3,6 +3,7 @@ import { ref } from 'vue'
 import { CalendarDays, Copy, Edit3, ExternalLink, Eye, EyeOff, KeyRound, RefreshCw, Trash2 } from '@lucide/vue'
 import { renewalUrlLabel, safeRenewalUrl } from '../renewalUrls'
 import type { AccountingResource } from '../types'
+import AccountingExpiryStatus from './AccountingExpiryStatus.vue'
 
 const props = defineProps<{
   resource: AccountingResource
@@ -13,10 +14,6 @@ const props = defineProps<{
 const emit = defineEmits<{ toggle: []; edit: []; renew: []; delete: []; reveal: [] }>()
 const passwordVisible = ref(false)
 const copied = ref('')
-
-const statusLabels = {
-  expired: '已过期', today: '今天到期', within_7_days: '即将到期', future: '正常', unrecorded: '未记录',
-}
 
 async function copy(value: string, label: string) {
   if (!value) return
@@ -38,7 +35,7 @@ function togglePassword() {
         <span><strong>{{ resource.name }}</strong><small>{{ resource.address || resource.domain || '未记录地址' }}</small></span>
         <span><span>{{ resource.merchant_name || '未指定商家' }}</span><small>{{ resource.account || '未记录' }}</small></span>
         <span><span>{{ resource.billing_cycle || '未记录' }}</span><small><a v-if="safeRenewalUrl(resource.renewal_url)" :href="safeRenewalUrl(resource.renewal_url)" target="_blank" rel="noopener noreferrer" @click.stop>{{ renewalUrlLabel(resource.renewal_url) }}</a><span v-else>未记录</span></small></span>
-        <span><b class="expiry-status" :class="`expiry-${resource.expiration_status}`">{{ statusLabels[resource.expiration_status] }}</b><small>{{ resource.expires_on || '未记录日期' }}</small></span>
+        <AccountingExpiryStatus :status="resource.expiration_status" :expires-on="resource.expires_on" />
       </button><button class="button secondary small resource-renew-quick" type="button" :aria-label="`续期 ${resource.name}`" @click="emit('renew')"><RefreshCw :size="14" />续期</button></div>
     <div v-if="expanded" class="accounting-resource-detail">
       <div class="resource-detail-toolbar"><div><strong>资源详情</strong><span>敏感密码仅在主动查看时解密</span></div><div><button class="button secondary small" type="button" @click="emit('renew')"><RefreshCw :size="14" />续期</button><button class="button secondary small" type="button" @click="emit('edit')"><Edit3 :size="14" />编辑</button><button class="button danger small" type="button" @click="emit('delete')"><Trash2 :size="14" />删除</button></div></div>

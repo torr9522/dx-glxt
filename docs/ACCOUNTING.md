@@ -50,11 +50,12 @@ The authenticated resource overview shows the resource account below its Merchan
 
 Natural dates are interpreted in `Asia/Shanghai`:
 
-- before today: expired;
-- today: today;
-- 1–7 days ahead, inclusive: within seven days;
-- 8+ days: future;
-- empty: unrecorded and excluded from due totals.
+- before today: displayed as `已到期`;
+- today and 1–7 days ahead, inclusive: displayed as `即将到期`;
+- 8+ days: displayed as `正常`;
+- empty: displayed as `未记录` and excluded from due totals.
+
+The resource-row status component uses one stable light-blue badge background. Text is green for normal, red for imminent expiry, gray for expired and neutral gray for unrecorded; the expiry date remains on the second line.
 
 Overview alerts link back to the corresponding Resource.
 

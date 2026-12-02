@@ -1,7 +1,7 @@
 import os
 import sqlite3
 import shutil
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta, timezone
 from decimal import Decimal
 from pathlib import Path
 
@@ -1612,6 +1612,40 @@ def test_accounting_expiration_boundaries_use_business_dates(client: TestClient)
     assert overview["expired"] == 1
     assert overview["timezone"] == "Asia/Shanghai"
     assert [item["name"] for item in overview["alerts"]] == ["已过期", "今天到期", "明天到期", "七天到期"]
+
+
+@pytest.mark.parametrize(
+    ("business_today", "expires_on", "expected_status", "expected_days"),
+    [
+        (date(2026, 12, 2), None, "unrecorded", None),
+        (date(2026, 12, 2), date(2026, 12, 10), "future", 8),
+        (date(2026, 12, 2), date(2026, 12, 9), "within_7_days", 7),
+        (date(2026, 12, 2), date(2026, 12, 3), "within_7_days", 1),
+        (date(2026, 12, 2), date(2026, 12, 2), "today", 0),
+        (date(2026, 12, 2), date(2026, 12, 1), "expired", -1),
+        (date(2026, 1, 31), date(2026, 2, 1), "within_7_days", 1),
+        (date(2026, 12, 31), date(2027, 1, 1), "within_7_days", 1),
+        (date(2024, 2, 28), date(2024, 2, 29), "within_7_days", 1),
+        (date(2024, 2, 29), date(2024, 3, 8), "future", 8),
+    ],
+)
+def test_accounting_expiration_status_boundaries(
+    monkeypatch, business_today: date, expires_on: date | None, expected_status: str, expected_days: int | None
+):
+    monkeypatch.setattr(accounting_module, "today_local", lambda: business_today)
+    assert accounting_module.expiration(expires_on) == (expected_status, expected_days)
+
+
+def test_accounting_business_date_uses_shanghai_when_utc_is_previous_day(monkeypatch):
+    class FrozenDateTime(datetime):
+        @classmethod
+        def now(cls, tz=None):
+            value = cls(2026, 12, 1, 16, 30, tzinfo=timezone.utc)
+            return value if tz is None else value.astimezone(tz)
+
+    monkeypatch.setattr(accounting_module, "datetime", FrozenDateTime)
+    assert accounting_module.today_local() == date(2026, 12, 2)
+    assert accounting_module.expiration(date(2026, 12, 2)) == ("today", 0)
 
 
 def test_accounting_backup_restore_is_independent(client: TestClient):
