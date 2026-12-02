@@ -78,9 +78,13 @@ async function cleanupFixtures(page: Page, prefix: string) {
   }, prefix)
 }
 
-async function expectDesktopColumnsAligned(page: Page) {
+function fixtureRows(page: Page, prefix: string) {
+  return page.locator('.accounting-resource-record').filter({ hasText: prefix })
+}
+
+async function expectDesktopColumnsAligned(page: Page, prefix: string) {
   const header = page.locator('.accounting-table-head > span')
-  const firstRow = page.locator('.accounting-resource-record').first()
+  const firstRow = fixtureRows(page, prefix).first()
   const cells = firstRow.locator('.accounting-resource-summary > span')
   await expect(header).toHaveCount(5)
   await expect(cells).toHaveCount(4)
@@ -113,17 +117,18 @@ test.describe('v1.3.5 task 03 accounting resource grid alignment', () => {
     await authenticate(page)
     await openAccounting(page, mobile)
     await createFixtures(page, cleanupPrefix)
-    await expect(page.locator('.accounting-resource-record')).toHaveCount(3)
+    const rows = fixtureRows(page, cleanupPrefix)
+    await expect(rows).toHaveCount(3)
 
     if (mobile) {
       await expect(page.locator('.accounting-table-head')).toBeHidden()
-      for (const row of await page.locator('.accounting-resource-record').all()) {
+      for (const row of await rows.all()) {
         expect(await row.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true)
       }
     } else {
-      await expectDesktopColumnsAligned(page)
+      await expectDesktopColumnsAligned(page, cleanupPrefix)
       await page.setViewportSize({ width: 1024, height: 768 })
-      await expectDesktopColumnsAligned(page)
+      await expectDesktopColumnsAligned(page, cleanupPrefix)
     }
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true)
     await page.screenshot({
