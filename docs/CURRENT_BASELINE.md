@@ -4,9 +4,10 @@ Updated: 2026-12-02 (Asia/Shanghai)
 
 ## Version and Git
 
-- Formal application version: v1.3.4.
-- Formal Annotated Tag: `release/v1.3.4`, pointing to release Commit `d7d3e20dca20d4afb81dfe746597294370245c00`.
-- Current `main` also includes the post-release test-only fixture isolation fix tagged `fix/054-v134-e2e-real-data-isolation`; it does not change the v1.3.4 runtime Artifact.
+- Candidate application version: v1.3.5. It becomes formal only after the release Tag, CI Artifact, provenance and deployment gates pass.
+- Planned formal Annotated Tag: `release/v1.3.5`; previous formal Tag `release/v1.3.4` points to release Commit `d7d3e20dca20d4afb81dfe746597294370245c00`.
+- v1.3.5 independent task Tags: `feature/056-v135-server-config`, `feature/057-v135-resource-overview-links`, `fix/058-v135-resource-grid-alignment` and `feature/059-v135-route-card-rows`.
+- The post-v1.3.4 test-only fixture isolation fix remains tagged `fix/054-v134-e2e-real-data-isolation`.
 - v1.3.4 preserves runtime-service ownership for release-switch database backups and the Fernet recovery key, so the unprivileged scheduled backup remains operational.
 - v1.3.3 removes stale SQLite WAL/SHM sidecars after stopping the application and before restoring verified database backups, preventing old WAL pages from replacing restored data.
 - v1.3.2 fixes isolate the Task 02 E2E fixture from business data and replace deployment Gate v1 with the duration/progress-aware Gate v2 policy.
@@ -15,7 +16,7 @@ Updated: 2026-12-02 (Asia/Shanghai)
 - CI detached-checksum working-directory fix Tag: `fix/049-v131-artifact-checksum-cwd`.
 - Supply-chain policy Tag: `security/050-v131-pinned-ci-provenance`.
 - v1.3.0 independent task Tags: `feature/036`, `fix/037`, `security/038`, `fix/039`, `perf/040`, `qa/041`, `fix/042`, `fix/043`, `feature/044`, `feature/045` and `feature/046` with their full `-v130-*` names in Git.
-- Previous formal release: `release/v1.3.3`.
+- Previous formal release: `release/v1.3.4`.
 - Local branch: `main`.
 - Public repository: `https://github.com/torr9522/dx-glxt`.
 - Visibility / default branch: Public / `main`.
@@ -28,7 +29,7 @@ The Commit ID changed because first-publication history cleanup replaced product
 ## Database
 
 - Line database: independent `lineatlas.db`, schema 7.
-- Accounting database: independent `accounting.db`, schema 4. The v1.3.0 deployment migrates schema 3 additively by adding nullable `resources.contact`.
+- Accounting database: independent `accounting.db`, candidate schema 5. The additive schema 4→5 migration adds nullable `resources.compute_spec`, `disk_spec`, `server_location` and `traffic_spec` without rewriting existing rows.
 - Accounting key: separate Fernet key file and recovery copy.
 - No cross-database foreign keys or automatic synchronization.
 
@@ -42,6 +43,10 @@ The Commit ID changed because first-publication history cleanup replaced product
 - Server/Merchant views, search, CRUD, due alerts and authenticated password reveal.
 - Typed or calendar-selected purchase/expiry dates, seven fixed currencies and automatic fixed-rate estimated CNY.
 - Fixed billing-cycle Select, soft calendar-month date assistance, transactional renewal and searchable free-form resource contact.
+- Optional server configuration fields in resource create/edit/detail, with blank values stored as NULL.
+- Authenticated resource overview account and safe renewal links; passwords and ciphertext remain excluded.
+- Shared resource Grid tracks across header/data/actions and responsive vertical mobile cards.
+- Independent route card rows with unchanged fields, ordering and interaction behavior.
 - Global Typography tokens for navigation, tables, forms, dialogs, auxiliary text and graph labels.
 - Separate database migrations and backup/restore.
 
@@ -50,6 +55,12 @@ The Commit ID changed because first-publication history cleanup replaced product
 GitHub Actions builds/tests Vue and Python dependencies, emits an attested immutable runtime Artifact, and production verifies and installs it offline. Runtime remains Vue static files → Caddy HTTPS → loopback Uvicorn/FastAPI → two SQLite databases. systemd manages the application and daily backup timer. Production does not contain the frontend build chain.
 
 The Artifact contains a hash-locked CPython 3.11 wheelhouse, final `frontend/dist`, backend runtime source, install/health/rollback scripts, Manifest, detached archive digest and Python/frontend CycloneDX SBOMs. Runtime data and Fernet keys are always external.
+
+## v1.3.5 candidate gates
+
+- Task 01–04 each have an independent atomic Commit and Annotated Tag.
+- Task-level backend, frontend and browser checks passed before release preparation.
+- Full release CI, attested Artifact, deployment, backup/restore and rollback remain separate gates and must be recorded after they run.
 
 ## Verified v1.3.4 release gates
 
@@ -70,7 +81,7 @@ The final isolated and deployed acceptance recorded:
 - Desktop Google Chrome full regression: 21 PASS, with 673 meaningful Trace-counted UI actions.
 - Public HTTPS Task 02 fixture-isolation regression: PASS.
 - Empty databases, unrelated pre-existing data and non-Chinese data no longer affect the isolated fixtures.
-- Line schema 7 and accounting schema 4 integrity checks were `ok`; foreign-key violations and `E2E_TEST_` residue were 0.
+- The deployed v1.3.4 baseline used line schema 7 and accounting schema 4; integrity checks were `ok`, and foreign-key violations and `E2E_TEST_` residue were 0. The v1.3.5 deployment gate must separately verify schema 7/5.
 - Synthetic nonempty Fernet ciphertext encrypt/reveal/backup/restore: PASS. Whether a private deployment contains historical nonempty ciphertext is intentionally not stated here.
 - Desktop Chrome mobile/touch emulation remains separate from real Android Chrome. Real Android Chrome is BLOCKED/NOT TESTED because no authorized physical or cloud Android endpoint was available.
 

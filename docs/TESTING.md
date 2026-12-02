@@ -8,7 +8,7 @@
 
 `backend/tests/test_lineatlas.py` covers authentication/CSRF, search, migrations, business routes, split outputs, IPIdentity, JSON compatibility, accounting CRUD, merchant delete protection, due-date boundaries, Fernet storage/reveal, database isolation and backup/restore.
 
-The v1.3.4 release regression recorded **55 PASS** and one known third-party Starlette/anyio warning. The expiry-boundary test uses the same `Asia/Shanghai` business-date source as production so CI runner timezone does not change its meaning. Deployment and real HTTPS results remain separate release gates and must not be inferred from this command.
+The v1.3.4 release regression recorded **55 PASS** and one known third-party Starlette/anyio warning. The v1.3.5 candidate adds schema-5 server-configuration, authenticated overview-field and URL-safety coverage; record its final count only from the release run. The expiry-boundary test uses the same `Asia/Shanghai` business-date source as production so CI runner timezone does not change its meaning. Deployment and real HTTPS results remain separate release gates and must not be inferred from this command.
 
 ## Frontend type check and production build
 
@@ -41,6 +41,10 @@ Key suites:
 - `v130-task09-accounting-date-binding`: 1/3/6/12-month forward and reverse calculation, month-end/leap-year/cross-year clamping, last-user-edit anchoring, one-time/other freedom, save/reopen stability and desktop/mobile interaction.
 - `v130-task10-resource-renewal`: list/detail entry points, cancel safety, four cycle previews, unexpired/expired/no-expiry bases, month clamping, transactional save, field/password preservation, due-state refresh and desktop/mobile scrollability.
 - `v130-task11-resource-contact`: schema 3→4 idempotent migration, old-record null compatibility, desktop contact/domain row, mobile stacking, create/edit/detail/search/clear and renewal preservation.
+- `v135-task01-server-configuration`: schema 4→5 migration, optional server fields, create/edit/clear/detail, backup/restore and ciphertext/key continuity.
+- `v135-task02-resource-overview-links`: authenticated account and renewal-link overview, HTTP(S)/bare-domain/Telegram normalization, dangerous-protocol rejection and secret exclusion.
+- `v135-task03-resource-grid-alignment`: shared desktop/notebook grid tracks, fixed renewal-action column, long-value wrapping and mobile vertical fallback.
+- `v135-task04-route-card-rows`: route card-row visuals plus API-to-DOM field equality, route/person views, search, status filter, expand and edit behavior.
 
 Post-v1.3.4 browser fixtures must create unique data, wait for the specific response/state they mutate, and perform failure-path cleanup through the API. They must not assume the first route, an empty IP Identity table, a single merchant group, an empty backup list or a fixed Chinese search value. The final desktop Google Chrome regression recorded 21 PASS and 673 meaningful Trace-counted UI actions with zero `E2E_TEST_` residue.
 
@@ -72,7 +76,7 @@ PRAGMA integrity_check;
 PRAGMA foreign_key_check;
 ```
 
-Expected values are `ok` and zero rows. Also confirm the line and accounting paths differ, schema versions are 7 and 4, and test identifiers have zero residue.
+Expected values are `ok` and zero rows. Also confirm the line and accounting paths differ, schema versions are 7 and 5, and test identifiers have zero residue.
 
 ## Compatibility and migration
 

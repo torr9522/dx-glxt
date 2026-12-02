@@ -1,6 +1,6 @@
 product=DX-GLXT
-version=1.3.4
-release_tag=release/v1.3.4
+version=1.3.5
+release_tag=release/v1.3.5
 database_schema=7
-accounting_schema=4
+accounting_schema=5
 runtime_compatibility=DX-GLXT-artifact-v1

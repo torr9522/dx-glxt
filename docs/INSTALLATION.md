@@ -1,6 +1,6 @@
 # Installation
 
-DX-GLXT v1.3.4 uses a CI Artifact-only production model. Production hosts run
+DX-GLXT v1.3.5 uses a CI Artifact-only production model. Production hosts run
 the application; they do not build it. Examples use only the fictional host
 `dx-glxt.example.com`.
 
@@ -81,7 +81,7 @@ sudo systemctl enable --now lineatlas-backup.timer
 
 - `/api/health` reports the artifact version.
 - The service uses `/opt/lineatlas/current/backend` and the stable final venv.
-- Line schema is 7; accounting schema is 4.
+- Line schema is 7; accounting schema is 5.
 - Both integrity checks are `ok`; both foreign-key checks return zero rows.
 - Historical encrypted passwords decrypt with the restored Fernet key.
 - No Node/npm/build tools exist because of this installation.

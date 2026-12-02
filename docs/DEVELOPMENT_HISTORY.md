@@ -201,6 +201,14 @@
 - 资源身份第三行在桌面端为“联系方式 | 域名”，手机端依响应式表单顺序纵向堆叠。联系方式是不强制格式的独立文本，不与登录账号/备注合并。
 - 联系方式进入资源搜索，但搜索响应仍不包含账号和密码；续期只更新周期/日期，`contact` 保留。
 
+## v1.3.5 — 服务器配置与总览排版
+
+- `feature/056-v135-server-config` 独立增加 accounting schema 5、四个可空服务器配置字段及其表单、详情、API、迁移和备份恢复支持。
+- `feature/057-v135-resource-overview-links` 独立增加已认证资源总览账号与安全续费链接；密码和密文继续排除，危险协议不生成可点击链接。
+- `fix/058-v135-resource-grid-alignment` 独立统一资源表头、数据和操作列的 Grid 轨道，并提供移动端纵向回退；不改变字段或 API。
+- `feature/059-v135-route-card-rows` 独立把线路连续表格视觉改为有间距的卡片行；字段、顺序、搜索、筛选、视图、展开、编辑、API 和 schema 均保持不变。
+- 四项功能可分别回滚；正式 `release/v1.3.5` 仅在完整 CI、Artifact 与部署门禁通过后建立发布事实。
+
 ## v1.3.4 — 定时备份资产所有权
 
 - 发布切换会以 root 运行 SQLite Backup API；首次生成的 Fernet recovery key 曾因此归 root 所有，后续 `lineatlas` 用户运行的定时备份无法读取。
