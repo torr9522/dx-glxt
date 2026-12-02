@@ -4,8 +4,9 @@ Updated: 2026-12-02 (Asia/Shanghai)
 
 ## Version and Git
 
-- Candidate application version: v1.3.5. It becomes formal only after the release Tag, CI Artifact, provenance and deployment gates pass.
-- Planned formal Annotated Tag: `release/v1.3.5`; previous formal Tag `release/v1.3.4` points to release Commit `d7d3e20dca20d4afb81dfe746597294370245c00`.
+- Candidate application version: v1.3.6. It becomes formal only after the release Tag, CI Artifact, provenance and deployment gates pass.
+- Planned formal Annotated Tag: `release/v1.3.6`; previous formal Tag `release/v1.3.5` points to release Commit `a00f3b1e16336f85e1ed92c6a7b2f1f0cd1fc026`.
+- v1.3.6 independent currency Tag: `feature/061-v136-fixed-rates-cad`.
 - v1.3.5 independent task Tags: `feature/056-v135-server-config`, `feature/057-v135-resource-overview-links`, `fix/058-v135-resource-grid-alignment` and `feature/059-v135-route-card-rows`.
 - The post-v1.3.4 test-only fixture isolation fix remains tagged `fix/054-v134-e2e-real-data-isolation`.
 - v1.3.4 preserves runtime-service ownership for release-switch database backups and the Fernet recovery key, so the unprivileged scheduled backup remains operational.
@@ -16,7 +17,7 @@ Updated: 2026-12-02 (Asia/Shanghai)
 - CI detached-checksum working-directory fix Tag: `fix/049-v131-artifact-checksum-cwd`.
 - Supply-chain policy Tag: `security/050-v131-pinned-ci-provenance`.
 - v1.3.0 independent task Tags: `feature/036`, `fix/037`, `security/038`, `fix/039`, `perf/040`, `qa/041`, `fix/042`, `fix/043`, `feature/044`, `feature/045` and `feature/046` with their full `-v130-*` names in Git.
-- Previous formal release: `release/v1.3.4`.
+- Previous formal release: `release/v1.3.5`.
 - Local branch: `main`.
 - Public repository: `https://github.com/torr9522/dx-glxt`.
 - Visibility / default branch: Public / `main`.
@@ -29,7 +30,7 @@ The Commit ID changed because first-publication history cleanup replaced product
 ## Database
 
 - Line database: independent `lineatlas.db`, schema 7.
-- Accounting database: independent `accounting.db`, candidate schema 5. The additive schema 4→5 migration adds nullable `resources.compute_spec`, `disk_spec`, `server_location` and `traffic_spec` without rewriting existing rows.
+- Accounting database: independent `accounting.db`, schema 5. The additive schema 4→5 migration adds nullable `resources.compute_spec`, `disk_spec`, `server_location` and `traffic_spec` without rewriting existing rows.
 - Accounting key: separate Fernet key file and recovery copy.
 - No cross-database foreign keys or automatic synchronization.
 
@@ -56,23 +57,23 @@ GitHub Actions builds/tests Vue and Python dependencies, emits an attested immut
 
 The Artifact contains a hash-locked CPython 3.11 wheelhouse, final `frontend/dist`, backend runtime source, install/health/rollback scripts, Manifest, detached archive digest and Python/frontend CycloneDX SBOMs. Runtime data and Fernet keys are always external.
 
-## v1.3.5 candidate gates
+## v1.3.6 candidate gates
 
-- Task 01–04 each have an independent atomic Commit and Annotated Tag.
-- Task-level backend, frontend and browser checks passed before release preparation.
+- The fixed-rate refresh and CAD support have an independent atomic Commit and Annotated Tag.
+- Backend 58 PASS, frontend type/build and focused desktop/mobile browser checks passed before release preparation.
 - Full release CI, attested Artifact, deployment, backup/restore and rollback remain separate gates and must be recorded after they run.
 
-## Verified v1.3.4 release gates
+## Verified v1.3.5 release gates
 
-- Backend isolated hash-lock environment: 55 PASS; one known upstream Starlette/anyio warning.
+- Backend isolated hash-lock environment: 58 PASS; one known upstream Starlette/anyio warning.
 - Frontend `npm ci`, TypeScript and Vite production build: PASS.
 - Runtime lock: all direct/transitive versions pinned with hashes; test lock is separate.
 - Wheelhouse: 22 wheels, no source distributions; `uvicorn[standard]` build extras removed from production.
 - Debian 12 x86_64 / CPython 3.11 container offline install and import smoke test: PASS.
-- Artifact `dx-glxt-v1.3.4-linux-amd64.tar.gz`: 13,121,721 bytes; SHA256 `dadb596d49dc69f1a22a3ae38d52bf17aac935ecf08d46fc426f5bf592157c29`.
+- Artifact `dx-glxt-v1.3.5-linux-amd64.tar.gz`: SHA256 `410ff7e84aabd4e9980aadd847d5171dbab631aaf02d168d5f8eedb932c87015`.
 - Internal hashes, Manifest, dual SBOMs, detached SHA256, final-path venv/shebang validation and GitHub Artifact Attestation: PASS.
 - GitHub Release and runtime-only real-server installation/HTTPS/backup/restore/rollback acceptance: PASS; private deployment details remain outside the public repository.
-- Post-release `main` CI run `46709707616`: all three jobs PASS at `ae042ab840747149637ba61fbb0813aaecdf415e`.
+- Post-release `main` CI run `46815698375`: all jobs PASS at `6999dde5e0dca0072b187ede35659abf765c7e7f`.
 
 ## Browser and data acceptance
 
@@ -81,7 +82,7 @@ The final isolated and deployed acceptance recorded:
 - Desktop Google Chrome full regression: 21 PASS, with 673 meaningful Trace-counted UI actions.
 - Public HTTPS Task 02 fixture-isolation regression: PASS.
 - Empty databases, unrelated pre-existing data and non-Chinese data no longer affect the isolated fixtures.
-- The deployed v1.3.4 baseline used line schema 7 and accounting schema 4; integrity checks were `ok`, and foreign-key violations and `E2E_TEST_` residue were 0. The v1.3.5 deployment gate must separately verify schema 7/5.
+- The deployed v1.3.5 baseline used line schema 7 and accounting schema 5; integrity checks were `ok`, and foreign-key violations and `E2E_TEST_` residue were 0.
 - Synthetic nonempty Fernet ciphertext encrypt/reveal/backup/restore: PASS. Whether a private deployment contains historical nonempty ciphertext is intentionally not stated here.
 - Desktop Chrome mobile/touch emulation remains separate from real Android Chrome. Real Android Chrome is BLOCKED/NOT TESTED because no authorized physical or cloud Android endpoint was available.
 

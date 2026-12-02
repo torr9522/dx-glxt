@@ -209,6 +209,12 @@
 - `feature/059-v135-route-card-rows` 独立把线路连续表格视觉改为有间距的卡片行；字段、顺序、搜索、筛选、视图、展开、编辑、API 和 schema 均保持不变。
 - 四项功能可分别回滚；正式 `release/v1.3.5` 仅在完整 CI、Artifact 与部署门禁通过后建立发布事实。
 
+## v1.3.6 — 固化汇率刷新与 CAD
+
+- `feature/061-v136-fixed-rates-cad` 将面板八种货币统一到加拿大央行 2026-12-01 日均汇率；通过 CAD 官方报价交叉换算为 CNY 并固化四位小数。
+- 新增 CAD 选择、前端即时估值和后端权威计算；`10 CAD` 预估为 `46.71 CNY`，AUD 等未知币种继续拒绝。
+- 运行时不访问外部汇率服务；线路 schema 保持 7，记账 schema 保持 5，历史已存估值不在启动时批量改写。
+
 ## v1.3.4 — 定时备份资产所有权
 
 - 发布切换会以 root 运行 SQLite Backup API；首次生成的 Fernet recovery key 曾因此归 root 所有，后续 `lineatlas` 用户运行的定时备份无法读取。
