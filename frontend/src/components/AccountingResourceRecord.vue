@@ -33,7 +33,7 @@ function togglePassword() {
   <article class="accounting-resource-record" :class="{ expanded }" :data-resource-id="resource.id">
     <div class="accounting-resource-summary-wrap"><button class="accounting-resource-summary" type="button" :aria-expanded="expanded" @click="emit('toggle')">
         <span class="resource-merchant-summary"><strong>{{ resource.merchant_name || '未指定商家' }}</strong><small>{{ resource.account || '未记录' }}</small></span>
-        <span><strong>{{ resource.name }}</strong><small>{{ resource.address || resource.domain || '未记录地址' }}</small></span>
+        <span class="resource-name-summary"><strong>{{ resource.name }}</strong><small class="resource-address-summary">{{ resource.address || '未记录' }}</small></span>
         <span><span>{{ resource.billing_cycle || '未记录' }}</span><small><a v-if="safeRenewalUrl(resource.renewal_url)" :href="safeRenewalUrl(resource.renewal_url)" target="_blank" rel="noopener noreferrer" @click.stop>{{ renewalUrlLabel(resource.renewal_url) }}</a><span v-else>未记录</span></small></span>
         <AccountingExpiryStatus :status="resource.expiration_status" :expires-on="resource.expires_on" />
       </button><button class="button secondary small resource-renew-quick" type="button" :aria-label="`续期 ${resource.name}`" @click="emit('renew')"><RefreshCw :size="14" />续期</button></div>
