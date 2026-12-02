@@ -4,8 +4,8 @@ Updated: 2026-12-02 (Asia/Shanghai)
 
 ## Version and Git
 
-- Candidate application version: v1.3.6. It becomes formal only after the release Tag, CI Artifact, provenance and deployment gates pass.
-- Planned formal Annotated Tag: `release/v1.3.6`; previous formal Tag `release/v1.3.5` points to release Commit `a00f3b1e16336f85e1ed92c6a7b2f1f0cd1fc026`.
+- Current formal application version: v1.3.6.
+- Formal Annotated Tag `release/v1.3.6` points to release Commit `9107bafbaaf613024022d027145cb8abeda3fc27`; previous formal Tag `release/v1.3.5` points to `a00f3b1e16336f85e1ed92c6a7b2f1f0cd1fc026`.
 - v1.3.6 independent currency Tag: `feature/061-v136-fixed-rates-cad`.
 - v1.3.5 independent task Tags: `feature/056-v135-server-config`, `feature/057-v135-resource-overview-links`, `fix/058-v135-resource-grid-alignment` and `feature/059-v135-route-card-rows`.
 - The post-v1.3.4 test-only fixture isolation fix remains tagged `fix/054-v134-e2e-real-data-isolation`.
@@ -17,7 +17,7 @@ Updated: 2026-12-02 (Asia/Shanghai)
 - CI detached-checksum working-directory fix Tag: `fix/049-v131-artifact-checksum-cwd`.
 - Supply-chain policy Tag: `security/050-v131-pinned-ci-provenance`.
 - v1.3.0 independent task Tags: `feature/036`, `fix/037`, `security/038`, `fix/039`, `perf/040`, `qa/041`, `fix/042`, `fix/043`, `feature/044`, `feature/045` and `feature/046` with their full `-v130-*` names in Git.
-- Previous formal release: `release/v1.3.5`.
+- Current formal release: `release/v1.3.6`.
 - Local branch: `main`.
 - Public repository: `https://github.com/torr9522/dx-glxt`.
 - Visibility / default branch: Public / `main`.
@@ -57,11 +57,14 @@ GitHub Actions builds/tests Vue and Python dependencies, emits an attested immut
 
 The Artifact contains a hash-locked CPython 3.11 wheelhouse, final `frontend/dist`, backend runtime source, install/health/rollback scripts, Manifest, detached archive digest and Python/frontend CycloneDX SBOMs. Runtime data and Fernet keys are always external.
 
-## v1.3.6 candidate gates
+## Verified v1.3.6 release gates
 
 - The fixed-rate refresh and CAD support have an independent atomic Commit and Annotated Tag.
 - Backend 58 PASS, frontend type/build and focused desktop/mobile browser checks passed before release preparation.
-- Full release CI, attested Artifact, deployment, backup/restore and rollback remain separate gates and must be recorded after they run.
+- GitHub Actions release Tag run `46822914356` and main run `46822910692`: all jobs PASS.
+- Artifact `dx-glxt-v1.3.6-linux-amd64.tar.gz`: SHA256 `f1e65f0d6a65bf4b8067256e1b17ba0f8dbd508618bf5235e3b9fe3c28585f65`.
+- Internal hashes, Manifest/BUILD_INFO, dual SBOMs, 22 binary wheels, zero source distributions and GitHub Artifact Attestation: PASS.
+- GitHub Release, runtime-only installation, HTTPS, isolated backup restore and v1.3.6 → v1.3.5 → v1.3.6 rollback/forward acceptance: PASS; private deployment details remain outside the public repository.
 
 ## Verified v1.3.5 release gates
 
@@ -85,6 +88,7 @@ The final isolated and deployed acceptance recorded:
 - The deployed v1.3.5 baseline used line schema 7 and accounting schema 5; integrity checks were `ok`, and foreign-key violations and `E2E_TEST_` residue were 0.
 - Synthetic nonempty Fernet ciphertext encrypt/reveal/backup/restore: PASS. Whether a private deployment contains historical nonempty ciphertext is intentionally not stated here.
 - Desktop Chrome mobile/touch emulation remains separate from real Android Chrome. Real Android Chrome is BLOCKED/NOT TESTED because no authorized physical or cloud Android endpoint was available.
+- v1.3.6 real Google Chrome acceptance covered CAD and refreshed fixed-rate calculations. Private operator-data acceptance and backups passed without publishing business records or credentials.
 
 The v1.3.0 performance baseline remains:
 
