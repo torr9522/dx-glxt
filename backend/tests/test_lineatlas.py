@@ -1333,8 +1333,9 @@ def test_accounting_is_private_independent_and_encrypts_credentials(client: Test
     listed = get_json(client, "/api/accounting/resources")
     assert [item["name"] for item in listed] == ["示例资源 A"]
     assert "password" not in listed[0]
-    assert "account" not in listed[0]
-    assert "renewal_url" not in listed[0]
+    assert "password_ciphertext" not in listed[0]
+    assert listed[0]["account"] == "private-account@example.test"
+    assert listed[0]["renewal_url"] == "https://billing.example.test/renew"
     detail = get_json(client, f"/api/accounting/resources/{resource_id}")
     assert detail["account"] == "private-account@example.test"
     assert detail["contact"] == "NS 用户名：abc123"
@@ -1416,7 +1417,9 @@ def test_accounting_is_private_independent_and_encrypts_credentials(client: Test
     account_search = client.get("/api/accounting/resources", params={"q": "private-account@example.test"})
     assert account_search.status_code == 200
     assert [item["id"] for item in account_search.json()] == [resource_id]
-    assert "account" not in account_search.json()[0]
+    assert account_search.json()[0]["account"] == "private-account@example.test"
+    assert "password" not in account_search.json()[0]
+    assert "password_ciphertext" not in account_search.json()[0]
     contact_search = client.get("/api/accounting/resources", params={"q": "abc123"})
     assert contact_search.status_code == 200
     assert [item["id"] for item in contact_search.json()] == [resource_id]
@@ -1431,6 +1434,37 @@ def test_accounting_is_private_independent_and_encrypts_credentials(client: Test
     password_search = client.get("/api/accounting/resources", params={"q": "Secret-resource-password-126"})
     assert password_search.status_code == 200
     assert password_search.json() == []
+
+
+def test_accounting_renewal_url_normalization_and_list_security(client: TestClient):
+    assert client.get("/api/accounting/resources").status_code == 401
+    csrf = setup_admin(client, load_demo=False)
+    cases = (
+        ("E2E_TEST bare renewal URL", "dmit.io", "https://dmit.io"),
+        ("E2E_TEST Telegram renewal URL", "tg用户名@tophxtg", "https://t.me/tophxtg"),
+        ("E2E_TEST bare Telegram URL", "t.me/tophxtg", "https://t.me/tophxtg"),
+        ("E2E_TEST unsafe renewal URL", "javascript:alert(1)", "javascript:alert(1)"),
+        ("E2E_TEST unsafe data URL", "data:text/html,unsafe", "data:text/html,unsafe"),
+    )
+    for index, (name, renewal_url, expected) in enumerate(cases):
+        response = client.post(
+            "/api/accounting/resources",
+            headers=headers(csrf),
+            json=accounting_resource_payload(
+                name, address=f"203.0.113.{150 + index}", renewal_url=renewal_url,
+                account=f"overview-{index}@example.test", password="task02-secret",
+            ),
+        )
+        assert response.status_code == 201, response.text
+        assert response.json()["renewal_url"] == expected
+
+    listed = get_json(client, "/api/accounting/resources")
+    assert [item["renewal_url"] for item in listed] == [expected for _name, _input, expected in cases]
+    assert [item["account"] for item in listed] == [
+        f"overview-{index}@example.test" for index in range(len(cases))
+    ]
+    assert all("password" not in item and "password_ciphertext" not in item for item in listed)
+    assert "task02-secret" not in str(listed)
 
 
 def test_accounting_server_configuration_round_trip_and_clear_to_null(client: TestClient):

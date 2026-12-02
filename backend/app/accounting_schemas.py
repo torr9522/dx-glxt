@@ -1,5 +1,6 @@
 from datetime import date
 from decimal import Decimal
+import re
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
@@ -10,12 +11,33 @@ from .accounting_dates import PERIODIC_BILLING_MONTHS
 
 SUPPORTED_CURRENCIES = set(FIXED_CNY_RATES)
 SUPPORTED_BILLING_CYCLES = {"月付", "季付", "半年付", "年付", "一次性", "其他"}
+TELEGRAM_USERNAME = re.compile(
+    r"(?:(?:tg|telegram)用户名|telegram)?\s*@([A-Za-z0-9_]+)", re.IGNORECASE,
+)
+BARE_WEB_ADDRESS = re.compile(
+    r"(?:[A-Za-z0-9](?:[A-Za-z0-9.-]*[A-Za-z0-9])?\.[A-Za-z]{2,})"
+    r"(?::\d+)?(?:[/\?#].*)?"
+)
 
 
 def normalize_required(value: str) -> str:
     normalized = value.strip()
     if not normalized:
         raise ValueError("不能为空")
+    return normalized
+
+
+def normalize_renewal_url(value: str) -> str:
+    normalized = value.strip()
+    if not normalized:
+        return ""
+    telegram = TELEGRAM_USERNAME.fullmatch(normalized)
+    if telegram:
+        return f"https://t.me/{telegram.group(1)}"
+    if re.match(r"^(?:t\.me|telegram\.me)/", normalized, re.IGNORECASE):
+        return f"https://{normalized}"
+    if BARE_WEB_ADDRESS.fullmatch(normalized):
+        return f"https://{normalized}"
     return normalized
 
 
@@ -60,12 +82,17 @@ class ResourceInput(BaseModel):
 
     @field_validator(
         "merchant_name", "acquisition_method", "address", "contact", "domain", "currency",
-        "renewal_url", "compute_spec", "disk_spec", "server_location", "traffic_spec",
+        "compute_spec", "disk_spec", "server_location", "traffic_spec",
         "account", "notes",
     )
     @classmethod
     def normalize_text(cls, value: str) -> str:
         return value.strip()
+
+    @field_validator("renewal_url")
+    @classmethod
+    def normalize_renewal_link(cls, value: str) -> str:
+        return normalize_renewal_url(value)
 
     @field_validator("billing_cycle")
     @classmethod

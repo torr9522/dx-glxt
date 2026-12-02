@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref } from 'vue'
 import { CalendarDays, Copy, Edit3, ExternalLink, Eye, EyeOff, KeyRound, RefreshCw, Trash2 } from '@lucide/vue'
+import { renewalUrlLabel, safeRenewalUrl } from '../renewalUrls'
 import type { AccountingResource } from '../types'
 
 const props = defineProps<{
@@ -35,8 +36,8 @@ function togglePassword() {
   <article class="accounting-resource-record" :class="{ expanded }" :data-resource-id="resource.id">
     <div class="accounting-resource-summary-wrap"><button class="accounting-resource-summary" type="button" :aria-expanded="expanded" @click="emit('toggle')">
         <span><strong>{{ resource.name }}</strong><small>{{ resource.address || resource.domain || '未记录地址' }}</small></span>
-        <span>{{ resource.merchant_name || '未指定商家' }}</span>
-        <span>{{ resource.billing_cycle || '未记录' }}</span>
+        <span><span>{{ resource.merchant_name || '未指定商家' }}</span><small>{{ resource.account || '未记录' }}</small></span>
+        <span><span>{{ resource.billing_cycle || '未记录' }}</span><small><a v-if="safeRenewalUrl(resource.renewal_url)" :href="safeRenewalUrl(resource.renewal_url)" target="_blank" rel="noopener noreferrer" @click.stop>{{ renewalUrlLabel(resource.renewal_url) }}</a><span v-else>未记录</span></small></span>
         <span><b class="expiry-status" :class="`expiry-${resource.expiration_status}`">{{ statusLabels[resource.expiration_status] }}</b><small>{{ resource.expires_on || '未记录日期' }}</small></span>
       </button><button class="button secondary small resource-renew-quick" type="button" :aria-label="`续期 ${resource.name}`" @click="emit('renew')"><RefreshCw :size="14" />续期</button></div>
     <div v-if="expanded" class="accounting-resource-detail">
@@ -55,7 +56,7 @@ function togglePassword() {
           <div><dt>付款周期</dt><dd>{{ detail.billing_cycle || '未记录' }}</dd></div>
           <div><dt>购买日期</dt><dd>{{ detail.purchase_date || '未记录' }}</dd></div>
           <div><dt>到期时间</dt><dd><CalendarDays :size="14" />{{ detail.expires_on || '未记录' }}</dd></div>
-          <div><dt>续费网站</dt><dd><a v-if="detail.renewal_url" :href="detail.renewal_url" target="_blank" rel="noopener noreferrer">打开续费网站 <ExternalLink :size="13" /></a><span v-else>未记录</span></dd></div>
+          <div><dt>续费网站</dt><dd><a v-if="safeRenewalUrl(detail.renewal_url)" :href="safeRenewalUrl(detail.renewal_url)" target="_blank" rel="noopener noreferrer">打开续费网站 <ExternalLink :size="13" /></a><span v-else>未记录</span></dd></div>
           <div v-if="detail.compute_spec"><dt>计算配置</dt><dd>{{ detail.compute_spec }}</dd></div>
           <div v-if="detail.disk_spec"><dt>硬盘</dt><dd>{{ detail.disk_spec }}</dd></div>
           <div v-if="detail.server_location"><dt>位置</dt><dd>{{ detail.server_location }}</dd></div>

@@ -186,8 +186,8 @@ export interface AccountingResource {
   has_password: boolean
   created_at: string
   updated_at: string
-  renewal_url?: string
-  account?: string
+  renewal_url: string
+  account: string
 }
 
 export interface AccountingOverviewData {

@@ -44,6 +44,8 @@ Notes only store user text; structured values are not auto-appended.
 
 Search covers name, Merchant, acquisition method, address, contact, domain, account, renewal URL and notes. Password is deliberately excluded and never returned by contact searches.
 
+The authenticated resource overview shows the resource account below its Merchant and a safe HTTP(S) renewal link below its billing cycle. Bare domains gain `https://`; Telegram usernames gain an explicit `https://t.me/` URL. Unsafe or malformed schemes remain non-clickable. Password plaintext and ciphertext are never included in the list response.
+
 ## Due dates
 
 Natural dates are interpreted in `Asia/Shanghai`:

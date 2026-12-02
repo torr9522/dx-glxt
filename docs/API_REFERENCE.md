@@ -89,9 +89,9 @@ Merchant 请求为 `{name}`。响应含 id/name/resource_count/timestamps。
 
 ## Accounting resources
 
-Resource 输入：`name` 必填；可选 `merchant_id/merchant_name`、acquisition_method、address、contact、domain、purchase_amount、currency、billing_cycle、purchase_date、expires_on、renewal_url、account、password、clear_password、notes。`contact` 是最长 500 字符的自由文本，不做邮箱/URL 格式限制。金额最多 14 位、2 位小数且非负；日期使用 `YYYY-MM-DD`。币种只接受 CNY/USD/HKD/JPY/EUR/GBP/SGD；付款周期只接受月付/季付/半年付/年付/一次性/其他或空值。`estimated_cny` 不接受手工录入，由服务端按固化汇率计算并在响应中返回。
+Resource 输入：`name` 必填；可选 `merchant_id/merchant_name`、acquisition_method、address、contact、domain、purchase_amount、currency、billing_cycle、purchase_date、expires_on、renewal_url、account、password、clear_password、notes。`contact` 是最长 500 字符的自由文本，不做邮箱/URL 格式限制。续费地址中的裸域名自动补 `https://`，Telegram 用户名自动规范为 `https://t.me/...`；客户端只把 HTTP(S) 地址渲染为链接。金额最多 14 位、2 位小数且非负；日期使用 `YYYY-MM-DD`。币种只接受 CNY/USD/HKD/JPY/EUR/GBP/SGD；付款周期只接受月付/季付/半年付/年付/一次性/其他或空值。`estimated_cny` 不接受手工录入，由服务端按固化汇率计算并在响应中返回。
 
-列表响应不含 renewal_url/account/password；详情额外含 renewal_url/account；二者只含 `has_password`，绝不返回密文。
+经过 Session 认证的列表和详情响应均含 `renewal_url/account`，供资源总览直接显示。二者只含 `has_password`，绝不返回密码明文或密文；未认证请求不返回任何资源信息。
 
 续期预览：`GET /api/accounting/resources/{id}/renewal-preview?billing_cycle=年付`，周期只允许月付/季付/半年付/年付，返回 `business_date/original_expires_on/new_purchase_date/new_expires_on/basis`，不写数据库。确认续期：`POST /api/accounting/resources/{id}/renew`，请求为 `{billing_cycle}` 且需 CSRF；服务端按 Asia/Shanghai 当天重算，在同一事务中更新周期和两个日期。
 

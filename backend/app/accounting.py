@@ -71,6 +71,8 @@ def resource_json(item: Resource, *, detail: bool = False) -> dict:
         "billing_cycle": item.billing_cycle,
         "purchase_date": item.purchase_date,
         "expires_on": item.expires_on,
+        "renewal_url": item.renewal_url,
+        "account": item.account,
         "compute_spec": item.compute_spec or "",
         "disk_spec": item.disk_spec or "",
         "server_location": item.server_location or "",
@@ -83,8 +85,6 @@ def resource_json(item: Resource, *, detail: bool = False) -> dict:
         "created_at": item.created_at,
         "updated_at": item.updated_at,
     }
-    if detail:
-        payload.update({"renewal_url": item.renewal_url, "account": item.account})
     return payload
 
 
