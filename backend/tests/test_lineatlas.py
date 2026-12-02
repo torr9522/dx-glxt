@@ -13,7 +13,7 @@ os.environ["LINEATLAS_COOKIE_SECURE"] = "false"
 
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import create_engine, func, select
+from sqlalchemy import create_engine, func, select, text
 from sqlalchemy.exc import OperationalError
 from sqlalchemy.orm import Session
 
@@ -1646,6 +1646,107 @@ def test_accounting_business_date_uses_shanghai_when_utc_is_previous_day(monkeyp
     monkeypatch.setattr(accounting_module, "datetime", FrozenDateTime)
     assert accounting_module.today_local() == date(2026, 12, 2)
     assert accounting_module.expiration(date(2026, 12, 2)) == ("today", 0)
+
+
+def test_accounting_resource_views_apply_seven_complete_day_grace_period(client: TestClient, monkeypatch):
+    business_today = date(2026, 12, 2)
+    monkeypatch.setattr(accounting_module, "today_local", lambda: business_today)
+    csrf = setup_admin(client, load_demo=False)
+    cases = [
+        ("E2E_TEST 范围 无日期", None, "overview"),
+        ("E2E_TEST 范围 未来", business_today + timedelta(days=8), "overview"),
+        ("E2E_TEST 范围 当天", business_today, "overview"),
+        ("E2E_TEST 范围 过期一天", business_today - timedelta(days=1), "overview"),
+        ("E2E_TEST 范围 过期七天", business_today - timedelta(days=7), "overview"),
+        ("E2E_TEST 范围 过期八天续期", business_today - timedelta(days=8), "expired"),
+        ("E2E_TEST 范围 过期八天清空", business_today - timedelta(days=8), "expired"),
+    ]
+    created = {}
+    for name, expires_on, expected_view in cases:
+        response = client.post(
+            "/api/accounting/resources",
+            headers=headers(csrf),
+            json=accounting_resource_payload(
+                name,
+                merchant_name="",
+                password="",
+                expires_on=expires_on.isoformat() if expires_on else None,
+            ),
+        )
+        assert response.status_code == 201, response.text
+        assert response.json()["resource_view"] == expected_view
+        created[name] = response.json()
+
+    all_resources = get_json(client, "/api/accounting/resources")
+    overview_resources = get_json(client, "/api/accounting/resources?view=overview")
+    expired_resources = get_json(client, "/api/accounting/resources?view=expired")
+    all_ids = {item["id"] for item in all_resources}
+    overview_ids = {item["id"] for item in overview_resources}
+    expired_ids = {item["id"] for item in expired_resources}
+    assert len(all_ids) == len(cases)
+    assert overview_ids.isdisjoint(expired_ids)
+    assert overview_ids | expired_ids == all_ids
+    assert len(overview_ids) == 5
+    assert len(expired_ids) == 2
+    assert len(get_json(client, "/api/accounting/resources?view=overview&q=范围")) == 5
+    assert len(get_json(client, "/api/accounting/resources?view=expired&q=范围")) == 2
+    assert client.get("/api/accounting/resources?view=invalid").status_code == 422
+
+    stats = get_json(client, "/api/accounting/overview")
+    assert stats["total"] == 7
+    assert stats["due_within_7_days"] == 1
+    assert stats["expired"] == 4
+
+    renewal_name = "E2E_TEST 范围 过期八天续期"
+    renewal_id = created[renewal_name]["id"]
+    renewed = client.post(
+        f"/api/accounting/resources/{renewal_id}/renew",
+        headers=headers(csrf),
+        json={"billing_cycle": "月付"},
+    )
+    assert renewed.status_code == 200, renewed.text
+    assert renewed.json()["id"] == renewal_id
+    assert renewed.json()["resource_view"] == "overview"
+
+    clear_name = "E2E_TEST 范围 过期八天清空"
+    clear_id = created[clear_name]["id"]
+    cleared = client.put(
+        f"/api/accounting/resources/{clear_id}",
+        headers=headers(csrf),
+        json=accounting_resource_payload(clear_name, merchant_name="", password="", expires_on=None),
+    )
+    assert cleared.status_code == 200, cleared.text
+    assert cleared.json()["id"] == clear_id
+    assert cleared.json()["resource_view"] == "overview"
+
+    future_name = "E2E_TEST 范围 未来"
+    future_id = created[future_name]["id"]
+    archived = client.put(
+        f"/api/accounting/resources/{future_id}",
+        headers=headers(csrf),
+        json=accounting_resource_payload(
+            future_name,
+            merchant_name="",
+            password="",
+            expires_on=(business_today - timedelta(days=8)).isoformat(),
+        ),
+    )
+    assert archived.status_code == 200, archived.text
+    assert archived.json()["id"] == future_id
+    assert archived.json()["resource_view"] == "expired"
+
+    final_all = get_json(client, "/api/accounting/resources")
+    final_overview = get_json(client, "/api/accounting/resources?view=overview")
+    final_expired = get_json(client, "/api/accounting/resources?view=expired")
+    assert {item["id"] for item in final_all} == all_ids
+    assert {item["id"] for item in final_overview}.isdisjoint({item["id"] for item in final_expired})
+    assert {item["id"] for item in final_overview} | {item["id"] for item in final_expired} == all_ids
+
+    with AccountingSessionLocal() as db:
+        assert db.scalar(select(func.count()).select_from(Resource)) == len(cases)
+        assert db.execute(text("SELECT MAX(version) FROM accounting_schema_migrations")).scalar_one() == 5
+        assert db.execute(text("PRAGMA integrity_check")).scalar_one() == "ok"
+        assert db.execute(text("PRAGMA foreign_key_check")).all() == []
 
 
 def test_accounting_backup_restore_is_independent(client: TestClient):

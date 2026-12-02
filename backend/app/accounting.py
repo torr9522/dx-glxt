@@ -1,5 +1,6 @@
 from datetime import date, datetime
 from decimal import Decimal
+from typing import Literal
 from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, Depends, HTTPException
@@ -38,6 +39,13 @@ def expiration(expires_on: date | None) -> tuple[str, int | None]:
     if days <= 7:
         return "within_7_days", days
     return "future", days
+
+
+def resource_view(expires_on: date | None) -> Literal["overview", "expired"]:
+    status, days = expiration(expires_on)
+    if status == "expired" and days is not None and days < -7:
+        return "expired"
+    return "overview"
 
 
 def merchant_json(item: Merchant) -> dict:
@@ -81,6 +89,7 @@ def resource_json(item: Resource, *, detail: bool = False) -> dict:
         "sort_order": item.sort_order,
         "expiration_status": status,
         "days_until_expiry": days,
+        "resource_view": resource_view(item.expires_on),
         "has_password": bool(item.password_ciphertext),
         "created_at": item.created_at,
         "updated_at": item.updated_at,
@@ -202,7 +211,12 @@ def delete_merchant(item_id: str, _session: LoginSession = Depends(require_csrf)
 
 
 @router.get("/resources")
-def list_resources(q: str = "", _session: LoginSession = Depends(get_current_session), db: Session = Depends(get_accounting_db)):
+def list_resources(
+    q: str = "",
+    view: Literal["all", "overview", "expired"] = "all",
+    _session: LoginSession = Depends(get_current_session),
+    db: Session = Depends(get_accounting_db),
+):
     statement = select(Resource).outerjoin(Resource.merchant).options(joinedload(Resource.merchant)).order_by(Resource.sort_order, Resource.id)
     query = q.strip()
     if query:
@@ -212,7 +226,10 @@ def list_resources(q: str = "", _session: LoginSession = Depends(get_current_ses
             Resource.address.ilike(term), Resource.contact.ilike(term), Resource.domain.ilike(term), Resource.account.ilike(term),
             Resource.renewal_url.ilike(term), Resource.notes.ilike(term),
         ))
-    return [resource_json(item) for item in db.scalars(statement).unique().all()]
+    items = db.scalars(statement).unique().all()
+    if view != "all":
+        items = [item for item in items if resource_view(item.expires_on) == view]
+    return [resource_json(item) for item in items]
 
 
 @router.get("/resources/{item_id}")
@@ -297,11 +314,12 @@ def reveal_resource_password(item_id: str, _session: LoginSession = Depends(requ
 @router.get("/overview")
 def overview(_session: LoginSession = Depends(get_current_session), db: Session = Depends(get_accounting_db)):
     items = db.scalars(select(Resource).options(joinedload(Resource.merchant)).order_by(Resource.sort_order, Resource.id)).unique().all()
-    due = [item for item in items if expiration(item.expires_on)[0] in {"expired", "today", "within_7_days"}]
+    evaluated = [(item, *expiration(item.expires_on)) for item in items]
+    due = [item for item, status, _days in evaluated if status in {"expired", "today", "within_7_days"}]
     return {
         "total": len(items),
-        "due_within_7_days": sum(1 for item in items if expiration(item.expires_on)[0] in {"today", "within_7_days"}),
-        "expired": sum(1 for item in items if expiration(item.expires_on)[0] == "expired"),
+        "due_within_7_days": sum(1 for _item, status, _days in evaluated if status in {"today", "within_7_days"}),
+        "expired": sum(1 for _item, status, _days in evaluated if status == "expired"),
         "alerts": [resource_json(item) for item in due],
         "timezone": "Asia/Shanghai",
     }

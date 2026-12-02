@@ -30,6 +30,12 @@ async function openAccounting(page: Page, mobile: boolean) {
   await expect(page.getByRole('heading', { name: '记账总览' })).toBeVisible()
 }
 
+async function openExpiredResources(page: Page, mobile: boolean) {
+  if (mobile) await page.locator('.accounting-scope-nav').getByRole('link', { name: '过期资源' }).tap()
+  else await page.locator('.sidebar').getByRole('link', { name: '过期资源' }).click()
+  await expect(page.getByRole('heading', { name: '过期资源' })).toBeVisible()
+}
+
 async function createResource(page: Page, name: string, purchase: string, expiry: string, merchantName = '') {
   await page.getByRole('button', { name: '新增资源' }).first().click()
   const dialog = page.getByRole('dialog', { name: '新增服务器资源' })
@@ -139,6 +145,7 @@ test.describe('v1.3.0 task 10 resource renewal', () => {
     await expect(row).toContainText('续期不得丢失的备注')
 
     await createResource(page, expiredName, '1999-11-20', '2000-11-20')
+    await openExpiredResources(page, mobile)
     row = page.locator('.accounting-resource-record').filter({ hasText: expiredName }).first()
     await row.getByRole('button', { name: `续期 ${expiredName}` }).click()
     modal = page.getByRole('dialog', { name: `续期资源：${expiredName}` })
@@ -149,6 +156,7 @@ test.describe('v1.3.0 task 10 resource renewal', () => {
     expect(dates[2]).toBe(shiftCalendarMonths(dates[1], 1))
     await modal.getByRole('button', { name: '确认续期' }).click()
 
+    await openAccounting(page, mobile)
     await createResource(page, undatedName, '', '')
     row = page.locator('.accounting-resource-record').filter({ hasText: undatedName }).first()
     await row.getByRole('button', { name: `续期 ${undatedName}` }).click()

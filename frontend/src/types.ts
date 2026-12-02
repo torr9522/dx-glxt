@@ -183,6 +183,7 @@ export interface AccountingResource {
   sort_order: number
   expiration_status: ExpirationStatus
   days_until_expiry: number | null
+  resource_view: 'overview' | 'expired'
   has_password: boolean
   created_at: string
   updated_at: string

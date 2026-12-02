@@ -97,7 +97,7 @@ Resource 输入：`name` 必填；可选 `merchant_id/merchant_name`、acquisiti
 
 | Method | Path | Purpose | Auth |
 |---|---|---|---|
-| GET | `/accounting/resources?q=` | 列表和非密码搜索 | Session |
+| GET | `/accounting/resources?q=&view=` | 列表和非密码搜索；`view` 可为 `all`（默认）、`overview` 或 `expired` | Session |
 | GET | `/accounting/resources/{id}` | 详情（不含密码） | Session |
 | POST | `/accounting/resources` | 新建，可直接创建/复用商家 | Session + CSRF |
 | PUT | `/accounting/resources/{id}` | 编辑；空 password 保留旧值 | Session + CSRF |
@@ -106,6 +106,7 @@ Resource 输入：`name` 必填；可选 `merchant_id/merchant_name`、acquisiti
 | GET | `/accounting/overview` | totals、alerts、timezone | Session |
 
 到期状态为 `unrecorded/expired/today/within_7_days/future`，并返回 `days_until_expiry`。
+每条资源同时返回派生字段 `resource_view=overview|expired`。过期第 1–7 天仍属于 `overview`，从第 8 天起属于 `expired`；两个视图不复制或修改数据库记录。
 
 ## Accounting backup
 

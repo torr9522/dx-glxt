@@ -1,6 +1,7 @@
 <script setup lang="ts">
-import { computed, nextTick, onActivated, onDeactivated, ref } from 'vue'
+import { computed, nextTick, onActivated, onDeactivated, ref, watch } from 'vue'
 import { AlertCircle, BellRing, Building2, CalendarClock, Plus, ReceiptText, Search, Server, Settings2, Trash2, X } from '@lucide/vue'
+import { useRouter } from 'vue-router'
 import { api, post, put, remove } from '../api'
 import type { AccountingMerchant, AccountingOverviewData, AccountingResource } from '../types'
 import AccountingResourceEditor from './AccountingResourceEditor.vue'
@@ -8,6 +9,9 @@ import AccountingResourceRecord from './AccountingResourceRecord.vue'
 import AccountingResourceRenewal from './AccountingResourceRenewal.vue'
 import ViewToggle from './ViewToggle.vue'
 
+type ResourceScope = 'overview' | 'expired'
+const props = defineProps<{ scope: ResourceScope }>()
+const router = useRouter()
 const resources = ref<AccountingResource[]>([])
 const merchants = ref<AccountingMerchant[]>([])
 const overview = ref<AccountingOverviewData>({ total: 0, due_within_7_days: 0, expired: 0, alerts: [], timezone: 'Asia/Shanghai' })
@@ -28,6 +32,11 @@ const merchantManagerOpen = ref(false)
 const merchantName = ref('')
 const merchantEditId = ref('')
 const merchantError = ref('')
+const pageTitle = computed(() => props.scope === 'expired' ? '过期资源' : '记账总览')
+const emptyTitle = computed(() => {
+  if (submitted.value) return '没有找到匹配资源'
+  return props.scope === 'expired' ? '没有超过七天宽限期的过期资源' : '还没有服务器资源'
+})
 
 const viewOptions = [
   { value: 'resources', label: '按服务器', icon: Server },
@@ -44,13 +53,14 @@ const groups = computed(() => {
   return [...grouped.values()]
 })
 
-async function load(query = submitted.value) {
+async function load(query = submitted.value, scope = props.scope) {
   loading.value = true
   error.value = ''
   try {
-    const suffix = query ? `?q=${encodeURIComponent(query)}` : ''
+    const params = new URLSearchParams({ view: scope })
+    if (query) params.set('q', query)
     const [resourceData, merchantData, overviewData] = await Promise.all([
-      api<AccountingResource[]>(`/api/accounting/resources${suffix}`),
+      api<AccountingResource[]>(`/api/accounting/resources?${params.toString()}`),
       api<AccountingMerchant[]>('/api/accounting/merchants'),
       api<AccountingOverviewData>('/api/accounting/overview'),
     ])
@@ -140,10 +150,15 @@ function resetExpandedState() {
 }
 
 async function focusAlert(resource: AccountingResource) {
+  const targetScope = resource.resource_view
+  if (targetScope !== props.scope) {
+    await router.push({ name: targetScope === 'expired' ? 'accounting-expired' : 'accounting' })
+    await nextTick()
+  }
   input.value = ''
   submitted.value = ''
   viewMode.value = 'resources'
-  await load('')
+  await load('', targetScope)
   const target = resources.value.find((item) => item.id === resource.id)
   if (!target) return
   expandedId.value = ''
@@ -177,17 +192,25 @@ async function deleteMerchant(merchant: AccountingMerchant) {
 
 onActivated(() => { resetExpandedState(); void load() })
 onDeactivated(resetExpandedState)
+watch(() => props.scope, () => {
+  input.value = ''
+  submitted.value = ''
+  resetExpandedState()
+  void load('')
+})
 </script>
 
 <template>
   <section class="accounting-page">
-    <header class="view-header accounting-header"><div><p class="kicker">DX-GLXT / ACCOUNTING</p><h1>记账总览</h1><p>一条记录代表一个独立服务器资源，线路数据与记账数据完全分开。</p></div><div><button class="button secondary" type="button" @click="merchantManagerOpen = true; beginMerchantEdit()"><Settings2 :size="15" />商家管理</button><button class="button primary" type="button" @click="openEditor()"><Plus :size="16" />新增资源</button></div></header>
+    <header class="view-header accounting-header"><div><p class="kicker">DX-GLXT / ACCOUNTING</p><h1>{{ pageTitle }}</h1><p>{{ props.scope === 'expired' ? '仅显示超过七天宽限期的资源。' : '一条记录代表一个独立服务器资源，线路数据与记账数据完全分开。' }}</p></div><div><button class="button secondary" type="button" @click="merchantManagerOpen = true; beginMerchantEdit()"><Settings2 :size="15" />商家管理</button><button class="button primary" type="button" @click="openEditor()"><Plus :size="16" />新增资源</button></div></header>
 
     <div class="accounting-stats">
       <article><span><Server :size="19" /></span><div><strong>{{ overview.total }}</strong><small>资源总数</small></div></article>
       <article class="due"><span><CalendarClock :size="19" /></span><div><strong>{{ overview.due_within_7_days }}</strong><small>7 天内到期</small></div></article>
       <article class="expired"><span><AlertCircle :size="19" /></span><div><strong>{{ overview.expired }}</strong><small>已过期</small></div></article>
     </div>
+
+    <nav class="accounting-scope-nav" aria-label="资源状态视图"><RouterLink :to="{ name: 'accounting' }">资源总览</RouterLink><RouterLink :to="{ name: 'accounting-expired' }">过期资源</RouterLink></nav>
 
     <section v-if="overview.alerts.length" class="accounting-alerts">
       <header><BellRing :size="17" /><div><strong>到期提醒</strong><span>按 Asia/Shanghai 日期计算，包含今天和未来 7 天边界</span></div></header>
@@ -200,7 +223,7 @@ onDeactivated(resetExpandedState)
     <p v-if="error" class="form-error">{{ error }}</p>
 
     <div v-if="loading" class="state-panel loading-state"><ReceiptText :size="25" /><strong>正在读取记账数据库</strong></div>
-    <div v-else-if="!resources.length" class="state-panel panel"><Server :size="27" /><strong>{{ submitted ? '没有找到匹配资源' : '还没有服务器资源' }}</strong><p>{{ submitted ? '换一个资源名称、商家、IP 或备注试试。' : '新增第一条真实资源；系统不会创建示例数据。' }}</p><button v-if="!submitted" class="button primary" type="button" @click="openEditor()"><Plus :size="15" />新增资源</button></div>
+    <div v-else-if="!resources.length" class="state-panel panel"><Server :size="27" /><strong>{{ emptyTitle }}</strong><p>{{ submitted ? '换一个资源名称、商家、IP 或备注试试。' : props.scope === 'expired' ? '资源会在到期后的七个完整自然日内继续保留在资源总览。' : '新增第一条真实资源；系统不会创建示例数据。' }}</p><button v-if="!submitted && props.scope === 'overview'" class="button primary" type="button" @click="openEditor()"><Plus :size="15" />新增资源</button></div>
     <template v-else-if="viewMode === 'resources'">
       <div class="accounting-table-head"><span>资源名称</span><span>商家</span><span>付款周期</span><span>到期状态</span><span>操作</span></div>
       <div class="accounting-resource-list"><AccountingResourceRecord v-for="item in resources" :key="item.id" :resource="item" :expanded="expandedId === item.id" :detail="details[item.id]" :revealed-password="revealedPasswords[item.id]" @toggle="toggleResource(item)" @edit="openEditor(item)" @renew="openRenewal(item)" @delete="deleteResource(item)" @reveal="revealPassword(item)" /></div>

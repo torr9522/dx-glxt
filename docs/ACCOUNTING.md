@@ -42,6 +42,8 @@ Notes only store user text; structured values are not auto-appended.
 - By Merchant: stable Merchant groups, Resources inside each group retain creation order.
 - Both views use the same API data and shared `ViewToggle` UI.
 
+The accounting navigation has two derived Resource scopes. `资源总览` contains undated and unexpired Resources plus expired Resources during seven complete Shanghai-calendar grace days. Starting on expired day 8, the same Resource ID appears only in `过期资源`. This is request-time classification over the existing row: no archive table, copied row, scheduled job or database write is involved. Editing, clearing or renewing the expiry date immediately reclassifies the Resource after the save response.
+
 Search covers name, Merchant, acquisition method, address, contact, domain, account, renewal URL and notes. Password is deliberately excluded and never returned by contact searches.
 
 The authenticated resource overview shows the resource account below its Merchant and a safe HTTP(S) renewal link below its billing cycle. Bare domains gain `https://`; Telegram usernames gain an explicit `https://t.me/` URL. Unsafe or malformed schemes remain non-clickable. Password plaintext and ciphertext are never included in the list response.
@@ -58,6 +60,8 @@ Natural dates are interpreted in `Asia/Shanghai`:
 The resource-row status component uses one stable light-blue badge background. Text is green for normal, red for imminent expiry, gray for expired and neutral gray for unrecorded; the expiry date remains on the second line.
 
 Overview alerts link back to the corresponding Resource.
+
+Overview totals always describe the complete Resource table. Total Resources includes both scopes; due within seven days includes only today through future day 7; expired includes every past date in and beyond the grace period.
 
 ## Manual renewal
 

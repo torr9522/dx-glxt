@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { onMounted, onUnmounted, ref, watch } from 'vue'
 import { RouterLink, RouterView, useRoute, useRouter } from 'vue-router'
-import { AlertCircle, Archive, ChevronDown, Database, LogOut, Network, ReceiptText, RotateCcw, Route as RouteIcon, ShieldCheck } from '@lucide/vue'
+import { AlertCircle, Archive, ArchiveX, ChevronDown, Database, LogOut, Network, ReceiptText, RotateCcw, Route as RouteIcon, ShieldCheck } from '@lucide/vue'
 import { api, isCancelledRequest, post, setCsrfToken } from './api'
 import { parseAuthState } from './contracts'
 import type { AuthState } from './types'
@@ -19,11 +19,12 @@ const lineNavItems = [
   { key: 'manage' as const, label: '数据管理', icon: Database },
 ]
 const lineOpen = ref(true)
-const accountingOpen = ref(route.name === 'accounting')
+const accountingOpen = ref(route.name === 'accounting' || route.name === 'accounting-expired')
 function lineActive() { return route.name === 'routes' || route.name === 'manage' }
+function accountingActive() { return route.name === 'accounting' || route.name === 'accounting-expired' }
 watch(() => route.name, (name) => {
   if (name === 'routes' || name === 'manage') lineOpen.value = true
-  if (name === 'accounting') accountingOpen.value = true
+  if (name === 'accounting' || name === 'accounting-expired') accountingOpen.value = true
 })
 function authenticated(state: AuthState) { auth.value = state; authNotice.value = ''; setCsrfToken(state.csrf_token) }
 async function logout() { await post('/api/auth/logout'); auth.value = { setup_required: false, authenticated: false }; setCsrfToken(''); await router.replace({ name: 'routes' }) }
@@ -76,9 +77,9 @@ onUnmounted(() => {
           <button class="nav-system-heading" type="button" :aria-expanded="lineOpen" @click="lineOpen = !lineOpen"><Network :size="17" /><span>线路系统</span><ChevronDown :size="14" /></button>
           <div v-show="lineOpen" class="nav-system-children"><RouterLink v-for="item in lineNavItems" :key="item.key" :to="{ name: item.key }" :class="{ active: route.name === item.key }"><component :is="item.icon" :size="16" /><span>{{ item.label }}</span></RouterLink></div>
         </section>
-        <section :class="{ active: route.name === 'accounting' }">
+        <section :class="{ active: accountingActive() }">
           <button class="nav-system-heading" type="button" :aria-expanded="accountingOpen" @click="accountingOpen = !accountingOpen"><ReceiptText :size="17" /><span>记账系统</span><ChevronDown :size="14" /></button>
-          <div v-show="accountingOpen" class="nav-system-children"><RouterLink :to="{ name: 'accounting' }" :class="{ active: route.name === 'accounting' }"><Database :size="16" /><span>资源总览</span></RouterLink></div>
+          <div v-show="accountingOpen" class="nav-system-children"><RouterLink :to="{ name: 'accounting' }" :class="{ active: route.name === 'accounting' }"><Database :size="16" /><span>资源总览</span></RouterLink><RouterLink :to="{ name: 'accounting-expired' }" :class="{ active: route.name === 'accounting-expired' }"><ArchiveX :size="16" /><span>过期资源</span></RouterLink></div>
         </section>
         <RouterLink class="nav-global-link" :to="{ name: 'backup' }" :class="{ active: route.name === 'backup' }"><Archive :size="17" /><span>备份恢复</span></RouterLink>
       </nav>
@@ -91,7 +92,7 @@ onUnmounted(() => {
     <nav class="mobile-nav">
       <RouterLink :to="{ name: 'routes' }" :class="{ active: route.name === 'routes' }"><RouteIcon :size="18" /><span>线路</span></RouterLink>
       <RouterLink :to="{ name: 'manage' }" :class="{ active: route.name === 'manage' }"><Database :size="18" /><span>数据</span></RouterLink>
-      <RouterLink :to="{ name: 'accounting' }" :class="{ active: route.name === 'accounting' }"><ReceiptText :size="18" /><span>记账</span></RouterLink>
+      <RouterLink :to="{ name: 'accounting' }" :class="{ active: accountingActive() }"><ReceiptText :size="18" /><span>记账</span></RouterLink>
       <RouterLink :to="{ name: 'backup' }" :class="{ active: route.name === 'backup' }"><Archive :size="18" /><span>备份</span></RouterLink>
     </nav>
   </div>
