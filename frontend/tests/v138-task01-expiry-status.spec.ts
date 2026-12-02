@@ -19,10 +19,13 @@ async function authenticate(page: Page) {
   await expect(page.getByRole('heading', { name: '线路总览' })).toBeVisible()
 }
 
-async function openAccounting(page: Page) {
-  const group = page.locator('.sidebar').getByRole('button', { name: '记账系统' })
-  if (await group.getAttribute('aria-expanded') === 'false') await group.click()
-  await page.locator('.sidebar').getByRole('link', { name: '资源总览' }).click()
+async function openAccounting(page: Page, mobile: boolean) {
+  if (mobile) await page.locator('.mobile-nav').getByRole('link', { name: '记账' }).tap()
+  else {
+    const group = page.locator('.sidebar').getByRole('button', { name: '记账系统' })
+    if (await group.getAttribute('aria-expanded') === 'false') await group.click()
+    await page.locator('.sidebar').getByRole('link', { name: '资源总览' }).click()
+  }
   await expect(page.getByRole('heading', { name: '记账总览' })).toBeVisible()
 }
 
@@ -82,10 +85,11 @@ test.describe('v1.3.8 task 01 expiry status text and colors', () => {
     prefix = ''
   })
 
-  test('uses Shanghai boundaries and stable status presentation without changing row behavior', async ({ page }) => {
+  test('uses Shanghai boundaries and stable status presentation without changing row behavior', async ({ page }, testInfo) => {
+    const mobile = testInfo.project.name === 'mobile-chromium'
     prefix = `E2E_TEST_V138_TASK01_${Date.now()}`
     await authenticate(page)
-    await openAccounting(page)
+    await openAccounting(page, mobile)
     await createFixtures(page, prefix)
 
     const expected = [
