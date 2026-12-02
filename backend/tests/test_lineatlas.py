@@ -25,6 +25,7 @@ from backend.app.accounting_dates import shift_calendar_months
 from backend.app.accounting_migrations import run_accounting_migrations
 from backend.app.accounting_models import Merchant, Resource
 from backend.app.accounting_rates import estimate_cny
+from backend.app.credential_crypto import credential_key_path
 from backend.app.main import app
 from backend.app.migrations import run_migrations
 from backend.app.models import Assignment, Connection, Endpoint, Host, Route, RoutePerson, RouteStep
@@ -1024,6 +1025,10 @@ def accounting_resource_payload(name: str, **overrides):
         "purchase_date": "2026-11-01",
         "expires_on": (date.today() + timedelta(days=7)).isoformat(),
         "renewal_url": "https://billing.example.test/renew",
+        "compute_spec": "1C1G",
+        "disk_spec": "50G SSD",
+        "server_location": "示例区域",
+        "traffic_spec": "100G/月",
         "account": "private-account@example.test",
         "password": "Secret-resource-password-126",
         "notes": "独立资源备注",
@@ -1032,7 +1037,7 @@ def accounting_resource_payload(name: str, **overrides):
     return payload
 
 
-def test_accounting_schema_v4_normalizes_currency_and_adds_contact(tmp_path: Path):
+def test_accounting_schema_v5_normalizes_currency_and_adds_optional_fields(tmp_path: Path):
     database = tmp_path / "accounting-schema1.sqlite3"
     connection = sqlite3.connect(database)
     connection.executescript(
@@ -1072,19 +1077,23 @@ def test_accounting_schema_v4_normalizes_currency_and_adds_contact(tmp_path: Pat
     with migration_engine.connect() as migrated:
         assert migrated.exec_driver_sql(
             "SELECT MAX(version) FROM accounting_schema_migrations"
-        ).scalar_one() == 4
+        ).scalar_one() == 5
         columns = {row[1] for row in migrated.exec_driver_sql("PRAGMA table_info(resources)").all()}
         assert "estimated_cny" in columns
         assert "contact" in columns
+        assert {"compute_spec", "disk_spec", "server_location", "traffic_spec"} <= columns
         preserved = migrated.exec_driver_sql(
-            "SELECT name, purchase_amount, currency, estimated_cny, contact, notes FROM resources WHERE id='resource-legacy'"
+            "SELECT name, purchase_amount, currency, estimated_cny, contact, compute_spec, disk_spec, "
+            "server_location, traffic_spec, notes FROM resources WHERE id='resource-legacy'"
         ).one()
-        assert tuple(preserved) == ("保留资源", 36.9, "USD", 247.23, None, "保留备注")
+        assert tuple(preserved) == (
+            "保留资源", 36.9, "USD", 247.23, None, None, None, None, None, "保留备注",
+        )
         assert migrated.exec_driver_sql("PRAGMA integrity_check").scalar_one() == "ok"
         assert migrated.exec_driver_sql("PRAGMA foreign_key_check").all() == []
 
 
-def test_accounting_schema_v4_upgrades_schema3_idempotently(tmp_path: Path):
+def test_accounting_schema_v5_upgrades_schema3_idempotently(tmp_path: Path):
     database = tmp_path / "accounting-schema3.sqlite3"
     connection = sqlite3.connect(database)
     connection.executescript(
@@ -1110,13 +1119,75 @@ def test_accounting_schema_v4_upgrades_schema3_idempotently(tmp_path: Path):
     with migration_engine.connect() as migrated:
         assert migrated.exec_driver_sql(
             "SELECT MAX(version) FROM accounting_schema_migrations"
-        ).scalar_one() == 4
+        ).scalar_one() == 5
         columns = {row[1] for row in migrated.exec_driver_sql("PRAGMA table_info(resources)").all()}
         assert "contact" in columns
+        assert {"compute_spec", "disk_spec", "server_location", "traffic_spec"} <= columns
         assert migrated.exec_driver_sql(
             "SELECT contact FROM resources WHERE id='schema3-resource'"
         ).scalar_one_or_none() is None
         assert migrated.exec_driver_sql("PRAGMA integrity_check").scalar_one() == "ok"
+
+
+def test_accounting_schema_v5_upgrades_schema4_without_changing_existing_data(tmp_path: Path):
+    database = tmp_path / "accounting-schema4.sqlite3"
+    connection = sqlite3.connect(database)
+    connection.executescript(
+        """
+        PRAGMA foreign_keys=ON;
+        CREATE TABLE accounting_schema_migrations (
+          version INTEGER PRIMARY KEY, applied_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+        );
+        INSERT INTO accounting_schema_migrations(version) VALUES (1), (3), (4);
+        CREATE TABLE merchants (
+          id VARCHAR(36) PRIMARY KEY, name VARCHAR(160) NOT NULL, name_key VARCHAR(160) NOT NULL,
+          created_at DATETIME NOT NULL, updated_at DATETIME NOT NULL
+        );
+        CREATE TABLE resources (
+          id VARCHAR(36) PRIMARY KEY, name VARCHAR(180) NOT NULL,
+          merchant_id VARCHAR(36) REFERENCES merchants(id) ON DELETE RESTRICT,
+          acquisition_method VARCHAR(160) NOT NULL, address VARCHAR(255) NOT NULL,
+          contact VARCHAR(500), domain VARCHAR(255) NOT NULL,
+          purchase_amount NUMERIC(14, 2), estimated_cny NUMERIC(14, 2),
+          currency VARCHAR(24) NOT NULL, billing_cycle VARCHAR(80) NOT NULL,
+          purchase_date DATE, expires_on DATE, renewal_url VARCHAR(1000) NOT NULL,
+          account VARCHAR(320) NOT NULL, password_ciphertext TEXT NOT NULL,
+          notes TEXT NOT NULL, sort_order INTEGER NOT NULL,
+          created_at DATETIME NOT NULL, updated_at DATETIME NOT NULL
+        );
+        INSERT INTO resources VALUES (
+          'schema4-resource','schema 4 resource',NULL,'official','203.0.113.44',
+          'contact','resource.example.test',9.99,66.93,'USD','monthly',
+          '2026-01-01','2027-01-01','https://example.test','account','opaque-ciphertext',
+          'preserved notes',1000,CURRENT_TIMESTAMP,CURRENT_TIMESTAMP
+        );
+        """
+    )
+    connection.commit()
+    connection.close()
+
+    migration_engine = create_engine(f"sqlite:///{database}")
+    run_accounting_migrations(migration_engine)
+    run_accounting_migrations(migration_engine)
+    with migration_engine.connect() as migrated:
+        assert migrated.exec_driver_sql(
+            "SELECT MAX(version) FROM accounting_schema_migrations"
+        ).scalar_one() == 5
+        assert migrated.exec_driver_sql(
+            "SELECT COUNT(*) FROM accounting_schema_migrations WHERE version = 5"
+        ).scalar_one() == 1
+        columns = {row[1] for row in migrated.exec_driver_sql("PRAGMA table_info(resources)").all()}
+        assert {"compute_spec", "disk_spec", "server_location", "traffic_spec"} <= columns
+        preserved = migrated.exec_driver_sql(
+            "SELECT name, account, password_ciphertext, notes, compute_spec, disk_spec, "
+            "server_location, traffic_spec FROM resources WHERE id='schema4-resource'"
+        ).one()
+        assert tuple(preserved) == (
+            "schema 4 resource", "account", "opaque-ciphertext", "preserved notes",
+            None, None, None, None,
+        )
+        assert migrated.exec_driver_sql("PRAGMA integrity_check").scalar_one() == "ok"
+        assert migrated.exec_driver_sql("PRAGMA foreign_key_check").all() == []
 
 
 def test_fixed_currency_rates_round_to_two_decimal_cny():
@@ -1252,6 +1323,10 @@ def test_accounting_is_private_independent_and_encrypts_credentials(client: Test
     resource_id = created.json()["id"]
     assert created.json()["merchant_name"] == "ExampleCloud"
     assert created.json()["estimated_cny"] == "592.95"
+    assert created.json()["compute_spec"] == "1C1G"
+    assert created.json()["disk_spec"] == "50G SSD"
+    assert created.json()["server_location"] == "示例区域"
+    assert created.json()["traffic_spec"] == "100G/月"
     assert created.json()["has_password"] is True
     assert "password" not in created.json()
 
@@ -1263,6 +1338,10 @@ def test_accounting_is_private_independent_and_encrypts_credentials(client: Test
     detail = get_json(client, f"/api/accounting/resources/{resource_id}")
     assert detail["account"] == "private-account@example.test"
     assert detail["contact"] == "NS 用户名：abc123"
+    assert detail["compute_spec"] == "1C1G"
+    assert detail["disk_spec"] == "50G SSD"
+    assert detail["server_location"] == "示例区域"
+    assert detail["traffic_spec"] == "100G/月"
     assert detail["purchase_date"] == "2026-11-01"
     assert detail["currency"] == "USD"
     assert detail["estimated_cny"] == "592.95"
@@ -1354,6 +1433,81 @@ def test_accounting_is_private_independent_and_encrypts_credentials(client: Test
     assert password_search.json() == []
 
 
+def test_accounting_server_configuration_round_trip_and_clear_to_null(client: TestClient):
+    csrf = setup_admin(client, load_demo=False)
+    empty_payload = accounting_resource_payload(
+        "E2E_TEST server configuration empty",
+        compute_spec=" ", disk_spec="", server_location="\t", traffic_spec="",
+    )
+    created = client.post(
+        "/api/accounting/resources", headers=headers(csrf), json=empty_payload,
+    )
+    assert created.status_code == 201, created.text
+    resource_id = created.json()["id"]
+    assert {created.json()[field] for field in (
+        "compute_spec", "disk_spec", "server_location", "traffic_spec",
+    )} == {""}
+
+    with AccountingSessionLocal() as db:
+        stored = db.get(Resource, resource_id)
+        assert stored is not None
+        assert (stored.compute_spec, stored.disk_spec, stored.server_location, stored.traffic_spec) == (
+            None, None, None, None,
+        )
+        original_ciphertext = stored.password_ciphertext
+        assert original_ciphertext
+
+    partial = accounting_resource_payload(
+        "E2E_TEST server configuration partial", password="",
+        compute_spec="2C4G", disk_spec="", server_location="Singapore", traffic_spec="",
+    )
+    updated = client.put(
+        f"/api/accounting/resources/{resource_id}", headers=headers(csrf), json=partial,
+    )
+    assert updated.status_code == 200, updated.text
+    assert {
+        field: updated.json()[field]
+        for field in ("compute_spec", "disk_spec", "server_location", "traffic_spec")
+    } == {
+        "compute_spec": "2C4G", "disk_spec": "", "server_location": "Singapore", "traffic_spec": "",
+    }
+
+    populated = accounting_resource_payload(
+        "E2E_TEST server configuration populated", password="",
+        compute_spec="4C8G", disk_spec="80G NVMe", server_location="Tokyo", traffic_spec="1TB/month",
+    )
+    updated = client.put(
+        f"/api/accounting/resources/{resource_id}", headers=headers(csrf), json=populated,
+    )
+    assert updated.status_code == 200, updated.text
+    assert [updated.json()[field] for field in (
+        "compute_spec", "disk_spec", "server_location", "traffic_spec",
+    )] == ["4C8G", "80G NVMe", "Tokyo", "1TB/month"]
+
+    cleared = accounting_resource_payload(
+        "E2E_TEST server configuration cleared", password="",
+        compute_spec="", disk_spec="  ", server_location="", traffic_spec="\n",
+    )
+    updated = client.put(
+        f"/api/accounting/resources/{resource_id}", headers=headers(csrf), json=cleared,
+    )
+    assert updated.status_code == 200, updated.text
+    assert {updated.json()[field] for field in (
+        "compute_spec", "disk_spec", "server_location", "traffic_spec",
+    )} == {""}
+    assert client.post(
+        f"/api/accounting/resources/{resource_id}/password/reveal", headers=headers(csrf),
+    ).json() == {"password": "Secret-resource-password-126"}
+
+    with AccountingSessionLocal() as db:
+        stored = db.get(Resource, resource_id)
+        assert stored is not None
+        assert (stored.compute_spec, stored.disk_spec, stored.server_location, stored.traffic_spec) == (
+            None, None, None, None,
+        )
+        assert stored.password_ciphertext == original_ciphertext
+
+
 def test_accounting_merchants_resources_order_and_restrict_delete(client: TestClient):
     csrf = setup_admin(client, load_demo=False)
     first = client.post("/api/accounting/resources", headers=headers(csrf), json=accounting_resource_payload("示例资源 A"))
@@ -1429,6 +1583,9 @@ def test_accounting_backup_restore_is_independent(client: TestClient):
     assert host.status_code == 201
     resource = client.post("/api/accounting/resources", headers=headers(csrf), json=accounting_resource_payload("备份资源"))
     assert resource.status_code == 201
+    with AccountingSessionLocal() as db:
+        original_ciphertext = db.get(Resource, resource.json()["id"]).password_ciphertext
+    original_key = credential_key_path().read_bytes()
 
     backup = client.post("/api/accounting/backup/create", headers=headers(csrf))
     assert backup.status_code == 200, backup.text
@@ -1441,8 +1598,19 @@ def test_accounting_backup_restore_is_independent(client: TestClient):
     restored = client.post(f"/api/accounting/backup/restore/{filename}", headers=headers(csrf))
     assert restored.status_code == 200, restored.text
     assert [item["name"] for item in get_json(client, "/api/accounting/resources")] == ["备份资源"]
+    detail = get_json(client, f"/api/accounting/resources/{resource.json()['id']}")
+    assert [detail[field] for field in (
+        "compute_spec", "disk_spec", "server_location", "traffic_spec",
+    )] == ["1C1G", "50G SSD", "示例区域", "100G/月"]
+    revealed = client.post(
+        f"/api/accounting/resources/{resource.json()['id']}/password/reveal", headers=headers(csrf),
+    )
+    assert revealed.json() == {"password": "Secret-resource-password-126"}
+    with AccountingSessionLocal() as db:
+        assert db.get(Resource, resource.json()["id"]).password_ciphertext == original_ciphertext
+    assert credential_key_path().read_bytes() == original_key
     assert [item["name"] for item in get_json(client, "/api/hosts")] == ["线路库保留主机"]
     with accounting_engine.connect() as connection:
-        assert connection.exec_driver_sql("SELECT MAX(version) FROM accounting_schema_migrations").scalar_one() == 4
+        assert connection.exec_driver_sql("SELECT MAX(version) FROM accounting_schema_migrations").scalar_one() == 5
         assert connection.exec_driver_sql("PRAGMA integrity_check").scalar_one() == "ok"
         assert connection.exec_driver_sql("PRAGMA foreign_key_check").all() == []

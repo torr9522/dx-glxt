@@ -3,7 +3,7 @@
 ## Boundaries
 
 - Line system: `lineatlas.db`, schema 7; JSON export/snapshots and SQLite operational backup.
-- Accounting system: `accounting.db`, schema 4; independent SQLite backup.
+- Accounting system: `accounting.db`, schema 5; independent SQLite backup.
 - Credential key: separate file required to decrypt accounting passwords.
 
 The two database backups are not interchangeable and must remain separately selectable.
@@ -58,7 +58,10 @@ both pre-cutover database backups plus the Fernet recovery key. The database
 files are never embedded in or stored below an immutable release directory.
 
 For v1.2.9 rollback, restore its preserved schema-3 accounting database and
-matching key together with the v1.2.9 release. For v1.3.0 through v1.3.4, use schema 4.
+matching key together with the v1.2.9 release. For v1.3.0 through v1.3.4,
+restore the matching schema-4 database. Releases using schema 5 must keep the
+four nullable server-configuration columns with the accounting backup; never
+replace a schema-5 database with an unverified older snapshot.
 Do not perform the standard rollback by switching only source while retaining
 an unreviewed database version. Always preserve a forward-recovery copy before
 restoring an older snapshot.

@@ -71,6 +71,10 @@ def resource_json(item: Resource, *, detail: bool = False) -> dict:
         "billing_cycle": item.billing_cycle,
         "purchase_date": item.purchase_date,
         "expires_on": item.expires_on,
+        "compute_spec": item.compute_spec or "",
+        "disk_spec": item.disk_spec or "",
+        "server_location": item.server_location or "",
+        "traffic_spec": item.traffic_spec or "",
         "notes": item.notes,
         "sort_order": item.sort_order,
         "expiration_status": status,
@@ -115,6 +119,8 @@ def resolve_merchant(db: Session, merchant_id: str | None, merchant_name: str) -
 
 def resource_values(payload: ResourceInput) -> dict:
     values = payload.model_dump(exclude={"merchant_id", "merchant_name", "password", "clear_password"})
+    for key in ("compute_spec", "disk_spec", "server_location", "traffic_spec"):
+        values[key] = values[key] or None
     values["estimated_cny"] = estimate_cny(payload.purchase_amount, payload.currency)
     return values
 

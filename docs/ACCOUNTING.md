@@ -20,7 +20,7 @@ Merchant and acquisition method are separate. For example, a fictional Merchant 
 
 Required: name.
 
-Optional: Merchant, acquisition method, IP/address, contact, domain, purchase amount, estimated CNY, currency, billing cycle, purchase date, expiry date, renewal URL, account, password and notes. Contact is free-form non-sensitive resource contact information; it is not an email/URL field, login account or notes substitute. Billing cycle uses the fixed values 月付、季付、半年付、年付、一次性、其他. The editor uses a native Select so the current choice can always be replaced directly without first clearing text.
+Optional: Merchant, acquisition method, IP/address, contact, domain, purchase amount, estimated CNY, currency, billing cycle, purchase date, expiry date, renewal URL, compute specification, disk, server location, traffic, account, password and notes. The four server-configuration values are independent free text, are never inferred from the resource name/address, and blank input is stored as NULL. Contact is free-form non-sensitive resource contact information; it is not an email/URL field, login account or notes substitute. Billing cycle uses the fixed values 月付、季付、半年付、年付、一次性、其他. The editor uses a native Select so the current choice can always be replaced directly without first clearing text.
 
 Purchase and expiry dates use `YYYY-MM-DD`. The editor exposes a text field for direct typing plus an adjacent native calendar trigger; frontend and backend both reject impossible dates. Currency is selected from CNY, USD, HKD, JPY, EUR, GBP and SGD. Other values are rejected; schema 3 normalized previously stored nonstandard currencies to USD.
 
@@ -32,7 +32,7 @@ Month arithmetic is based on calendar months, not fixed day counts or UTC timest
 
 `estimated_cny` is a nullable two-decimal stored estimate calculated from `purchase_amount` and the selected currency. The editor updates it immediately and the backend recalculates it authoritatively when saving. Rates are fixed application constants: CNY 1.0000, USD 6.7000, HKD 0.8494, JPY 0.0417, EUR 7.2472, GBP 8.6803 and SGD 5.1505 CNY per unit. The non-USD values were derived once from the European Central Bank reference rates dated 2026-11-30; no runtime exchange-rate API is used.
 
-Accounting schema 3 normalized any stored nonstandard currency to USD and recalculated estimates once. Schema 4 additively adds nullable `contact`; old records remain valid with an empty value. Blank currencies remain blank. New and updated records only accept the seven supported currencies (or an empty value).
+Accounting schema 3 normalized any stored nonstandard currency to USD and recalculated estimates once. Schema 4 additively adds nullable `contact`; schema 5 additively adds nullable `compute_spec`, `disk_spec`, `server_location` and `traffic_spec`. Old records remain valid with NULL server configuration. Blank currencies remain blank. New and updated records only accept the seven supported currencies (or an empty value).
 
 Notes only store user text; structured values are not auto-appended.
 
@@ -70,7 +70,7 @@ No password appears in search, normal detail API, logs or Console. The database 
 
 ## Data and backup isolation
 
-Accounting uses `accounting.db`, `AccountingSessionLocal`, schema 4 and its own migration table. It has no Route/Host/Endpoint/IPIdentity reference. Its backup API only accepts `accounting-db-*.sqlite3`; line backup/restore cannot overwrite it.
+Accounting uses `accounting.db`, `AccountingSessionLocal`, schema 5 and its own migration table. It has no Route/Host/Endpoint/IPIdentity reference. Its backup API only accepts `accounting-db-*.sqlite3`; line backup/restore cannot overwrite it.
 
 Initial installation creates no Merchant or Resource and never copies line data. DEMO accounting data exists only in isolated tests.
 

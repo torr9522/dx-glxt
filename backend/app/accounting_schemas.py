@@ -44,6 +44,10 @@ class ResourceInput(BaseModel):
     purchase_date: date | None = None
     expires_on: date | None = None
     renewal_url: str = Field(default="", max_length=1000)
+    compute_spec: str = Field(default="", max_length=1000)
+    disk_spec: str = Field(default="", max_length=1000)
+    server_location: str = Field(default="", max_length=1000)
+    traffic_spec: str = Field(default="", max_length=1000)
     account: str = Field(default="", max_length=320)
     password: str = Field(default="", max_length=500)
     clear_password: bool = False
@@ -56,7 +60,8 @@ class ResourceInput(BaseModel):
 
     @field_validator(
         "merchant_name", "acquisition_method", "address", "contact", "domain", "currency",
-        "renewal_url", "account", "notes",
+        "renewal_url", "compute_spec", "disk_spec", "server_location", "traffic_spec",
+        "account", "notes",
     )
     @classmethod
     def normalize_text(cls, value: str) -> str:

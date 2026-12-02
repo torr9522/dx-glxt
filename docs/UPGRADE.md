@@ -28,19 +28,20 @@ and checks the exact health version.
 
 ## Database compatibility
 
-The line database remains schema 7. v1.3.0 through v1.3.4 use accounting schema 4;
-upgrading from v1.2.9 migrates schema 3 by adding nullable
-`resources.contact`. Test this migration on an isolated copy before the live
-switch and verify record counts, ciphertext continuity, integrity, foreign
-keys and decryption.
+The line database remains schema 7. Accounting schema 5 additively extends
+schema 4 with nullable `resources.compute_spec`, `disk_spec`,
+`server_location` and `traffic_spec`. Existing rows remain NULL and no
+credential, amount, date or Merchant data is rewritten. Test the schema 4→5
+migration on an isolated copy before the live switch and verify record counts,
+ciphertext continuity, integrity, foreign keys and decryption.
 
 For the production rollback contract, v1.2.9 code is paired with the preserved
-schema-3 accounting backup. Do not treat a code-only downgrade over schema 4 as
+schema-3 accounting backup. Do not treat a code-only downgrade over schema 5 as
 the standard rollback, even though the added nullable column may be tolerated.
 
 ## Post-upgrade
 
-Verify localhost and HTTPS health, line schema 7, accounting schema 4, both
+Verify localhost and HTTPS health, line schema 7, accounting schema 5, both
 integrity/FK checks, login, line/search/graph/IP features, accounting CRUD,
 renewal/contact/reminders and password reveal. Confirm the backup timer and an
 isolated dual-database/key restore drill. Report desktop Chrome and Android

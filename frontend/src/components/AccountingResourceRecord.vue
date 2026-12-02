@@ -56,6 +56,10 @@ function togglePassword() {
           <div><dt>购买日期</dt><dd>{{ detail.purchase_date || '未记录' }}</dd></div>
           <div><dt>到期时间</dt><dd><CalendarDays :size="14" />{{ detail.expires_on || '未记录' }}</dd></div>
           <div><dt>续费网站</dt><dd><a v-if="detail.renewal_url" :href="detail.renewal_url" target="_blank" rel="noopener noreferrer">打开续费网站 <ExternalLink :size="13" /></a><span v-else>未记录</span></dd></div>
+          <div v-if="detail.compute_spec"><dt>计算配置</dt><dd>{{ detail.compute_spec }}</dd></div>
+          <div v-if="detail.disk_spec"><dt>硬盘</dt><dd>{{ detail.disk_spec }}</dd></div>
+          <div v-if="detail.server_location"><dt>位置</dt><dd>{{ detail.server_location }}</dd></div>
+          <div v-if="detail.traffic_spec"><dt>流量</dt><dd>{{ detail.traffic_spec }}</dd></div>
           <div><dt>账号</dt><dd><span>{{ detail.account || '未记录' }}</span><button v-if="detail.account" type="button" aria-label="复制账号" @click="copy(detail.account, 'account')"><Copy :size="14" /></button></dd></div>
           <div><dt>密码</dt><dd v-if="detail.has_password" class="resource-password"><KeyRound :size="14" /><code>{{ passwordVisible ? (revealedPassword ?? '正在解密…') : '••••••••' }}</code><button type="button" :aria-label="passwordVisible ? '隐藏密码' : '查看密码'" @click="togglePassword"><EyeOff v-if="passwordVisible" :size="15" /><Eye v-else :size="15" /></button><button v-if="passwordVisible && revealedPassword !== undefined" type="button" aria-label="复制密码" @click="copy(revealedPassword, 'password')"><Copy :size="14" /></button></dd><dd v-else>未记录</dd></div>
         </dl>

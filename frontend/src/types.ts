@@ -175,6 +175,10 @@ export interface AccountingResource {
   billing_cycle: string
   purchase_date: string | null
   expires_on: string | null
+  compute_spec: string
+  disk_spec: string
+  server_location: string
+  traffic_spec: string
   notes: string
   sort_order: number
   expiration_status: ExpirationStatus

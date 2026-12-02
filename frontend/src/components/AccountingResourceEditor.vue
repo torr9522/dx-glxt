@@ -34,6 +34,10 @@ const form = reactive({
   purchase_date: props.resource?.purchase_date || '',
   expires_on: props.resource?.expires_on || '',
   renewal_url: props.resource?.renewal_url || '',
+  compute_spec: props.resource?.compute_spec || '',
+  disk_spec: props.resource?.disk_spec || '',
+  server_location: props.resource?.server_location || '',
+  traffic_spec: props.resource?.traffic_spec || '',
   account: props.resource?.account || '',
   password: '',
   clear_password: false,
@@ -141,6 +145,15 @@ async function save() {
         <div class="date-form-field"><label for="accounting-purchase-date">购买日期</label><div class="date-entry"><input id="accounting-purchase-date" :value="form.purchase_date" type="text" inputmode="numeric" maxlength="10" placeholder="YYYY-MM-DD" autocomplete="off" @input="handleDateInput('purchase_date', $event)" /><button type="button" aria-label="选择购买日期" title="选择购买日期" @click="openDatePicker(purchaseDatePicker)"><CalendarDays :size="17" /></button><input ref="purchaseDatePicker" class="native-date-picker" type="date" tabindex="-1" aria-hidden="true" :value="form.purchase_date" @input="applyPickedDate('purchase_date', $event)" /></div></div>
         <div class="date-form-field"><label for="accounting-expiry-date">到期日期</label><div class="date-entry"><input id="accounting-expiry-date" :value="form.expires_on" type="text" inputmode="numeric" maxlength="10" placeholder="YYYY-MM-DD" autocomplete="off" @input="handleDateInput('expires_on', $event)" /><button type="button" aria-label="选择到期日期" title="选择到期日期" @click="openDatePicker(expiryDatePicker)"><CalendarDays :size="17" /></button><input ref="expiryDatePicker" class="native-date-picker" type="date" tabindex="-1" aria-hidden="true" :value="form.expires_on" @input="applyPickedDate('expires_on', $event)" /></div></div>
         <label><span>续费网站</span><input v-model="form.renewal_url" type="url" maxlength="1000" placeholder="https://…" /></label>
+      </div>
+    </section>
+    <section>
+      <header><strong>服务器配置</strong><span>未记录的字段可以留空</span></header>
+      <div class="form-grid">
+        <label><span>计算配置</span><input v-model="form.compute_spec" maxlength="1000" placeholder="例如：1C1G" /></label>
+        <label><span>硬盘</span><input v-model="form.disk_spec" maxlength="1000" placeholder="例如：50G SSD" /></label>
+        <label><span>位置</span><input v-model="form.server_location" maxlength="1000" placeholder="例如：洛杉矶" /></label>
+        <label><span>流量</span><input v-model="form.traffic_spec" maxlength="1000" placeholder="例如：100G/月" /></label>
       </div>
     </section>
     <section>
