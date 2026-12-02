@@ -4,8 +4,9 @@ Updated: 2026-12-02 (Asia/Shanghai)
 
 ## Version and Git
 
-- Current formal application version: v1.3.6.
-- Formal Annotated Tag `release/v1.3.6` points to release Commit `9107bafbaaf613024022d027145cb8abeda3fc27`; previous formal Tag `release/v1.3.5` points to `a00f3b1e16336f85e1ed92c6a7b2f1f0cd1fc026`.
+- Candidate application version: v1.3.7. It becomes formal only after the release Tag, CI Artifact, provenance and deployment gates pass.
+- Planned formal Annotated Tag: `release/v1.3.7`; previous formal Tag `release/v1.3.6` points to release Commit `9107bafbaaf613024022d027145cb8abeda3fc27`.
+- v1.3.7 independent graph-label Tag: `fix/063-v137-graph-label-lines`.
 - v1.3.6 independent currency Tag: `feature/061-v136-fixed-rates-cad`.
 - v1.3.5 independent task Tags: `feature/056-v135-server-config`, `feature/057-v135-resource-overview-links`, `fix/058-v135-resource-grid-alignment` and `feature/059-v135-route-card-rows`.
 - The post-v1.3.4 test-only fixture isolation fix remains tagged `fix/054-v134-e2e-real-data-isolation`.
@@ -56,6 +57,12 @@ The Commit ID changed because first-publication history cleanup replaced product
 GitHub Actions builds/tests Vue and Python dependencies, emits an attested immutable runtime Artifact, and production verifies and installs it offline. Runtime remains Vue static files → Caddy HTTPS → loopback Uvicorn/FastAPI → two SQLite databases. systemd manages the application and daily backup timer. Production does not contain the frontend build chain.
 
 The Artifact contains a hash-locked CPython 3.11 wheelhouse, final `frontend/dist`, backend runtime source, install/health/rollback scripts, Manifest, detached archive digest and Python/frontend CycloneDX SBOMs. Runtime data and Fernet keys are always external.
+
+## v1.3.7 candidate gates
+
+- The graph address/port label fix has an independent atomic Commit and Annotated Tag.
+- Backend 58 PASS, frontend type/build, graph-focused browser regression 12 PASS with two project-conditional skips, and startup lifecycle 14 PASS completed before release preparation.
+- Full release CI, attested Artifact, deployment, database invariance, real desktop Chrome and rollback remain separate gates and must be recorded only after they run.
 
 ## Verified v1.3.6 release gates
 
