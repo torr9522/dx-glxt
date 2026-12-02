@@ -225,7 +225,7 @@ watch(() => props.scope, () => {
     <div v-if="loading" class="state-panel loading-state"><ReceiptText :size="25" /><strong>正在读取记账数据库</strong></div>
     <div v-else-if="!resources.length" class="state-panel panel"><Server :size="27" /><strong>{{ emptyTitle }}</strong><p>{{ submitted ? '换一个资源名称、商家、IP 或备注试试。' : props.scope === 'expired' ? '资源会在到期后的七个完整自然日内继续保留在资源总览。' : '新增第一条真实资源；系统不会创建示例数据。' }}</p><button v-if="!submitted && props.scope === 'overview'" class="button primary" type="button" @click="openEditor()"><Plus :size="15" />新增资源</button></div>
     <template v-else-if="viewMode === 'resources'">
-      <div class="accounting-table-head"><span>资源名称</span><span>商家</span><span>付款周期</span><span>到期状态</span><span>操作</span></div>
+      <div class="accounting-table-head"><span>商家</span><span>资源名称</span><span>付款周期</span><span>到期状态</span><span>操作</span></div>
       <div class="accounting-resource-list"><AccountingResourceRecord v-for="item in resources" :key="item.id" :resource="item" :expanded="expandedId === item.id" :detail="details[item.id]" :revealed-password="revealedPasswords[item.id]" @toggle="toggleResource(item)" @edit="openEditor(item)" @renew="openRenewal(item)" @delete="deleteResource(item)" @reveal="revealPassword(item)" /></div>
     </template>
     <div v-else class="accounting-merchant-groups">
