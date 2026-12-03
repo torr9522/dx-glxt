@@ -88,8 +88,8 @@ test.describe('accounting resource form dates, currency and estimated CNY', () =
     await record.locator('.accounting-resource-summary').click()
     await expect(record.getByText('预估 CNY', { exact: true })).toBeVisible()
     await expect(record.getByText('预估人民币', { exact: true })).toHaveCount(0)
-    await expect(record.getByText('36.90 USD')).toBeVisible()
-    await expect(record.getByText('245.86 CNY')).toBeVisible()
+    await expect(record.locator('.resource-detail-grid').getByText('36.90 USD')).toBeVisible()
+    await expect(record.locator('.resource-detail-grid').getByText('245.86 CNY')).toBeVisible()
     await expect(record.locator('.resource-detail-grid')).toContainText('2026-11-03')
     await expect(record.locator('.resource-detail-grid')).toContainText('2027-12-04')
 
@@ -110,8 +110,8 @@ test.describe('accounting resource form dates, currency and estimated CNY', () =
 
     record = page.locator('.accounting-resource-record').filter({ hasText: updatedName }).first()
     await record.locator('.accounting-resource-summary').click()
-    await expect(record.getByText('36.90 HKD')).toBeVisible()
-    await expect(record.getByText('31.37 CNY')).toBeVisible()
+    await expect(record.locator('.resource-detail-grid').getByText('36.90 HKD')).toBeVisible()
+    await expect(record.locator('.resource-detail-grid').getByText('31.37 CNY')).toBeVisible()
     await expect(record.locator('.resource-detail-grid')).toContainText('2026-12-05')
     await expect(record.locator('.resource-detail-grid')).toContainText('2028-01-06')
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true)
