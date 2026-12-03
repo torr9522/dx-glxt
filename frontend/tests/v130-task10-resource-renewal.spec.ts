@@ -44,7 +44,9 @@ async function createResource(page: Page, name: string, purchase: string, expiry
   if (purchase) await dialog.getByLabel('购买日期', { exact: true }).fill(purchase)
   if (expiry) await dialog.getByLabel('到期日期', { exact: true }).fill(expiry)
   if (merchantName) {
-    await dialog.getByLabel('商家').fill(merchantName)
+    await dialog.getByLabel('商家', { exact: true }).fill(merchantName)
+    const createMerchant = dialog.locator('.merchant-create-option')
+    if (await createMerchant.isVisible()) await createMerchant.click()
     await dialog.getByLabel('获取方式').fill('隔离测试')
     await dialog.getByLabel('IP / 地址').fill('192.0.2.210')
     await dialog.getByLabel('域名').fill('renewal.example.test')

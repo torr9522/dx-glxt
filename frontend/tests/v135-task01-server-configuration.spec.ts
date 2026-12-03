@@ -90,7 +90,8 @@ test.describe('v1.3.5 task 01 optional server configuration', () => {
     await expect(serverSection.getByLabel('位置')).toBeVisible()
     await expect(serverSection.getByLabel('流量')).toBeVisible()
     await dialog.getByLabel('资源名称 *').fill(emptyName)
-    await dialog.getByLabel('商家').fill(merchantName)
+    await dialog.getByLabel('商家', { exact: true }).fill(merchantName)
+    await dialog.locator('.merchant-create-option').click()
     await dialog.getByRole('button', { name: '新增资源' }).click()
     await expect(dialog).toHaveCount(0)
 
@@ -101,7 +102,7 @@ test.describe('v1.3.5 task 01 optional server configuration', () => {
     await page.getByRole('button', { name: '新增资源' }).first().click()
     dialog = page.getByRole('dialog', { name: '新增服务器资源' })
     await dialog.getByLabel('资源名称 *').fill(filledName)
-    await dialog.getByLabel('商家').fill(merchantName)
+    await dialog.getByLabel('商家', { exact: true }).fill(merchantName)
     await dialog.getByLabel('计算配置').fill('1C1G')
     await dialog.getByLabel('硬盘').fill('50G NVMe')
     await dialog.getByLabel('位置').fill('Los Angeles')

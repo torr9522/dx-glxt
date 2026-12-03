@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { computed, reactive, ref } from 'vue'
-import { CalendarDays, Eye, EyeOff } from '@lucide/vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
+import { CalendarDays, Eye, EyeOff, X } from '@lucide/vue'
 import { post, put } from '../api'
 import { billingCycleMonths, shiftCalendarMonths, validBusinessDate, type AccountingDateField } from '../accountingDates'
 import { billingCycles, isBillingCycle } from '../accountingPeriods'
@@ -16,6 +16,13 @@ const lastUserDate = ref<AccountingDateField | null>(null)
 const awaitingFirstPeriodicDate = ref(false)
 const purchaseDatePicker = ref<HTMLInputElement | null>(null)
 const expiryDatePicker = ref<HTMLInputElement | null>(null)
+const merchantCombobox = ref<HTMLElement | null>(null)
+const merchantInput = ref<HTMLInputElement | null>(null)
+const merchantOpen = ref(false)
+const merchantPlacement = ref<'above' | 'below'>('below')
+const activeMerchantIndex = ref(-1)
+const selectedMerchantId = ref(props.resource?.merchant_id || '')
+const confirmedNewMerchant = ref('')
 const initialCurrency = supportedCurrencies.includes(props.resource?.currency as SupportedCurrency)
   ? props.resource?.currency || ''
   : props.resource?.currency ? 'USD' : ''
@@ -57,6 +64,111 @@ const estimatedCny = computed(() => estimateCny(form.purchase_amount, form.curre
 const selectedRate = computed(() => form.currency in fixedCnyRates
   ? fixedCnyRates[form.currency as SupportedCurrency].toFixed(4)
   : '')
+const normalizedMerchantInput = computed(() => normalizeMerchant(form.merchant_name))
+const matchingMerchants = computed(() => {
+  const query = normalizedMerchantInput.value
+  return props.merchants.filter((merchant) => !query || normalizeMerchant(merchant.name).includes(query))
+})
+const exactMerchant = computed(() => props.merchants.find((merchant) => normalizeMerchant(merchant.name) === normalizedMerchantInput.value))
+const canCreateMerchant = computed(() => Boolean(form.merchant_name.trim()) && !exactMerchant.value)
+const merchantOptionCount = computed(() => matchingMerchants.value.length + (canCreateMerchant.value ? 1 : 0))
+const activeMerchantId = computed(() => activeMerchantIndex.value >= 0 ? `accounting-merchant-option-${activeMerchantIndex.value}` : undefined)
+
+function normalizeMerchant(value: string) {
+  return value.trim().toLocaleLowerCase()
+}
+
+function resetActiveMerchant() {
+  const selectedIndex = matchingMerchants.value.findIndex((merchant) => merchant.id === selectedMerchantId.value)
+  activeMerchantIndex.value = selectedIndex >= 0 ? selectedIndex : -1
+}
+
+async function positionMerchantDropdown() {
+  await nextTick()
+  const rect = merchantInput.value?.getBoundingClientRect()
+  if (!rect) return
+  const spaceBelow = window.innerHeight - rect.bottom
+  const spaceAbove = rect.top
+  merchantPlacement.value = spaceBelow < 240 && spaceAbove > spaceBelow ? 'above' : 'below'
+}
+
+function openMerchantDropdown() {
+  merchantOpen.value = true
+  resetActiveMerchant()
+  void positionMerchantDropdown()
+}
+
+function closeMerchantDropdown() {
+  merchantOpen.value = false
+  activeMerchantIndex.value = -1
+}
+
+function chooseMerchant(merchant: AccountingMerchant) {
+  form.merchant_name = merchant.name
+  selectedMerchantId.value = merchant.id
+  confirmedNewMerchant.value = ''
+  closeMerchantDropdown()
+}
+
+function confirmMerchantCreation() {
+  const name = form.merchant_name.trim()
+  if (!name) return
+  const existing = props.merchants.find((merchant) => normalizeMerchant(merchant.name) === normalizeMerchant(name))
+  if (existing) { chooseMerchant(existing); return }
+  form.merchant_name = name
+  selectedMerchantId.value = ''
+  confirmedNewMerchant.value = name
+  closeMerchantDropdown()
+}
+
+function clearMerchant() {
+  form.merchant_name = ''
+  selectedMerchantId.value = ''
+  confirmedNewMerchant.value = ''
+  closeMerchantDropdown()
+  merchantInput.value?.focus()
+}
+
+function handleMerchantInput(event: Event) {
+  form.merchant_name = (event.target as HTMLInputElement).value
+  confirmedNewMerchant.value = ''
+  const exact = props.merchants.find((merchant) => normalizeMerchant(merchant.name) === normalizedMerchantInput.value)
+  selectedMerchantId.value = exact?.id || ''
+  openMerchantDropdown()
+}
+
+function selectActiveMerchant() {
+  const index = activeMerchantIndex.value
+  if (index < 0) return
+  const merchant = matchingMerchants.value[index]
+  if (merchant) chooseMerchant(merchant)
+  else if (canCreateMerchant.value && index === matchingMerchants.value.length) confirmMerchantCreation()
+}
+
+function handleMerchantKeydown(event: KeyboardEvent) {
+  if (event.key === 'Escape') { closeMerchantDropdown(); return }
+  if (event.key === 'Tab') { closeMerchantDropdown(); return }
+  if (!['ArrowDown', 'ArrowUp', 'Enter'].includes(event.key)) return
+  event.preventDefault()
+  if (!merchantOpen.value) { openMerchantDropdown(); return }
+  if (event.key === 'Enter') { selectActiveMerchant(); return }
+  if (!merchantOptionCount.value) return
+  if (activeMerchantIndex.value < 0) {
+    activeMerchantIndex.value = event.key === 'ArrowDown' ? 0 : merchantOptionCount.value - 1
+    return
+  }
+  const offset = event.key === 'ArrowDown' ? 1 : -1
+  activeMerchantIndex.value = (activeMerchantIndex.value + offset + merchantOptionCount.value) % merchantOptionCount.value
+  void nextTick(() => document.getElementById(activeMerchantId.value || '')?.scrollIntoView({ block: 'nearest' }))
+}
+
+function handleOutsidePointer(event: PointerEvent) {
+  if (merchantCombobox.value?.contains(event.target as Node)) return
+  closeMerchantDropdown()
+}
+
+onMounted(() => document.addEventListener('pointerdown', handleOutsidePointer, true))
+onBeforeUnmount(() => document.removeEventListener('pointerdown', handleOutsidePointer, true))
 
 function openDatePicker(picker: HTMLInputElement | null) {
   if (!picker) return
@@ -106,6 +218,15 @@ function applyPickedDate(field: AccountingDateField, event: Event) {
 async function save() {
   error.value = ''
   if (!form.name.trim()) { error.value = '请填写资源名称'; return }
+  const enteredMerchant = form.merchant_name.trim()
+  const existingMerchant = props.merchants.find((merchant) => normalizeMerchant(merchant.name) === normalizeMerchant(enteredMerchant))
+  const selectedMerchant = props.merchants.find((merchant) => merchant.id === selectedMerchantId.value)
+  let merchantId: string | null = null
+  let merchantName = ''
+  if (enteredMerchant && existingMerchant) merchantId = existingMerchant.id
+  else if (enteredMerchant && selectedMerchant && normalizeMerchant(selectedMerchant.name) === normalizeMerchant(enteredMerchant)) merchantId = selectedMerchant.id
+  else if (enteredMerchant && normalizeMerchant(confirmedNewMerchant.value) === normalizeMerchant(enteredMerchant)) merchantName = enteredMerchant
+  else if (enteredMerchant) { error.value = `请选择已有商家，或明确选择新增商家“${enteredMerchant}”`; return }
   if (form.purchase_date && !validBusinessDate(form.purchase_date)) { error.value = '购买日期必须是有效的 YYYY-MM-DD 日期'; return }
   if (form.expires_on && !validBusinessDate(form.expires_on)) { error.value = '到期日期必须是有效的 YYYY-MM-DD 日期'; return }
   if (form.currency && !supportedCurrencies.includes(form.currency as SupportedCurrency)) { error.value = '货币必须从固定选项中选择'; return }
@@ -113,8 +234,8 @@ async function save() {
   const payload = {
     ...form,
     name: form.name.trim(),
-    merchant_id: null,
-    merchant_name: form.merchant_name.trim(),
+    merchant_id: merchantId,
+    merchant_name: merchantName,
     purchase_amount: form.purchase_amount === '' ? null : form.purchase_amount,
     purchase_date: form.purchase_date || null,
     expires_on: form.expires_on || null,
@@ -137,7 +258,7 @@ async function save() {
     <section>
       <header><strong>资源身份</strong><span>一条记录代表一个独立购买资源</span></header>
       <div class="form-grid">
-        <label><span>商家</span><input v-model="form.merchant_name" list="accounting-merchant-suggestions" maxlength="160" placeholder="选择已有商家或直接输入新商家" /></label>
+        <div class="merchant-combobox-field"><label for="accounting-resource-merchant">商家</label><div ref="merchantCombobox" class="merchant-combobox"><div class="merchant-combobox-input"><input id="accounting-resource-merchant" ref="merchantInput" :value="form.merchant_name" role="combobox" aria-autocomplete="list" aria-controls="accounting-merchant-listbox" :aria-expanded="merchantOpen" :aria-activedescendant="merchantOpen ? activeMerchantId : undefined" maxlength="160" autocomplete="off" placeholder="搜索并选择商家" @focus="openMerchantDropdown" @click="openMerchantDropdown" @input="handleMerchantInput" @keydown="handleMerchantKeydown" /><button v-if="form.merchant_name" type="button" tabindex="-1" aria-label="清空商家" title="清空商家" @click="clearMerchant"><X :size="14" /></button></div><div v-if="merchantOpen" id="accounting-merchant-listbox" class="merchant-combobox-list" :class="`opens-${merchantPlacement}`" role="listbox" aria-label="商家选项" @pointerdown.stop><button v-for="(merchant, index) in matchingMerchants" :id="`accounting-merchant-option-${index}`" :key="merchant.id" type="button" tabindex="-1" role="option" :aria-selected="merchant.id === selectedMerchantId" :class="{ active: index === activeMerchantIndex }" @pointerdown.prevent @mouseenter="activeMerchantIndex = index" @click="chooseMerchant(merchant)"><span>{{ merchant.name }}</span><small>已有商家</small></button><button v-if="canCreateMerchant" :id="`accounting-merchant-option-${matchingMerchants.length}`" type="button" tabindex="-1" role="option" aria-selected="false" class="merchant-create-option" :class="{ active: activeMerchantIndex === matchingMerchants.length }" @pointerdown.prevent @mouseenter="activeMerchantIndex = matchingMerchants.length" @click="confirmMerchantCreation"><span>新增商家“{{ form.merchant_name.trim() }}”</span><small>新建商家</small></button><p v-if="!matchingMerchants.length && !canCreateMerchant">没有商家记录</p></div></div><small v-if="confirmedNewMerchant" class="merchant-selection-state">保存时新增商家“{{ confirmedNewMerchant }}”</small></div>
         <label><span>资源名称 *</span><input v-model="form.name" maxlength="180" placeholder="例如：示例资源 A" /></label>
         <label><span>获取方式</span><input v-model="form.acquisition_method" maxlength="160" placeholder="官方购买、论坛收购、租用 Root…" /></label>
         <label><span>IP / 地址</span><input v-model="form.address" maxlength="255" placeholder="可选" /></label>
@@ -180,6 +301,5 @@ async function save() {
     </section>
     <p v-if="error" class="form-error">{{ error }}</p>
     <footer><button class="button secondary" type="button" :disabled="saving" @click="emit('cancel')">取消</button><button class="button primary" type="submit" :disabled="saving">{{ saving ? '正在保存…' : resource ? '保存修改' : '新增资源' }}</button></footer>
-    <datalist id="accounting-merchant-suggestions"><option v-for="merchant in merchants" :key="merchant.id" :value="merchant.name" /></datalist>
   </form>
 </template>

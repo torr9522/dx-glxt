@@ -36,7 +36,7 @@ async function createResource(page: Page, values: { name: string; merchant?: str
   await page.getByRole('button', { name: '新增资源' }).first().click()
   const dialog = page.getByRole('dialog', { name: '新增服务器资源' })
   await dialog.getByLabel('资源名称 *').fill(values.name)
-  if (values.merchant) await dialog.getByLabel('商家').fill(values.merchant)
+  if (values.merchant) await dialog.getByLabel('商家', { exact: true }).fill(values.merchant)
   if (values.address) await dialog.getByLabel('IP / 地址').fill(values.address)
   if (values.expiry) await dialog.getByLabel('到期日期', { exact: true }).fill(values.expiry)
   if (values.account) await dialog.getByLabel('账号').fill(values.account)
@@ -153,7 +153,7 @@ test.describe('v1.2.6 task 03 independent accounting system', () => {
 
     let hk = page.locator('.accounting-resource-record').filter({ hasText: resourceNames.a }).first()
     await hk.locator('.accounting-resource-summary').click()
-    await expect(hk.getByText(`${suffix}@example.test`)).toBeVisible()
+    await expect(hk.locator('.resource-detail-grid').getByText(`${suffix}@example.test`)).toBeVisible()
     await hk.getByRole('button', { name: '查看密码' }).click()
     await expect(hk.getByText('E2E-secret-Resource-126')).toBeVisible()
     await hk.getByRole('button', { name: '隐藏密码' }).click()
