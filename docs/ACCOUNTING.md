@@ -11,7 +11,7 @@ Merchant and acquisition method are separate. For example, a fictional Merchant 
 ## Merchant
 
 - Free-form name, normalized with trim+casefold for uniqueness.
-- Create in Merchant manager or directly from Resource editor.
+- Create in Merchant manager or explicitly from the Resource editor Combobox. Typing, blur, Tab and cancel never create a Merchant; normalized exact matches bind the existing Merchant ID.
 - Rename updates grouped display without moving Resource order.
 - A referenced Merchant cannot be deleted; reassign or unlink Resources first.
 - Resources without Merchant appear in `未指定商家`.
@@ -22,7 +22,7 @@ Required: name.
 
 Optional: Merchant, acquisition method, IP/address, contact, domain, purchase amount, estimated CNY, currency, billing cycle, purchase date, expiry date, renewal URL, compute specification, disk, server location, traffic, account, password and notes. The four server-configuration values are independent free text, are never inferred from the resource name/address, and blank input is stored as NULL. Contact is free-form non-sensitive resource contact information; it is not an email/URL field, login account or notes substitute. Billing cycle uses the fixed values 月付、季付、半年付、年付、一次性、其他. The editor uses a native Select so the current choice can always be replaced directly without first clearing text.
 
-Purchase and expiry dates use `YYYY-MM-DD`. The editor exposes a text field for direct typing plus an adjacent native calendar trigger; frontend and backend both reject impossible dates. Currency is selected from CNY, USD, HKD, JPY, EUR, GBP and SGD. Other values are rejected; schema 3 normalized previously stored nonstandard currencies to USD.
+Purchase and expiry dates use `YYYY-MM-DD`. The editor exposes a text field for direct typing plus an adjacent native calendar trigger; frontend and backend both reject impossible dates. Currency is selected from CNY, USD, HKD, JPY, EUR, GBP, SGD and CAD. In the Resource editor only, the seven non-CNY options include Chinese names while their values remain the currency codes; `CNY` remains exactly `CNY`. Other values are rejected; schema 3 normalized previously stored nonstandard currencies to USD.
 
 ### Billing-cycle date assistance
 
@@ -47,6 +47,10 @@ The accounting navigation has two derived Resource scopes. `资源总览` contai
 Search covers name, Merchant, acquisition method, address, contact, domain, account, renewal URL and notes. Password is deliberately excluded and never returned by contact searches.
 
 The authenticated resource overview shows the resource account below its Merchant and a safe HTTP(S) renewal link below its billing cycle. Bare domains gain `https://`; Telegram usernames gain an explicit `https://t.me/` URL. Unsafe or malformed schemes remain non-clickable. Password plaintext and ciphertext are never included in the list response.
+
+Resource overview and expired Resources share one six-column Grid: Merchant/account, Resource/address, billing cycle/renewal link, original amount/currency plus stored estimated CNY, expiry status/date and actions. Missing amounts remain unrecorded and zero is preserved as a real value. The list never recalculates or persists an estimate, and the existing inline address-copy control remains isolated from row expansion.
+
+The first editor row is Merchant followed by Resource name in DOM, visual and keyboard order. Merchant selection uses a bounded internal listbox aligned to the input, with filtered existing records, internal scrolling and an explicit create option. A confirmed new Merchant is created in the same backend transaction as the Resource; a failed Resource save rolls the transaction back.
 
 ## Due dates
 

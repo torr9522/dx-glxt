@@ -227,6 +227,13 @@
 - `feature/067-v138-merchant-first-column` 与 `feature/068-v138-resource-second-column` 分别调整共享列表第一、第二列；`feature/070-v138-inline-address-copy` 独立增加紧凑的精确地址复制交互。
 - 五项运行变更可分别回滚；线路 schema 仍为 7，记账 schema 仍为 5，关系图和真实业务数据不变。`test/069-v138-resource-empty-label` 与 `test/071-v138-expiry-mobile-navigation` 仅维护测试契约。
 
+## v1.3.9 — 资源金额列与商家录入交互
+
+- `feature/073-v139-resource-amount-grid` 为资源总览和过期资源增加共享金额列；原始金额/币种和已有预估 CNY 直接展示，固定汇率、估值计算和 schema 不变。
+- `feature/075-v139-merchant-first-form` 独立交换编辑器首行字段顺序；`feature/076-v139-currency-option-labels` 只本地化编辑器币种文案，CNY 和真实代码值不变。
+- `feature/077-v139-merchant-combobox` 用有界可搜索 Combobox 替换原生 datalist，显式确认新增商家并优先复用规范化完全匹配记录；键盘、ARIA、内部滚动与事务回滚均有回归覆盖。
+- 四项运行变更可分别回滚；线路 schema 仍为 7，记账 schema 仍为 5。`test/074-v139-resource-amount-compat` 与 `test/078-v139-amount-grid-compat` 仅更新历史测试契约。
+
 ## v1.3.4 — 定时备份资产所有权
 
 - 发布切换会以 root 运行 SQLite Backup API；首次生成的 Fernet recovery key 曾因此归 root 所有，后续 `lineatlas` 用户运行的定时备份无法读取。

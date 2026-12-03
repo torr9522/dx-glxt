@@ -1,11 +1,13 @@
 # Current baseline
 
-Updated: 2026-12-02 (Asia/Shanghai)
+Updated: 2026-12-03 (Asia/Shanghai)
 
 ## Version and Git
 
-- Current application version: v1.3.8.
-- Formal Annotated Tag `release/v1.3.8` points to release Commit `5fd81e7626b92a80c0880d5b6a6824a01cb9fc4e`; previous formal Tag `release/v1.3.7` points to `30a470eb0186b1d389f6c755ff6230769b520696`.
+- Candidate application version: v1.3.9. It becomes formal only after the release Tag, CI Artifact, provenance and deployment gates pass.
+- Planned formal Annotated Tag: `release/v1.3.9`; current formal Tag `release/v1.3.8` points to release Commit `5fd81e7626b92a80c0880d5b6a6824a01cb9fc4e`.
+- v1.3.9 independent task Tags: `feature/073-v139-resource-amount-grid`, `feature/075-v139-merchant-first-form`, `feature/076-v139-currency-option-labels` and `feature/077-v139-merchant-combobox`.
+- v1.3.9 test-maintenance Tags: `test/074-v139-resource-amount-compat` and `test/078-v139-amount-grid-compat`; these change historical tests only, not runtime behavior.
 - v1.3.8 independent task Tags: `fix/065-v138-expiry-status-colors`, `feature/066-v138-expired-resource-view`, `feature/067-v138-merchant-first-column`, `feature/068-v138-resource-second-column` and `feature/070-v138-inline-address-copy`.
 - v1.3.8 test-maintenance Tags: `test/069-v138-resource-empty-label` and `test/071-v138-expiry-mobile-navigation`; these change tests only, not runtime behavior.
 - v1.3.7 independent graph-label Tag: `fix/063-v137-graph-label-lines`.
@@ -20,7 +22,7 @@ Updated: 2026-12-02 (Asia/Shanghai)
 - CI detached-checksum working-directory fix Tag: `fix/049-v131-artifact-checksum-cwd`.
 - Supply-chain policy Tag: `security/050-v131-pinned-ci-provenance`.
 - v1.3.0 independent task Tags: `feature/036`, `fix/037`, `security/038`, `fix/039`, `perf/040`, `qa/041`, `fix/042`, `fix/043`, `feature/044`, `feature/045` and `feature/046` with their full `-v130-*` names in Git.
-- Current formal release: `release/v1.3.8`.
+- Current formal release: `release/v1.3.8`; v1.3.9 is the release candidate.
 - Local branch: `main`.
 - Public repository: `https://github.com/torr9522/dx-glxt`.
 - Visibility / default branch: Public / `main`.
@@ -52,6 +54,8 @@ The Commit ID changed because first-publication history cleanup replaced product
 - Authenticated resource overview account and safe renewal links; passwords and ciphertext remain excluded.
 - Shared Shanghai-business-date expiry badges, a seven-day post-expiry grace period and mutually exclusive overview/expired derived views without database movement or scheduled jobs.
 - Merchant/account first and Resource/address second in the shared resource-row layout, with an inline accessible exact-address copy control.
+- Shared six-column Resource Grid with original amount/currency and stored estimated CNY; overview and expired scopes use the same implementation.
+- Resource editor Merchant-first form order, localized currency labels with unchanged code values, and a bounded searchable Merchant Combobox with explicit creation intent.
 - Shared resource Grid tracks across header/data/actions and responsive vertical mobile cards.
 - Independent route card rows with unchanged fields, ordering and interaction behavior.
 - Global Typography tokens for navigation, tables, forms, dialogs, auxiliary text and graph labels.
@@ -62,6 +66,14 @@ The Commit ID changed because first-publication history cleanup replaced product
 GitHub Actions builds/tests Vue and Python dependencies, emits an attested immutable runtime Artifact, and production verifies and installs it offline. Runtime remains Vue static files → Caddy HTTPS → loopback Uvicorn/FastAPI → two SQLite databases. systemd manages the application and daily backup timer. Production does not contain the frontend build chain.
 
 The Artifact contains a hash-locked CPython 3.11 wheelhouse, final `frontend/dist`, backend runtime source, install/health/rollback scripts, Manifest, detached archive digest and Python/frontend CycloneDX SBOMs. Runtime data and Fernet keys are always external.
+
+## v1.3.9 candidate gates
+
+- Four independent runtime changes have separate atomic Commits and Annotated Tags; two amount-grid test compatibility corrections have separate annotated test Tags.
+- Backend regression: 70 PASS. Frontend TypeScript and production build: PASS. Documented short-timeout startup lifecycle: 14 PASS. Fresh-database modern browser regression: 86 PASS and 10 project-conditional skips, with line/accounting schemas 7/5, integrity `ok`, zero foreign-key violations and zero `E2E_TEST_` residue.
+- Raw broad history sweep: 84 PASS, 11 conditional skips, 6 failures and 13 serially unrun cases before the compatibility correction. It retains the known `v120-line-centric` browser-history assertion; its failed cleanup contaminated a later fixed-count history test. The startup suite requires its documented short-timeout build and six-route DEMO fixture. The stale v1.3.8 five-column assertion was corrected by `test/078-v139-amount-grid-compat`, then passed desktop/mobile and in the fresh modern sweep.
+- Line schema remains 7 and accounting schema remains 5. Runtime exchange rates, Resource/Merchant/Route rows, credentials, Fernet keys and graph topology are outside the change set.
+- GitHub release CI/Artifact, production deployment, rollback/forward and real desktop Chrome remain release gates. Real Android Chrome remains BLOCKED until an authorized device exists.
 
 ## Verified v1.3.8 release gates
 

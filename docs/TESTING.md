@@ -8,7 +8,7 @@
 
 `backend/tests/test_lineatlas.py` covers authentication/CSRF, search, migrations, business routes, split outputs, IPIdentity, JSON compatibility, accounting CRUD, merchant delete protection, due-date boundaries, Fernet storage/reveal, database isolation and backup/restore.
 
-The v1.3.8 formal regression records **70 PASS** and one known third-party Starlette/anyio warning. It includes Shanghai expiry boundaries, the mutually exclusive overview/expired derived scopes, full-table statistics, reclassification after edits and renewals, schema-5 server configuration, authenticated overview fields, URL safety, eight fixed currencies and CAD estimate coverage. The startup lifecycle suite records 14 PASS. The expiry-boundary tests use the same `Asia/Shanghai` business-date source as production so CI runner timezone does not change their meaning. Deployment and real HTTPS remain independently verified release gates rather than inferred results.
+The v1.3.9 candidate backend regression records **70 PASS** and one known third-party Starlette/anyio warning. It includes Shanghai expiry boundaries, the mutually exclusive overview/expired derived scopes, full-table statistics, reclassification after edits and renewals, schema-5 server configuration, authenticated overview fields, URL safety, eight fixed currencies and CAD estimate coverage. The documented short-timeout startup lifecycle suite records 14 PASS. The fresh-database modern browser sweep records 86 PASS and 10 project-conditional skips; the unchanged v1.2.0 browser-history assertion remains an explicitly unrelated historical failure in the raw broad sweep. Deployment and real HTTPS remain independent release gates.
 
 ## Frontend type check and production build
 
@@ -33,6 +33,7 @@ Key suites:
 - `v127-accounting-resource-form`: typed/picked dates, fixed currency selection and automatic estimated CNY.
 - `v127-typography`: full-site visible-font audit and matching desktop/mobile screenshots.
 - `v138-expiry-resource-lifecycle`: shared status text/colors, seven-day grace boundaries, mutually exclusive resource scopes, navigation, shared column order and inline address-copy interaction.
+- `v139-task01` through `v139-task04`: shared amount Grid, editor field order, currency label/value separation and the bounded explicit-create Merchant Combobox.
 - `v130-task01-route-split-cards`: no/single/multiple split-output route cards and editor CRUD.
 - `v130-task02-collapse-state-reset`: creates uniquely named route/resource/merchant fixtures, verifies route/resource/group collapse across reload, navigation and browser history while search/view state remains, and removes only its own records in `finally`. It must pass on an empty database and alongside unrelated pre-existing data, with zero `E2E_TEST_` residue in both databases.
 - `v130-task04-lucide-migration`: visible SVG geometry, critical icon locations and Console/Vue errors after the official package migration.
