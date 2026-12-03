@@ -10,6 +10,13 @@ import AccountingResourceRenewal from './AccountingResourceRenewal.vue'
 import ViewToggle from './ViewToggle.vue'
 
 type ResourceScope = 'overview' | 'expired'
+type ResourceEditEntry = 'detail' | 'row'
+type ResourceEditContext = {
+  resourceId: string
+  wasExpanded: boolean
+  rowTop: number | null
+  entry: ResourceEditEntry
+}
 const props = defineProps<{ scope: ResourceScope }>()
 const router = useRouter()
 const resources = ref<AccountingResource[]>([])
@@ -26,6 +33,7 @@ const loading = ref(true)
 const error = ref('')
 const editorOpen = ref(false)
 const editing = ref<AccountingResource | null>(null)
+const editContext = ref<ResourceEditContext | null>(null)
 const renewalOpen = ref(false)
 const renewing = ref<AccountingResource | null>(null)
 const merchantManagerOpen = ref(false)
@@ -53,8 +61,8 @@ const groups = computed(() => {
   return [...grouped.values()]
 })
 
-async function load(query = submitted.value, scope = props.scope) {
-  loading.value = true
+async function load(query = submitted.value, scope = props.scope, background = false) {
+  if (!background) loading.value = true
   error.value = ''
   try {
     const params = new URLSearchParams({ view: scope })
@@ -70,7 +78,7 @@ async function load(query = submitted.value, scope = props.scope) {
   } catch (reason) {
     error.value = reason instanceof Error ? reason.message : '记账数据读取失败'
   } finally {
-    loading.value = false
+    if (!background) loading.value = false
   }
 }
 
@@ -88,20 +96,110 @@ async function toggleResource(resource: AccountingResource) {
   }
 }
 
-async function openEditor(resource?: AccountingResource) {
+function findResourceRow(resourceId: string) {
+  return [...document.querySelectorAll<HTMLElement>('[data-resource-id]')]
+    .find((element) => element.dataset.resourceId === resourceId) || null
+}
+
+function captureEditContext(resourceId: string, entry: ResourceEditEntry) {
+  const row = findResourceRow(resourceId)
+  editContext.value = {
+    resourceId,
+    wasExpanded: expandedId.value === resourceId,
+    rowTop: row?.getBoundingClientRect().top ?? null,
+    entry,
+  }
+}
+
+function focusAfterEdit(context: ResourceEditContext, row: HTMLElement | null) {
+  const trigger = row?.querySelector<HTMLElement>(`[data-resource-edit="${context.entry}"]`)
+  if (trigger) {
+    trigger.focus({ preventScroll: true })
+    return
+  }
+  const summaries = [...document.querySelectorAll<HTMLElement>('.accounting-resource-summary')]
+  const visible = summaries
+    .map((element) => ({ element, rect: element.getBoundingClientRect() }))
+    .filter(({ rect }) => rect.bottom > 0 && rect.top < window.innerHeight)
+    .sort((left, right) => Math.abs(left.rect.top - (context.rowTop ?? left.rect.top)) - Math.abs(right.rect.top - (context.rowTop ?? right.rect.top)))
+  const fallback = visible[0]?.element || document.querySelector<HTMLElement>('.accounting-search input')
+  fallback?.focus({ preventScroll: true })
+}
+
+async function afterBrowserLayout() {
+  await nextTick()
+  await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()))
+}
+
+async function restoreEditContext(context: ResourceEditContext) {
+  const stillInResult = resources.value.some((resource) => resource.id === context.resourceId)
+  if (stillInResult) {
+    if (context.wasExpanded) expandedId.value = context.resourceId
+    else if (expandedId.value === context.resourceId) expandedId.value = ''
+  } else if (expandedId.value === context.resourceId) {
+    expandedId.value = ''
+  }
+
+  await afterBrowserLayout()
+  const row = findResourceRow(context.resourceId)
+  if (row && context.rowTop !== null) {
+    const offset = row.getBoundingClientRect().top - context.rowTop
+    if (Math.abs(offset) >= 1) window.scrollBy({ top: offset, left: 0, behavior: 'auto' })
+    await afterBrowserLayout()
+  }
+  focusAfterEdit(context, row)
+}
+
+async function openEditor(resource?: AccountingResource, entry: ResourceEditEntry = 'detail') {
   if (resource) {
+    captureEditContext(resource.id, entry)
     try { editing.value = details.value[resource.id] || await api<AccountingResource>(`/api/accounting/resources/${resource.id}`) }
-    catch (reason) { error.value = reason instanceof Error ? reason.message : '资源详情读取失败'; return }
-  } else editing.value = null
+    catch (reason) {
+      error.value = reason instanceof Error ? reason.message : '资源详情读取失败'
+      const context = editContext.value
+      editContext.value = null
+      if (context) await restoreEditContext(context)
+      return
+    }
+  } else {
+    editing.value = null
+    editContext.value = null
+  }
   editorOpen.value = true
 }
 
-async function saved() {
+async function closeEditor() {
+  const context = editContext.value
   editorOpen.value = false
   editing.value = null
-  expandedId.value = ''
-  details.value = {}
-  await load()
+  editContext.value = null
+  if (context) await restoreEditContext(context)
+}
+
+async function saved(savedResource: AccountingResource) {
+  const context = editContext.value
+  editorOpen.value = false
+  editing.value = null
+  editContext.value = null
+
+  if (!context) {
+    details.value = {}
+    await load()
+    return
+  }
+
+  details.value[savedResource.id] = savedResource
+  const resourceIndex = resources.value.findIndex((resource) => resource.id === savedResource.id)
+  if (resourceIndex >= 0) resources.value.splice(resourceIndex, 1, savedResource)
+  await load(submitted.value, props.scope, true)
+  if (context.wasExpanded && resources.value.some((resource) => resource.id === context.resourceId)) {
+    try {
+      details.value[context.resourceId] = await api<AccountingResource>(`/api/accounting/resources/${context.resourceId}`)
+    } catch (reason) {
+      error.value = reason instanceof Error ? reason.message : '资源详情读取失败'
+    }
+  }
+  await restoreEditContext(context)
 }
 
 async function openRenewal(resource: AccountingResource) {
@@ -196,6 +294,7 @@ watch(() => props.scope, () => {
   input.value = ''
   submitted.value = ''
   resetExpandedState()
+  editContext.value = null
   void load('')
 })
 </script>
@@ -232,7 +331,7 @@ watch(() => props.scope, () => {
       <section v-for="group in groups" :key="group.id"><button type="button" :aria-expanded="openGroups.has(group.id)" @click="toggleGroup(group.id)"><Building2 :size="17" /><span><strong>{{ group.name }}</strong><small>{{ group.resources.length }} 条资源</small></span><b>{{ openGroups.has(group.id) ? '收起' : '展开' }}</b></button><div v-if="openGroups.has(group.id)" class="accounting-resource-list"><AccountingResourceRecord v-for="item in group.resources" :key="item.id" :resource="item" :expanded="expandedId === item.id" :detail="details[item.id]" :revealed-password="revealedPasswords[item.id]" @toggle="toggleResource(item)" @edit="openEditor(item)" @renew="openRenewal(item)" @delete="deleteResource(item)" @reveal="revealPassword(item)" /></div></section>
     </div>
 
-    <Teleport to="body"><div v-if="editorOpen" class="modal-backdrop accounting-modal-backdrop" role="presentation" @click.self="editorOpen = false"><section class="accounting-editor-modal" role="dialog" aria-modal="true" :aria-label="editing ? `编辑资源：${editing.name}` : '新增服务器资源'"><header><div><h2>{{ editing ? '编辑服务器资源' : '新增服务器资源' }}</h2><p>只填写当前知道的信息，密码会加密保存。</p></div><button class="icon-button" type="button" aria-label="关闭资源编辑器" @click="editorOpen = false"><X :size="18" /></button></header><div class="accounting-editor-body"><AccountingResourceEditor :key="editing?.id || 'new'" :resource="editing" :merchants="merchants" @saved="saved" @cancel="editorOpen = false" /></div></section></div></Teleport>
+    <Teleport to="body"><div v-if="editorOpen" class="modal-backdrop accounting-modal-backdrop" role="presentation" @click.self="closeEditor"><section class="accounting-editor-modal" role="dialog" aria-modal="true" :aria-label="editing ? `编辑资源：${editing.name}` : '新增服务器资源'"><header><div><h2>{{ editing ? '编辑服务器资源' : '新增服务器资源' }}</h2><p>只填写当前知道的信息，密码会加密保存。</p></div><button class="icon-button" type="button" aria-label="关闭资源编辑器" @click="closeEditor"><X :size="18" /></button></header><div class="accounting-editor-body"><AccountingResourceEditor :key="editing?.id || 'new'" :resource="editing" :merchants="merchants" @saved="saved" @cancel="closeEditor" /></div></section></div></Teleport>
 
     <Teleport to="body"><div v-if="renewalOpen && renewing" class="modal-backdrop accounting-modal-backdrop" role="presentation" @click.self="renewalOpen = false"><section class="accounting-editor-modal accounting-renewal-modal" role="dialog" aria-modal="true" :aria-label="`续期资源：${renewing.name}`"><header><div><h2>续期服务器资源</h2><p>确认后只更新付款周期、购买日期和到期日期。</p></div><button class="icon-button" type="button" aria-label="关闭续期弹窗" @click="renewalOpen = false"><X :size="18" /></button></header><div class="accounting-editor-body"><AccountingResourceRenewal :key="renewing.id" :resource="renewing" @saved="renewed" @cancel="renewalOpen = false" /></div></section></div></Teleport>
 
