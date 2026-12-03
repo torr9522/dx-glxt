@@ -93,7 +93,7 @@ test('uses merchant and login account as the first column in both resource views
     await createFixture(page, { name: expiredName, merchant_name: merchant, account, expires_on: '2000-01-01' })
     await page.reload()
 
-    await expect(page.locator('.accounting-table-head > span')).toHaveText(['商家', '资源名称', '付款周期', '到期状态', '操作'])
+    await expect(page.locator('.accounting-table-head > span')).toHaveText(['商家', '资源名称', '付款周期', '金额', '到期状态', '操作'])
     await expectMerchantFirst(fixtureRow(page, overviewName), merchant, account)
     await page.getByLabel('搜索服务器资源').fill(account)
     await page.getByRole('button', { name: '搜索', exact: true }).click()
@@ -108,7 +108,7 @@ test('uses merchant and login account as the first column in both resource views
     else await page.locator('.sidebar').getByRole('link', { name: '过期资源' }).click()
     await expect(page.getByRole('heading', { name: '过期资源' })).toBeVisible()
     await page.getByRole('button', { name: '按服务器' }).click()
-    await expect(page.locator('.accounting-table-head > span')).toHaveText(['商家', '资源名称', '付款周期', '到期状态', '操作'])
+    await expect(page.locator('.accounting-table-head > span')).toHaveText(['商家', '资源名称', '付款周期', '金额', '到期状态', '操作'])
     await expectMerchantFirst(fixtureRow(page, expiredName), merchant, account)
   } finally {
     await cleanupFixtures(page, prefix)
