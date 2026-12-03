@@ -127,8 +127,8 @@ async function save() {
     <section>
       <header><strong>资源身份</strong><span>一条记录代表一个独立购买资源</span></header>
       <div class="form-grid">
-        <label><span>资源名称 *</span><input v-model="form.name" maxlength="180" placeholder="例如：示例资源 A" /></label>
         <label><span>商家</span><input v-model="form.merchant_name" list="accounting-merchant-suggestions" maxlength="160" placeholder="选择已有商家或直接输入新商家" /></label>
+        <label><span>资源名称 *</span><input v-model="form.name" maxlength="180" placeholder="例如：示例资源 A" /></label>
         <label><span>获取方式</span><input v-model="form.acquisition_method" maxlength="160" placeholder="官方购买、论坛收购、租用 Root…" /></label>
         <label><span>IP / 地址</span><input v-model="form.address" maxlength="255" placeholder="可选" /></label>
         <label><span>联系方式</span><input v-model="form.contact" maxlength="500" placeholder="论坛用户名、Telegram、联系账号…" /></label>
