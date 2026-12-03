@@ -20,6 +20,16 @@ const initialCurrency = supportedCurrencies.includes(props.resource?.currency as
   ? props.resource?.currency || ''
   : props.resource?.currency ? 'USD' : ''
 const initialBillingCycle = isBillingCycle(props.resource?.billing_cycle || '') ? props.resource?.billing_cycle || '' : ''
+const currencyLabels: Record<SupportedCurrency, string> = {
+  CNY: 'CNY',
+  USD: 'USD（美元）',
+  HKD: 'HKD（港币）',
+  JPY: 'JPY（日元）',
+  EUR: 'EUR（欧元）',
+  GBP: 'GBP（英镑）',
+  SGD: 'SGD（新加坡元）',
+  CAD: 'CAD（加拿大元）',
+}
 
 const form = reactive({
   name: props.resource?.name || '',
@@ -139,7 +149,7 @@ async function save() {
       <header><strong>购买与到期</strong><span>未记录的字段可以留空</span></header>
       <div class="form-grid">
         <label><span>购买金额</span><input v-model="form.purchase_amount" type="number" min="0" step="0.01" placeholder="可选" /></label>
-        <label><span>货币</span><select v-model="form.currency"><option value="">未记录</option><option v-for="currency in supportedCurrencies" :key="currency" :value="currency">{{ currency }}</option></select></label>
+        <label><span>货币</span><select v-model="form.currency"><option value="">未记录</option><option v-for="currency in supportedCurrencies" :key="currency" :value="currency">{{ currencyLabels[currency] }}</option></select></label>
         <label class="estimated-cny-field"><span>预估 CNY</span><input :value="estimatedCny" readonly inputmode="decimal" placeholder="输入金额并选择货币后自动计算" /><small v-if="selectedRate">固定汇率：1 {{ form.currency }} = {{ selectedRate }} CNY</small></label>
         <label class="billing-cycle-field"><span>付款周期</span><select v-model="form.billing_cycle" @change="handleBillingCycleChange"><option value="">未记录</option><option v-for="cycle in billingCycles" :key="cycle" :value="cycle">{{ cycle }}</option></select><small>切换周期时按最近修改的日期计算一次，之后仍可自由调整</small></label>
         <div class="date-form-field"><label for="accounting-purchase-date">购买日期</label><div class="date-entry"><input id="accounting-purchase-date" :value="form.purchase_date" type="text" inputmode="numeric" maxlength="10" placeholder="YYYY-MM-DD" autocomplete="off" @input="handleDateInput('purchase_date', $event)" /><button type="button" aria-label="选择购买日期" title="选择购买日期" @click="openDatePicker(purchaseDatePicker)"><CalendarDays :size="17" /></button><input ref="purchaseDatePicker" class="native-date-picker" type="date" tabindex="-1" aria-hidden="true" :value="form.purchase_date" @input="applyPickedDate('purchase_date', $event)" /></div></div>

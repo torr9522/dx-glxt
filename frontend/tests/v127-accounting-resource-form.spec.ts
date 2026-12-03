@@ -51,7 +51,7 @@ test.describe('accounting resource form dates, currency and estimated CNY', () =
     await dialog.getByLabel('资源名称 *').fill(name)
 
     const currency = dialog.getByLabel('货币')
-    await expect(currency.locator('option')).toHaveText(['未记录', 'CNY', 'USD', 'HKD', 'JPY', 'EUR', 'GBP', 'SGD', 'CAD'])
+    await expect(currency.locator('option')).toHaveText(['未记录', 'CNY', 'USD（美元）', 'HKD（港币）', 'JPY（日元）', 'EUR（欧元）', 'GBP（英镑）', 'SGD（新加坡元）', 'CAD（加拿大元）'])
     await currency.selectOption('CAD')
     await dialog.getByLabel('购买金额').fill('10.00')
     await expect(dialog.getByLabel('预估 CNY')).toHaveValue('46.71')
