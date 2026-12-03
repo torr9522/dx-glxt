@@ -86,20 +86,20 @@ async function expectDesktopColumnsAligned(page: Page, prefix: string) {
   const header = page.locator('.accounting-table-head > span')
   const firstRow = fixtureRows(page, prefix).first()
   const cells = firstRow.locator('.accounting-resource-summary > span')
-  await expect(header).toHaveCount(5)
-  await expect(cells).toHaveCount(4)
-  const headerBoxes = await Promise.all(Array.from({ length: 5 }, (_, index) => header.nth(index).boundingBox()))
-  const cellBoxes = await Promise.all(Array.from({ length: 4 }, (_, index) => cells.nth(index).boundingBox()))
+  await expect(header).toHaveCount(6)
+  await expect(cells).toHaveCount(5)
+  const headerBoxes = await Promise.all(Array.from({ length: 6 }, (_, index) => header.nth(index).boundingBox()))
+  const cellBoxes = await Promise.all(Array.from({ length: 5 }, (_, index) => cells.nth(index).boundingBox()))
   const actionBox = await firstRow.locator('.resource-renew-quick').boundingBox()
-  for (let index = 0; index < 4; index += 1) {
+  for (let index = 0; index < 5; index += 1) {
     expect(headerBoxes[index]).not.toBeNull()
     expect(cellBoxes[index]).not.toBeNull()
     expect(Math.abs(headerBoxes[index]!.x - cellBoxes[index]!.x)).toBeLessThanOrEqual(1)
     expect(Math.abs(headerBoxes[index]!.width - cellBoxes[index]!.width)).toBeLessThanOrEqual(1)
   }
   expect(actionBox).not.toBeNull()
-  expect(Math.abs(headerBoxes[4]!.x - actionBox!.x)).toBeLessThanOrEqual(1)
-  expect(Math.abs(headerBoxes[4]!.width - actionBox!.width)).toBeLessThanOrEqual(1)
+  expect(Math.abs(headerBoxes[5]!.x - actionBox!.x)).toBeLessThanOrEqual(1)
+  expect(Math.abs(headerBoxes[5]!.width - actionBox!.width)).toBeLessThanOrEqual(1)
 }
 
 test.describe('v1.3.5 task 03 accounting resource grid alignment', () => {

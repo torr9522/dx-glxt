@@ -16,6 +16,14 @@ const passwordVisible = ref(false)
 const copied = ref('')
 const copyError = ref('')
 const listAddress = computed(() => props.resource.address?.trim() || '')
+const purchaseAmount = computed(() => formatRecordedAmount(props.resource.purchase_amount))
+const estimatedCny = computed(() => formatRecordedAmount(props.resource.estimated_cny))
+const purchaseCurrency = computed(() => props.resource.currency?.trim() || '')
+
+function formatRecordedAmount(value: string | null): string {
+  const normalized = value?.trim() || ''
+  return normalized && Number.isFinite(Number(normalized)) ? normalized : ''
+}
 
 async function copy(value: string, label: string) {
   if (!value) return
@@ -49,6 +57,7 @@ function togglePassword() {
         <span class="resource-merchant-summary"><strong>{{ resource.merchant_name || '未指定商家' }}</strong><small>{{ resource.account || '未记录' }}</small></span>
         <span class="resource-name-summary"><strong>{{ resource.name }}</strong><small class="resource-address-summary"><span>{{ listAddress || '未记录' }}</span><button v-if="listAddress" class="resource-address-copy" type="button" :aria-label="`复制 IP / 地址：${listAddress}`" :title="copied === 'list-address' ? '已复制' : '复制 IP / 地址'" :data-copied="copied === 'list-address'" @click.stop="copy(listAddress, 'list-address')"><Check v-if="copied === 'list-address'" :size="12" /><Copy v-else :size="12" /></button></small></span>
         <span><span>{{ resource.billing_cycle || '未记录' }}</span><small><a v-if="safeRenewalUrl(resource.renewal_url)" :href="safeRenewalUrl(resource.renewal_url)" target="_blank" rel="noopener noreferrer" @click.stop>{{ renewalUrlLabel(resource.renewal_url) }}</a><span v-else>未记录</span></small></span>
+        <span class="resource-amount-summary"><span>{{ purchaseAmount ? `${purchaseAmount}${purchaseCurrency ? ` ${purchaseCurrency}` : ''}` : '未记录' }}</span><small v-if="purchaseAmount && purchaseCurrency && estimatedCny">预估 CNY {{ estimatedCny }}</small></span>
         <AccountingExpiryStatus :status="resource.expiration_status" :expires-on="resource.expires_on" />
       </div><button class="button secondary small resource-renew-quick" type="button" :aria-label="`续期 ${resource.name}`" @click="emit('renew')"><RefreshCw :size="14" />续期</button></div>
     <p v-if="copyError" class="form-error resource-copy-error" role="alert">{{ copyError }}</p>

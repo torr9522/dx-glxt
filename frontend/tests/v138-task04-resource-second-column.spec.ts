@@ -106,7 +106,7 @@ test('uses resource name and original address as the shared second column', asyn
     await page.reload()
 
     const overviewRow = fixtureRow(page, overviewName)
-    await expect(page.locator('.accounting-table-head > span')).toHaveText(['商家', '资源名称', '付款周期', '到期状态', '操作'])
+    await expect(page.locator('.accounting-table-head > span')).toHaveText(['商家', '资源名称', '付款周期', '金额', '到期状态', '操作'])
     await expectResourceSecond(overviewRow, overviewName, address)
     await expectResourceSecond(fixtureRow(page, noAddressName), noAddressName, '未记录')
 
