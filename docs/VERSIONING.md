@@ -2,9 +2,9 @@
 
 ## Current line
 
-- 应用候选版本：v1.3.9。
-- 计划正式 Tag：`release/v1.3.9`；远端 CI、Artifact 与真实服务器发布门禁通过前不得创建 GitHub Release。
-- 当前正式版本：v1.3.8 / `release/v1.3.8`，指向 Release Commit `5fd81e7626b92a80c0880d5b6a6824a01cb9fc4e`。
+- 当前正式版本：v1.3.9 / `release/v1.3.9`。
+- 正式 Release Commit：`1d728c66da675d5d6d584473db11c0c4410a128b`。
+- v1.3.9 的 Release Tag CI、Artifact provenance、SHA256、Manifest、双 SBOM、binary-only wheelhouse、正式部署、真实桌面 Chrome 和 v1.3.9 → v1.3.8 → v1.3.9 回滚/前滚均已通过。
 - 线路 schema：7；记账 schema：5。
 
 ## Commits
