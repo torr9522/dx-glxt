@@ -240,6 +240,13 @@
 - `feature/081-v1310-row-quick-edit` 在共享资源行中把“编辑”放在“续期”左侧，复用原编辑器和 API，并阻止行展开与续期事件冒泡；详情区原有编辑、续期和删除保持不变。
 - `test/082-v1310-edit-context-compat` 仅让三个历史规格识别保存后已经保持展开的状态，不修改运行行为。线路 schema 仍为 7，记账 schema 仍为 5，真实业务数据不变。
 
+## v1.3.11 — 历史导航语义与测试分层收敛
+
+- `fix/086-v1311-route-history-context` 修复 KeepAlive 线路页在停用期间响应 `/manage` query 并清空缓存状态的问题；浏览器 Back 恢复搜索、视图、状态筛选和可达滚动位置，临时展开状态仍按当前语义重置。
+- `test/084-v1310-legacy-isolation` 为 v120 增加唯一 Fixture 和失败安全 teardown；`test/085-v1310-v122-dedicated-runner` 自动准备六线路 DEMO 双库、专用短超时构建和完整性门禁。
+- `test/087-v1310-search-result-order` 移除与固定添加顺序冲突的位置断言；`test/088-v1310-dual-create-cleanup` 补齐双模式 Route/Person 的 `afterEach` 清理。四项测试维护不改变运行行为。
+- 普通构建最终历史/现代矩阵 98 PASS、26 条件 SKIP、0 FAIL、0 NOT_RUN；v122 专用构建 14 PASS。线路 schema 7、记账 schema 5 和业务数据不变。
+
 ## v1.3.4 — 定时备份资产所有权
 
 - 发布切换会以 root 运行 SQLite Backup API；首次生成的 Fernet recovery key 曾因此归 root 所有，后续 `lineatlas` 用户运行的定时备份无法读取。

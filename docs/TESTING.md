@@ -8,7 +8,7 @@
 
 `backend/tests/test_lineatlas.py` covers authentication/CSRF, search, migrations, business routes, split outputs, IPIdentity, JSON compatibility, accounting CRUD, merchant delete protection, due-date boundaries, Fernet storage/reveal, database isolation and backup/restore.
 
-The v1.3.10 backend regression records **70 PASS** and one known third-party Starlette/anyio warning. It includes Shanghai expiry boundaries, the mutually exclusive overview/expired derived scopes, full-table statistics, reclassification after edits and renewals, schema-5 server configuration, authenticated overview fields, URL safety, eight fixed currencies and CAD estimate coverage. The documented short-timeout startup lifecycle suite records 14 PASS. The fresh-database modern browser sweep records 96 PASS and 10 project-conditional skips; the unchanged v1.2.0 browser-history assertion remains an explicitly unrelated historical failure in the raw broad sweep.
+The v1.3.11 backend regression records **70 PASS** and one known third-party Starlette/anyio warning. It includes Shanghai expiry boundaries, the mutually exclusive overview/expired derived scopes, full-table statistics, reclassification after edits and renewals, schema-5 server configuration, authenticated overview fields, URL safety, eight fixed currencies and CAD estimate coverage. The dedicated short-timeout startup lifecycle suite records 14 PASS. The final normal-build historical/modern matrix records 98 PASS, 26 explicit conditional skips, zero failures and zero unrun tests.
 
 Candidate and production acceptance used real headed Google Chrome 158 at 1920×1080, 1440×900 and 1366×768. UI-only fixtures verified bottom-row detail editing, collapsed quick editing, cancellation, overview/expired scopes, Merchant grouping, search, row-anchor and focus restoration, action-column geometry and full UI cleanup. It used locator clicks, keyboard input and mouse-wheel scrolling without `page.evaluate()`, direct API mutation or direct database writes. The final production run had zero Console errors, failed requests and `E2E_` residue. Four preceding production-driver attempts failed on explicit cleanup/navigation synchronization and remain recorded as FAIL; safe cleanup and baseline audits passed before each rerun.
 
@@ -23,6 +23,15 @@ This runs `vue-tsc -b && vite build`. The v1.3.0 baseline entry is 132.17 kB raw
 ## Browser tests
 
 Playwright configuration is `frontend/playwright.config.ts`. Specs are split by historical feature so a change can run the smallest relevant set before full regression.
+
+Test layers are explicit:
+
+- Current core and normal-build historical compatibility: run `npx playwright test tests/dx-glxt-e2e.spec.ts tests/v*.spec.ts` from `frontend` against a fresh dual database. Desktop/mobile mutual exclusions and v122's build marker are conditional SKIP; any other SKIP or any NOT_RUN is an error unless the process itself failed.
+- v122 startup lifecycle: run `scripts/run-v122-browser-regression.sh`. It owns a temporary dual database, loads exactly six DEMO Routes, builds static assets with `VITE_API_TIMEOUT_MS=500` and `VITE_API_RETRY_DELAY_MS=0`, validates the build marker, and gates integrity/FK/residue on teardown.
+- Headed desktop acceptance: use installed Google Chrome with visible locator clicks, keyboard input, pointer/wheel scrolling and browser controls. It is not replaced by headless Playwright or API mutation.
+- Real Android acceptance: external and conditional on an authorized physical/cloud device. Missing authorization is BLOCKED, never PASS or a desktop-emulation substitute.
+
+PASS means the assertion executed successfully; FAIL means an executed assertion or setup/teardown failed; conditional SKIP means the test declared and reported an unmet project/build/device condition; NOT_RUN means execution never reached that test and must be zero outside a process-level fatal failure.
 
 Key suites:
 

@@ -2,8 +2,9 @@
 
 ## Current line
 
-- 当前正式版本：v1.3.10 / `release/v1.3.10`，Release Commit `2a0e915a382e4c8599c342269c3b3ab85b81e69a`。
-- 上一正式 Release Commit：`1d728c66da675d5d6d584473db11c0c4410a128b`（v1.3.9）。
+- 当前候选版本：v1.3.11 / `release/v1.3.11`；Release Commit 由本次正式 Annotated Tag 固定。
+- 当前生产版本：v1.3.10 / `release/v1.3.10`，Release Commit `2a0e915a382e4c8599c342269c3b3ab85b81e69a`。
+- v1.3.11 运行修复由 `fix/086-v1311-route-history-context` 标记；`test/084-v1310-legacy-isolation`、`test/085-v1310-v122-dedicated-runner`、`test/087-v1310-search-result-order` 与 `test/088-v1310-dual-create-cleanup` 只维护测试基础设施。
 - v1.3.10 的两个运行改动分别由 `fix/080-v1310-edit-context` 与 `feature/081-v1310-row-quick-edit` 标记；`test/082-v1310-edit-context-compat` 只维护测试。
 - 线路 schema：7；记账 schema：5。
 

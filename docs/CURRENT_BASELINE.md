@@ -4,8 +4,10 @@ Updated: 2026-12-04 (Asia/Shanghai)
 
 ## Version and Git
 
-- Current production release: v1.3.10.
-- Formal Annotated Tag: `release/v1.3.10`; immutable Release Commit `2a0e915a382e4c8599c342269c3b3ab85b81e69a`.
+- Current release candidate: v1.3.11; formal Annotated Tag `release/v1.3.11` resolves its immutable Release Commit after this commit is created.
+- Current production release remains v1.3.10 / `release/v1.3.10`, Release Commit `2a0e915a382e4c8599c342269c3b3ab85b81e69a`, until the attested v1.3.11 Artifact passes deployment gates.
+- v1.3.11 runtime fix Tag: `fix/086-v1311-route-history-context`.
+- v1.3.11 test-maintenance Tags: `test/084-v1310-legacy-isolation`, `test/085-v1310-v122-dedicated-runner`, `test/087-v1310-search-result-order` and `test/088-v1310-dual-create-cleanup`; they do not change runtime behavior.
 - v1.3.10 independent task Tags: `fix/080-v1310-edit-context` and `feature/081-v1310-row-quick-edit`.
 - v1.3.10 test-maintenance Tag: `test/082-v1310-edit-context-compat`; it changes historical tests only, not runtime behavior.
 - v1.3.9 independent task Tags: `feature/073-v139-resource-amount-grid`, `feature/075-v139-merchant-first-form`, `feature/076-v139-currency-option-labels` and `feature/077-v139-merchant-combobox`.
@@ -62,6 +64,7 @@ The Commit ID changed because first-publication history cleanup replaced product
 - Shared resource Grid tracks across header/data/actions and responsive vertical mobile cards.
 - Independent route card rows with unchanged fields, ordering and interaction behavior.
 - Global Typography tokens for navigation, tables, forms, dialogs, auxiliary text and graph labels.
+- Browser Back from another route restores Route search, route/person view, local status filter and reachable scroll context while resetting temporary expansion state.
 - Separate database migrations and backup/restore.
 
 ## Runtime architecture
@@ -69,6 +72,14 @@ The Commit ID changed because first-publication history cleanup replaced product
 GitHub Actions builds/tests Vue and Python dependencies, emits an attested immutable runtime Artifact, and production verifies and installs it offline. Runtime remains Vue static files → Caddy HTTPS → loopback Uvicorn/FastAPI → two SQLite databases. systemd manages the application and daily backup timer. Production does not contain the frontend build chain.
 
 The Artifact contains a hash-locked CPython 3.11 wheelhouse, final `frontend/dist`, backend runtime source, install/health/rollback scripts, Manifest, detached archive digest and Python/frontend CycloneDX SBOMs. Runtime data and Fernet keys are always external.
+
+## Verified v1.3.11 candidate gates
+
+- Original broad-history evidence: 96 PASS, 4 FAIL, 11 conditional SKIP and 13 NOT_RUN. The four direct failures were v120 history context, two cascade fixed-count failures caused by its leaked fixtures, and desktop/mobile v122 startup tests running against a normal build; the 13 NOT_RUN were serial cascade, not hidden product results.
+- Final normal-build matrix on a fresh dual database: 98 PASS, 26 explicit project/build-conditional SKIP, 0 FAIL and 0 NOT_RUN. The dedicated v122 runner independently records 14 PASS with an automated six-Route DEMO fixture, 500ms/0ms build marker, residue 0, integrity `ok` and FK 0.
+- Backend regression: 70 PASS with one known third-party warning. Production frontend type check/build: PASS. The v120 focused regression records 4 PASS and two project-conditional skips.
+- Headed Google Chrome 158 used visible locator input/clicks, mouse-wheel scrolling and a real toolbar Back click. Search, person view, local status filter and reachable row context restored; temporary expansion reset; Console errors and failed requests were zero.
+- Line/accounting schemas remain 7/5. The change does not modify Routes, Resources, Merchants, topology, credentials, amounts, dates, Fernet ciphertext or production data. Real Android Chrome remains blocked without an authorized device.
 
 ## Verified v1.3.10 release gates
 
