@@ -109,7 +109,9 @@ test.describe('accounting resource form dates, currency and estimated CNY', () =
     await expect(dialog).toHaveCount(0)
 
     record = page.locator('.accounting-resource-record').filter({ hasText: updatedName }).first()
-    await record.locator('.accounting-resource-summary').click()
+    if (!(await record.getAttribute('class'))?.includes('expanded')) {
+      await record.locator('.accounting-resource-summary').click()
+    }
     await expect(record.locator('.resource-detail-grid').getByText('36.90 HKD')).toBeVisible()
     await expect(record.locator('.resource-detail-grid').getByText('31.37 CNY')).toBeVisible()
     await expect(record.locator('.resource-detail-grid')).toContainText('2026-12-05')

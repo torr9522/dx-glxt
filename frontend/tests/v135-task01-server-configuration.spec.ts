@@ -126,7 +126,9 @@ test.describe('v1.3.5 task 01 optional server configuration', () => {
     await expect(dialog).toHaveCount(0)
 
     record = page.locator('.accounting-resource-record').filter({ hasText: filledName }).first()
-    await record.locator('.accounting-resource-summary').click()
+    if (!(await record.getAttribute('class'))?.includes('expanded')) {
+      await record.locator('.accounting-resource-summary').click()
+    }
     const details = record.locator('.resource-detail-grid')
     await expect(details).toContainText('2C4G')
     await expect(details).toContainText('1TB')

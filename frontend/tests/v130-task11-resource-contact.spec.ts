@@ -115,7 +115,9 @@ test.describe('v1.3.0 task 11 accounting resource contact', () => {
     await modal.getByRole('button', { name: '保存修改' }).click()
 
     row = page.locator('.accounting-resource-record').filter({ hasText: name }).first()
-    await row.locator('.accounting-resource-summary').click()
+    if (!(await row.getAttribute('class'))?.includes('expanded')) {
+      await row.locator('.accounting-resource-summary').click()
+    }
     const contactDetail = row.locator('.resource-detail-grid dt', { hasText: /^联系方式$/ }).locator('..')
     await expect(contactDetail).toContainText('未记录')
     await search.fill(`contact-${suffix}-updated`)
