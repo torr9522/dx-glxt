@@ -43,7 +43,10 @@ test.describe.serial('DX-GLXT real UI regression', () => {
     for (const query of ['18080', '示例交换点 B', '示例用户甲', '示例出口 A', '180', '不存在的关键词', '18080']) {
       await search(page, query)
       if (query === '示例用户甲') {
-        await expect(page.locator('.business-route-record')).toContainText(['示例交换点 A', '示例交换点 B'])
+        const results = page.locator('.business-route-record')
+        await expect(results).toHaveCount(2)
+        await expect(results.filter({ hasText: '示例交换点 A' })).toHaveCount(1)
+        await expect(results.filter({ hasText: '示例交换点 B' })).toHaveCount(1)
       }
     }
     await expect.poll(() => new URL(page.url()).searchParams.get('q')).toBe('18080')
