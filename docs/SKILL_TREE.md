@@ -150,7 +150,7 @@
 - FastAPI/Uvicorn：`backend/app/main.py`、`deploy/lineatlas.service`。
 - Vue/Vite：`frontend/`；构建产物不入 Git。
 - Caddy：`deploy/Caddyfile` 是脱敏模板。
-- systemd timer：`deploy/lineatlas-backup.*`。
+- 手动双库备份：`deploy/sqlite_backup.py`；默认部署不启用 timer 或 cron。
 - 健康检查：`GET /api/health`。
 - 安装/部署/升级/回滚：分别阅读 `INSTALLATION`、`DEPLOYMENT`、`UPGRADE`、`ROLLBACK`。
 - 维护注意：生产操作先检查存储、D 状态进程、I/O pressure，再进行备份和发布；异常时停止而不是重启整机。

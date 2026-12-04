@@ -21,7 +21,5 @@ install -d -o lineatlas -g lineatlas -m 0700 /var/lib/lineatlas
 install -d -o lineatlas -g lineatlas -m 0700 /var/lib/lineatlas/backups
 install -d -o root -g root -m 0755 /opt/lineatlas /opt/lineatlas/releases
 install -o root -g root -m 0644 "$artifact_root/config/lineatlas.service" /etc/systemd/system/lineatlas.service
-install -o root -g root -m 0644 "$artifact_root/config/lineatlas-backup.service" /etc/systemd/system/lineatlas-backup.service
-install -o root -g root -m 0644 "$artifact_root/config/lineatlas-backup.timer" /etc/systemd/system/lineatlas-backup.timer
 systemctl daemon-reload
-systemctl enable lineatlas.service lineatlas-backup.timer
+systemctl enable lineatlas.service

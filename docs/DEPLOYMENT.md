@@ -87,5 +87,7 @@ weaken fsync, or force a reboot merely to continue deployment.
 ## Service model
 
 The dedicated service user can write only `/var/lib/lineatlas`. Uvicorn uses
-one worker and listens on loopback. Caddy terminates TLS. The daily systemd
-timer uses SQLite Backup API for each database independently.
+one worker and listens on loopback. Caddy terminates TLS. DX-GLXT installs no
+scheduled backup timer by default. Operators invoke the UI/API or bundled
+manual tool when a consistent dual-database backup is required, and preserve
+the matching Fernet recovery key with that backup set.

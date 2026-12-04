@@ -26,7 +26,7 @@ DX-GLXT 是一个私人线路与服务器资源管理系统。线路系统用于
 - 前端：Vue 3、TypeScript、Vite、Vue Router、Cytoscape.js、Playwright。
 - 后端：FastAPI、SQLAlchemy 2、Pydantic 2、SQLite、cryptography/Fernet。
 - 认证：Argon2id 密码哈希、不透明服务端会话、HttpOnly Cookie、CSRF Token。
-- 运行：Caddy、systemd、SQLite Backup API、定时备份。
+- 运行：Caddy、systemd、SQLite Backup API、按需手动备份。
 
 ## 架构边界
 

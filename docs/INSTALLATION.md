@@ -66,16 +66,24 @@ pip --no-index --find-links wheelhouse --require-hashes --only-binary=:all:
 It never contacts PyPI and never compiles a source distribution. Do not create
 a venv elsewhere and move it; console-script shebangs contain absolute paths.
 
-## Proxy and backups
+## Proxy and manual backups
 
 Add only the dedicated site block based on `deploy/Caddyfile` to the host's
-private Caddy configuration. Do not replace unrelated sites. Enable the timer
-after the first verified application start and execute one isolated restore
-drill before relying on it:
+private Caddy configuration. Do not replace unrelated sites. DX-GLXT does not
+install or enable a scheduled backup timer by default. After the first verified
+application start, run the bundled backup tool on demand and complete one
+isolated restore drill:
 
 ```bash
-sudo systemctl enable --now lineatlas-backup.timer
+sudo bash -c 'set -a; . /etc/lineatlas.env; set +a; \
+  exec /opt/lineatlas/venv/bin/python /opt/lineatlas/current/install/sqlite_backup.py'
 ```
+
+The maintenance shell loads the protected environment without printing it.
+Every manual backup must preserve both database snapshots and the matching
+Fernet recovery key. Create a final maintenance-window backup before migration
+or restore. Do not add cron or a systemd timer unless a future operator
+explicitly adopts and documents a different policy.
 
 ## Final checks
 
@@ -84,5 +92,7 @@ sudo systemctl enable --now lineatlas-backup.timer
 - Line schema is 7; accounting schema is 5.
 - Both integrity checks are `ok`; both foreign-key checks return zero rows.
 - Historical encrypted passwords decrypt with the restored Fernet key.
+- `lineatlas-backup.timer` is neither enabled nor active, and there is no next
+  scheduled DX-GLXT backup run.
 - No Node/npm/build tools exist because of this installation.
 - No sustained D-state, abnormal I/O PSI, EXT4 error or restart loop appears.

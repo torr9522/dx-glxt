@@ -12,7 +12,7 @@ flowchart LR
     L --> LD[(lineatlas.db\nschema 7)]
     R --> AD[(accounting.db\nschema 5)]
     R --> K[Fernet key file]
-    T[systemd backup timer] --> SB[SQLite Backup API]
+    O[Operator or authenticated UI] --> SB[SQLite Backup API]
     SB --> LD
     SB --> AD
     SB --> K
@@ -139,7 +139,7 @@ sequenceDiagram
 
 ## Backup and restore
 
-线路页面支持 `lineatlas.v1` JSON 导出/导入和线路快照。记账页面使用独立 SQLite 在线备份；恢复前先创建同库回滚备份。定时脚本分别对两个数据库调用 `sqlite3.Connection.backup`，随后检查 `integrity_check` 与 `foreign_key_check`。Fernet 活动密钥与恢复副本必须一致。
+线路页面支持 `lineatlas.v1` JSON 导出/导入和线路快照。记账页面使用独立 SQLite 在线备份；恢复前先创建同库回滚备份。按需运行的手动脚本分别对两个数据库调用 `sqlite3.Connection.backup`，随后检查 `integrity_check` 与 `foreign_key_check`。Fernet 活动密钥与恢复副本必须一致。默认部署不安装或启用定时备份。
 
 恢复流程禁止跨库：线路备份不能写到记账库，记账备份不能写到线路库。记账库恢复还必须恢复与密文匹配的密钥。
 
@@ -147,7 +147,7 @@ sequenceDiagram
 
 - `deploy/lineatlas.service`：受限 systemd 服务用户、只读系统目录、仅数据目录可写。
 - `deploy/Caddyfile`：TLS 入口、安全 Header 和本机反向代理示例。
-- `deploy/lineatlas-backup.timer`：每日触发双数据库在线备份。
+- `deploy/sqlite_backup.py`：由操作员按需触发双数据库在线备份；默认无 timer 或 cron。
 - `/api/health`：进程与版本健康检查。
 
 部署、升级和回滚详见对应文档；公开模板不代表任何真实生产地址。

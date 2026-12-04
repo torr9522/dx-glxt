@@ -50,8 +50,6 @@ cp -a "$repo_root/backend/requirements-runtime.lock" "$stage/"
 cp -a "$repo_root/deploy/artifact/." "$stage/install/"
 cp -a "$repo_root/deploy/sqlite_backup.py" "$stage/install/"
 cp -a "$repo_root/deploy/lineatlas.service" \
-  "$repo_root/deploy/lineatlas-backup.service" \
-  "$repo_root/deploy/lineatlas-backup.timer" \
   "$repo_root/deploy/lineatlas.env.example" "$stage/config/"
 cp -a "$repo_root/build/SBOM-python.cdx.json" \
   "$repo_root/build/SBOM-frontend.cdx.json" "$stage/"

@@ -31,12 +31,21 @@ Expected results are `ok` and zero rows. Backup files receive mode 0600.
 
 Restore validates the basename/prefix/suffix, creates a `before-restore` accounting backup, disposes the accounting Engine and writes only accounting.db.
 
-## Scheduled backup
+## Manual operational backup
 
-`deploy/lineatlas-backup.timer` invokes `deploy/sqlite_backup.py`. The script requires both databases and the key, backs up both independently, validates both, creates/verifies key recovery and removes database backups older than 30 days. Retention must be reviewed against local policy.
-When the release switch invokes this script as root, generated backups and the
-recovery key are explicitly assigned the same owner/group as their source
-database or active key so the unprivileged scheduled service can read them.
+DX-GLXT does not install, enable or run a scheduled backup timer by default.
+Backups are operator-initiated through the UI/API or the bundled
+`deploy/sqlite_backup.py` tool. The script requires both databases and the key,
+backs up both independently, validates both, creates/verifies the key recovery
+copy and removes database backups older than 30 days when it is invoked.
+Retention must be reviewed before each operational use.
+
+When an operator or release switch invokes the script as root, generated
+backups and the recovery key are explicitly assigned the same owner/group as
+their source database or active key. Every migration or restore window must
+preserve the two database snapshots and their matching Fernet recovery key as
+one recorded recovery set. No cron job, automatic upload, daily, weekly or
+monthly backup is part of the default deployment.
 
 ## Restore drill
 

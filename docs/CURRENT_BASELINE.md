@@ -18,7 +18,7 @@ Updated: 2026-12-04 (Asia/Shanghai)
 - v1.3.6 independent currency Tag: `feature/061-v136-fixed-rates-cad`.
 - v1.3.5 independent task Tags: `feature/056-v135-server-config`, `feature/057-v135-resource-overview-links`, `fix/058-v135-resource-grid-alignment` and `feature/059-v135-route-card-rows`.
 - The post-v1.3.4 test-only fixture isolation fix remains tagged `fix/054-v134-e2e-real-data-isolation`.
-- v1.3.4 preserves runtime-service ownership for release-switch database backups and the Fernet recovery key, so the unprivileged scheduled backup remains operational.
+- v1.3.4 historically fixed ownership for root-invoked database backups and the Fernet recovery key; that ownership guarantee remains relevant to manual backups even though current default deployment no longer schedules them.
 - v1.3.3 removes stale SQLite WAL/SHM sidecars after stopping the application and before restoring verified database backups, preventing old WAL pages from replacing restored data.
 - v1.3.2 fixes isolate the Task 02 E2E fixture from business data and replace deployment Gate v1 with the duration/progress-aware Gate v2 policy.
 - CI Artifact architecture feature Tag: `feature/047-v131-ci-artifact-deployment`.
@@ -71,7 +71,7 @@ The Commit ID changed because first-publication history cleanup replaced product
 
 ## Runtime architecture
 
-GitHub Actions builds/tests Vue and Python dependencies, emits an attested immutable runtime Artifact, and production verifies and installs it offline. Runtime remains Vue static files → Caddy HTTPS → loopback Uvicorn/FastAPI → two SQLite databases. systemd manages the application and daily backup timer. Production does not contain the frontend build chain.
+GitHub Actions builds/tests Vue and Python dependencies, emits an attested immutable runtime Artifact, and production verifies and installs it offline. Runtime remains Vue static files → Caddy HTTPS → loopback Uvicorn/FastAPI → two SQLite databases. systemd manages the application; backup is operator-initiated through the UI/API or bundled manual tool, with no default timer. Production does not contain the frontend build chain.
 
 The Artifact contains a hash-locked CPython 3.11 wheelhouse, final `frontend/dist`, backend runtime source, install/health/rollback scripts, Manifest, detached archive digest and Python/frontend CycloneDX SBOMs. Runtime data and Fernet keys are always external.
 

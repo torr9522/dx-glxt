@@ -43,9 +43,10 @@ the standard rollback, even though the added nullable column may be tolerated.
 
 Verify localhost and HTTPS health, line schema 7, accounting schema 5, both
 integrity/FK checks, login, line/search/graph/IP features, accounting CRUD,
-renewal/contact/reminders and password reveal. Confirm the backup timer and an
-isolated dual-database/key restore drill. Report desktop Chrome and Android
-Chrome separately; emulation is not a real-device PASS.
+renewal/contact/reminders and password reveal. Confirm that no DX-GLXT backup
+timer is enabled or active, create an on-demand dual-database/key backup and
+complete an isolated restore drill. Report desktop Chrome and Android Chrome
+separately; emulation is not a real-device PASS.
 
 Do not retry through migration, storage or integrity failures. Preserve the
 evidence and use the exact previous artifact plus its matching database/key
