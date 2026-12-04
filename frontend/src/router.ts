@@ -17,9 +17,12 @@ export const router = createRouter({
     { path: '/backup', name: 'backup', component: BackupView },
     { path: '/:pathMatch(.*)*', redirect: { name: 'routes' } },
   ],
-  scrollBehavior(to, _from, savedPosition) {
+  async scrollBehavior(to, _from, savedPosition) {
+    if (to.name === 'routes') {
+      await new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())))
+      return { left: 0, top: Number(sessionStorage.getItem('dx-glxt:routes-scroll') || 0) }
+    }
     if (savedPosition) return savedPosition
-    if (to.name === 'routes') return { left: 0, top: Number(sessionStorage.getItem('dx-glxt:routes-scroll') || 0) }
     return { left: 0, top: 0 }
   },
 })

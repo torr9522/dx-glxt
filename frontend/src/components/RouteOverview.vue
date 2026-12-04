@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, defineAsyncComponent, nextTick, onActivated, onDeactivated, onMounted, onUnmounted, ref, watch } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
+import { onBeforeRouteLeave, useRoute, useRouter } from 'vue-router'
 import { AlertCircle, FileText, ListFilter, LoaderCircle, Network, Plus, RotateCcw, Search, UserRound, Waypoints, X } from '@lucide/vue'
 import { api, isCancelledRequest, remove } from '../api'
 import { parseBusinessRoutes, parseBusinessRouteSearchResult } from '../contracts'
@@ -36,6 +36,7 @@ const graphRoute = ref<BusinessRoute | null>(null)
 let editorTrigger: HTMLElement | null = null
 let routesController: AbortController | null = null
 let searchController: AbortController | null = null
+let routePageActive = true
 
 const expandedId = ref('')
 const sourceRoutes = computed(() => submitted.value
@@ -153,11 +154,38 @@ async function deleteRoute(route: BusinessRoute) {
   } catch (caught) { loadError.value = caught instanceof Error ? caught.message : '删除失败' }
 }
 
-function saveScroll() { sessionStorage.setItem('dx-glxt:routes-scroll', String(window.scrollY)) }
-function restoreScroll() { requestAnimationFrame(() => window.scrollTo(0, Number(sessionStorage.getItem('dx-glxt:routes-scroll') || 0))) }
+function saveScroll() {
+  if (routePageActive) sessionStorage.setItem('dx-glxt:routes-scroll', String(window.scrollY))
+}
+function restoreScroll() {
+  const target = Number(sessionStorage.getItem('dx-glxt:routes-scroll') || 0)
+  let framesRemaining = 10
+  const restore = () => {
+    if (!routePageActive) return
+    const maxScroll = Math.max(0, document.documentElement.scrollHeight - window.innerHeight)
+    if (target <= maxScroll || framesRemaining-- <= 0) {
+      window.scrollTo(0, Math.min(target, maxScroll))
+      return
+    }
+    requestAnimationFrame(restore)
+  }
+  requestAnimationFrame(restore)
+}
 
-watch(() => currentRoute.query.q, (value) => { void search(typeof value === 'string' ? value : '') }, { immediate: true })
-watch(() => currentRoute.query.view, (value) => { viewMode.value = value === 'people' ? 'people' : 'routes' }, { immediate: true })
+watch(
+  () => [currentRoute.name, currentRoute.query.q] as const,
+  ([name, value]) => {
+    if (name === 'routes') void search(typeof value === 'string' ? value : '')
+  },
+  { immediate: true },
+)
+watch(
+  () => [currentRoute.name, currentRoute.query.view] as const,
+  ([name, value]) => {
+    if (name === 'routes') viewMode.value = value === 'people' ? 'people' : 'routes'
+  },
+  { immediate: true },
+)
 watch(() => currentRoute.fullPath, () => { expandedId.value = '' })
 onMounted(async () => {
   if ('route' in currentRoute.query) await router.replace({ query: { ...currentRoute.query, route: undefined } })
@@ -170,8 +198,12 @@ onUnmounted(() => {
   searchController?.abort()
   window.removeEventListener('scroll', saveScroll)
 })
-onActivated(() => { expandedId.value = ''; restoreScroll() })
-onDeactivated(() => { expandedId.value = ''; saveScroll() })
+onBeforeRouteLeave(() => {
+  saveScroll()
+  routePageActive = false
+})
+onActivated(() => { routePageActive = true; expandedId.value = ''; restoreScroll() })
+onDeactivated(() => { expandedId.value = ''; routePageActive = false })
 </script>
 
 <template>
