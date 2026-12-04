@@ -4,8 +4,8 @@ Updated: 2026-12-04 (Asia/Shanghai)
 
 ## Version and Git
 
-- Current release candidate: v1.3.10.
-- Formal Annotated Tag: `release/v1.3.10`; its immutable Commit is resolved from the Tag after this release Commit is created.
+- Current production release: v1.3.10.
+- Formal Annotated Tag: `release/v1.3.10`; immutable Release Commit `2a0e915a382e4c8599c342269c3b3ab85b81e69a`.
 - v1.3.10 independent task Tags: `fix/080-v1310-edit-context` and `feature/081-v1310-row-quick-edit`.
 - v1.3.10 test-maintenance Tag: `test/082-v1310-edit-context-compat`; it changes historical tests only, not runtime behavior.
 - v1.3.9 independent task Tags: `feature/073-v139-resource-amount-grid`, `feature/075-v139-merchant-first-form`, `feature/076-v139-currency-option-labels` and `feature/077-v139-merchant-combobox`.
@@ -24,7 +24,7 @@ Updated: 2026-12-04 (Asia/Shanghai)
 - CI detached-checksum working-directory fix Tag: `fix/049-v131-artifact-checksum-cwd`.
 - Supply-chain policy Tag: `security/050-v131-pinned-ci-provenance`.
 - v1.3.0 independent task Tags: `feature/036`, `fix/037`, `security/038`, `fix/039`, `perf/040`, `qa/041`, `fix/042`, `fix/043`, `feature/044`, `feature/045` and `feature/046` with their full `-v130-*` names in Git.
-- Current candidate release: `release/v1.3.10`.
+- Current runtime release: `release/v1.3.10`.
 - Local branch: `main`.
 - Public repository: `https://github.com/torr9522/dx-glxt`.
 - Visibility / default branch: Public / `main`.
@@ -70,12 +70,14 @@ GitHub Actions builds/tests Vue and Python dependencies, emits an attested immut
 
 The Artifact contains a hash-locked CPython 3.11 wheelhouse, final `frontend/dist`, backend runtime source, install/health/rollback scripts, Manifest, detached archive digest and Python/frontend CycloneDX SBOMs. Runtime data and Fernet keys are always external.
 
-## Verified v1.3.10 candidate gates
+## Verified v1.3.10 release gates
 
 - Two independent runtime changes have separate atomic Commits and Annotated Tags; the post-change historical compatibility adjustment has its own annotated test Tag.
 - Backend regression: 70 PASS. Frontend TypeScript and production build: PASS. Dedicated short-timeout startup lifecycle: 14 PASS. Fresh-database modern browser regression: 96 PASS and 10 project-conditional skips, with zero failures or unrun tests.
 - Raw broad history sweep: 96 PASS, 11 conditional skips, 4 failures and 13 serially unrun cases. The failures are the retained v1.2.0 browser-history assertion, its two-row fixture contamination, and desktop/mobile v1.2.2 startup cases intentionally run without their dedicated short-timeout build; no v1.3.10 product specification failed.
-- Real headed Google Chrome 158 candidate acceptance at 1920×1080, 1440×900 and 1366×768 used UI-only fixture creation and cleanup, locator clicks, keyboard input and mouse-wheel scrolling. Overview/expired detail save, collapsed quick edit, cancel, Merchant view, search, action layout, focus and row anchors passed with zero Console errors, failed requests or residue.
+- GitHub Actions release Tag run `47239316831` and main run `47239313346`: all jobs PASS. Formal Artifact `dx-glxt-v1.3.10-linux-amd64.tar.gz` has SHA256 `239307bf3dc9b31eb5e8eda601c76a5e19bb9538a1bb31abd913e174a1b3e882`; attestation, detached/internal hashes, Manifest/BUILD_INFO, dual CycloneDX SBOMs, 22 binary wheels and zero sdist all pass.
+- Artifact-only production deployment, HTTPS, Gate v2 and v1.3.10 → v1.3.9 → v1.3.10 rollback/forward: PASS. Production remains on schemas 7/5 with 10 Routes, 32 Resources and 22 Merchants; pre/post line and accounting business digests are identical, integrity is `ok`, foreign-key violations and E2E residue are zero, and active/recovery Fernet keys match.
+- Real headed Google Chrome 158 production acceptance at 1920×1080, 1440×900 and 1366×768 used UI-only fixture creation and cleanup, locator clicks, keyboard input and mouse-wheel scrolling. Overview/expired detail save, collapsed quick edit, cancel, Merchant view, search, action layout, focus and row anchors passed with zero Console errors, failed requests or residue. Four earlier acceptance-driver attempts failed honestly on cleanup/navigation synchronization; their raw evidence is retained, production was restored to its exact baseline after each, and none was reported as PASS.
 - Line schema remains 7 and accounting schema remains 5. Resource ordering, search, grouping, expiry classification, renewal rules, Routes, Merchants, Resources, credentials, amounts, dates and Fernet ciphertext are outside the change set. Real Android Chrome remains BLOCKED until an authorized device exists.
 
 ## Verified v1.3.9 release gates

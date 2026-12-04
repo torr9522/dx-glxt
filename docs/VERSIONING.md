@@ -2,7 +2,7 @@
 
 ## Current line
 
-- 当前候选版本：v1.3.10 / `release/v1.3.10`；正式状态以该 Annotated Tag 的 CI、Artifact 和部署验收为准。
+- 当前正式版本：v1.3.10 / `release/v1.3.10`，Release Commit `2a0e915a382e4c8599c342269c3b3ab85b81e69a`。
 - 上一正式 Release Commit：`1d728c66da675d5d6d584473db11c0c4410a128b`（v1.3.9）。
 - v1.3.10 的两个运行改动分别由 `fix/080-v1310-edit-context` 与 `feature/081-v1310-row-quick-edit` 标记；`test/082-v1310-edit-context-compat` 只维护测试。
 - 线路 schema：7；记账 schema：5。
