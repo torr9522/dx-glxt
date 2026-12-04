@@ -8,8 +8,10 @@ readonly REPOSITORY="torr9522/dx-glxt"
 readonly WORKFLOW="torr9522/dx-glxt/.github/workflows/ci.yml"
 readonly STATE_DIR="/var/lib/dx-glxt-installer"
 readonly STATE_FILE="$STATE_DIR/state.env"
+readonly COMPLETION_FILE="$STATE_DIR/completion.env"
 readonly LOG_FILE="/var/log/dx-glxt-installer.log"
 readonly INSTALLED_SCRIPT="/usr/local/lib/dx-glxt/install-dx-glxt.sh"
+readonly RESUME_UNIT="/etc/systemd/system/dx-glxt-installer-resume.service"
 readonly CADDY_SNIPPET="/etc/caddy/conf.d/dx-glxt.caddy"
 readonly CADDY_IMPORT="import /etc/caddy/conf.d/*.caddy"
 
@@ -18,6 +20,7 @@ requested_release="latest"
 assume_yes=false
 auto_reboot=false
 candidate=false
+resume=false
 candidate_artifact=""
 candidate_checksum=""
 expected_commit=""
@@ -99,6 +102,10 @@ while [[ $# -gt 0 ]]; do
       auto_reboot=true
       shift
       ;;
+    --resume)
+      resume=true
+      shift
+      ;;
     --candidate)
       candidate=true
       shift
@@ -134,6 +141,27 @@ while [[ $# -gt 0 ]]; do
 done
 
 [[ ${EUID:-$(id -u)} -eq 0 ]] || die "run as root"
+
+if [[ "$resume" == true ]]; then
+  [[ -f "$STATE_FILE" ]] || die "resume state is missing"
+  [[ "$(stat -c '%a:%U:%G' "$STATE_FILE")" == "600:root:root" ]] \
+    || die "resume state ownership or mode is invalid"
+  # The state file is written by this root-owned script with shell-escaped values.
+  # shellcheck disable=SC1090
+  . "$STATE_FILE"
+  [[ "${STAGE:-}" == kernel-reboot-required ]] \
+    || die "resume state is not waiting for a kernel reboot"
+  domain=${DOMAIN:-}
+  requested_release=${RELEASE:-latest}
+  auto_reboot=${AUTO_REBOOT:-false}
+  candidate=${CANDIDATE:-false}
+  candidate_artifact=${CANDIDATE_ARTIFACT:-}
+  candidate_checksum=${CANDIDATE_CHECKSUM:-}
+  expected_commit=${EXPECTED_COMMIT:-}
+  expected_ref=${EXPECTED_REF:-}
+  assume_yes=true
+fi
+
 [[ "$assume_yes" == true ]] || die "installation requires --yes"
 [[ "$domain" =~ ^([A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?\.)+[A-Za-z]{2,63}$ ]] \
   || die "invalid --domain value"
@@ -164,6 +192,51 @@ mkdir "$lock_dir" 2>/dev/null || die "another installer process is active"
 
 log "$PROJECT installer started"
 log "log_file=$LOG_FILE"
+log "resume=$resume"
+
+write_resume_state() {
+  {
+    printf 'DOMAIN=%q\n' "$domain"
+    printf 'RELEASE=%q\n' "$requested_release"
+    printf 'AUTO_REBOOT=%q\n' "$auto_reboot"
+    printf 'CANDIDATE=%q\n' "$candidate"
+    printf 'CANDIDATE_ARTIFACT=%q\n' "$candidate_artifact"
+    printf 'CANDIDATE_CHECKSUM=%q\n' "$candidate_checksum"
+    printf 'EXPECTED_COMMIT=%q\n' "$expected_commit"
+    printf 'EXPECTED_REF=%q\n' "$expected_ref"
+    printf 'STAGE=%q\n' kernel-reboot-required
+  } > "$STATE_FILE"
+  chmod 0600 "$STATE_FILE"
+}
+
+install_resume_unit() {
+  cat > "$RESUME_UNIT" <<EOF
+[Unit]
+Description=Resume DX-GLXT installation after a security-kernel reboot
+Wants=network-online.target
+After=network-online.target
+ConditionPathExists=$STATE_FILE
+
+[Service]
+Type=oneshot
+ExecStart=$INSTALLED_SCRIPT --resume
+TimeoutStartSec=30min
+
+[Install]
+WantedBy=multi-user.target
+EOF
+  chmod 0644 "$RESUME_UNIT"
+  systemctl daemon-reload
+  systemctl enable dx-glxt-installer-resume.service
+}
+
+remove_resume_assets() {
+  systemctl disable dx-glxt-installer-resume.service >/dev/null 2>&1 || true
+  rm -f "$RESUME_UNIT" "$STATE_FILE"
+  rm -rf "$STATE_DIR/candidate"
+  systemctl daemon-reload
+  systemctl reset-failed dx-glxt-installer-resume.service >/dev/null 2>&1 || true
+}
 
 stage "platform preflight"
 [[ -r /etc/os-release ]] || die "missing /etc/os-release"
@@ -256,21 +329,53 @@ newest_kernel=$(find /boot -maxdepth 1 -type f -name 'vmlinuz-*' -printf '%f\n' 
   | sed 's/^vmlinuz-//' | sort -V | tail -n 1)
 [[ -n "$newest_kernel" ]] || die "no installed kernel image was found"
 if [[ "$running_kernel" != "$newest_kernel" || "$running_kernel_version" == 6.1.192-1 ]]; then
-  cat > "$STATE_FILE" <<EOF
-DOMAIN=$domain
-RELEASE=$requested_release
-AUTO_REBOOT=$auto_reboot
-STAGE=kernel-reboot-required
-EOF
-  chmod 0600 "$STATE_FILE"
+  if [[ ! -r /boot/grub/grub.cfg ]] \
+    || ! grep -Fq "vmlinuz-$newest_kernel" /boot/grub/grub.cfg; then
+    command -v update-grub >/dev/null || die "update-grub is unavailable"
+    update-grub
+  fi
+  grep -Fq "vmlinuz-$newest_kernel" /boot/grub/grub.cfg \
+    || die "bootloader does not contain the installed security kernel"
+
+  if [[ "$candidate" == true ]]; then
+    install -d -o root -g root -m 0700 "$STATE_DIR/candidate"
+    persisted_artifact="$STATE_DIR/candidate/$(basename "$candidate_artifact")"
+    persisted_checksum="$STATE_DIR/candidate/$(basename "$candidate_checksum")"
+    if [[ "$(readlink -f "$candidate_artifact")" != "$persisted_artifact" ]]; then
+      install -o root -g root -m 0600 "$candidate_artifact" "$persisted_artifact"
+    fi
+    if [[ "$(readlink -f "$candidate_checksum")" != "$persisted_checksum" ]]; then
+      install -o root -g root -m 0600 "$candidate_checksum" "$persisted_checksum"
+    fi
+    candidate_artifact=$persisted_artifact
+    candidate_checksum=$persisted_checksum
+  elif [[ "$requested_release" == latest ]]; then
+    latest_json=$(curl --proto '=https' --tlsv1.2 -fsSL \
+      "https://api.github.com/repos/$REPOSITORY/releases/latest")
+    latest_tag=$(jq -er '.tag_name' <<<"$latest_json")
+    jq -e '.draft == false and .prerelease == false' <<<"$latest_json" >/dev/null \
+      || die "latest release is draft or prerelease"
+    [[ "$latest_tag" =~ ^release/v[0-9]+\.[0-9]+\.[0-9]+$ ]] \
+      || die "unexpected latest release tag: $latest_tag"
+    requested_release=${latest_tag#release/}
+    log "pinned_release_for_resume=$requested_release"
+  fi
+  write_resume_state
   log "a fixed installed kernel must be booted before application installation"
   log "installed_kernel=$newest_kernel running_kernel=$running_kernel"
   if [[ "$auto_reboot" == true ]]; then
-    die "automatic reboot continuation is not installed by this revision"
+    install_resume_unit
+    log "automatic resume unit installed; rebooting now"
+    sync
+    systemctl reboot
+    exit 0
   fi
   die "reboot into $newest_kernel and rerun the same installer command"
 fi
 [[ "$running_kernel_version" != 6.1.192-1 ]] || die "refusing affected running kernel"
+if [[ "$resume" == true ]]; then
+  log "post-reboot kernel validation passed"
+fi
 log "running_kernel=$running_kernel package_version=${running_kernel_version:-unknown}"
 
 stage "resolve and verify release"
@@ -430,14 +535,15 @@ systemctl list-timers --all --no-legend --no-pager \
   | grep -q 'lineatlas-backup' \
   && die "a scheduled DX-GLXT backup run is still present"
 
-cat > "$STATE_FILE" <<EOF
+cat > "$COMPLETION_FILE" <<EOF
 DOMAIN=$domain
 RELEASE=v$resolved_version
 SOURCE_COMMIT=$expected_commit
 SOURCE_REF=$expected_ref
 STAGE=complete
 EOF
-chmod 0600 "$STATE_FILE"
+chmod 0600 "$COMPLETION_FILE"
+remove_resume_assets
 
 log "INSTALLATION COMPLETE"
 log "version=v$resolved_version"

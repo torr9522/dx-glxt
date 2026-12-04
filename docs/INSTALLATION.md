@@ -13,6 +13,15 @@ attestation, installs the application and Caddy, obtains real TLS and leaves the
 first-administrator flow to the web UI. It does not change firewall rules and
 does not enable scheduled backups.
 
+The installer updates Debian security metadata and installs the current
+`linux-image-amd64` kernel. It refuses to continue while the affected
+`6.1.192-1` package is running. When a newer installed kernel must be booted,
+`--auto-reboot` stores only validated non-secret arguments and any verified
+candidate files in a root-only directory, checks the GRUB entry, enables a
+one-shot resume unit and reboots. The unit repeats the platform and kernel gates
+after boot, completes installation, then removes its unit, resume state and
+temporary candidate files. An SSH disconnect during that reboot is expected.
+
 Latest stable release:
 
 ```bash
