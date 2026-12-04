@@ -6,6 +6,7 @@ umask 077
 readonly PROJECT="DX-GLXT"
 readonly REPOSITORY="torr9522/dx-glxt"
 readonly WORKFLOW="torr9522/dx-glxt/.github/workflows/ci.yml"
+readonly MIN_FIXED_KERNEL_PACKAGE="6.1.192-2"
 readonly STATE_DIR="/var/lib/dx-glxt-installer"
 readonly STATE_FILE="$STATE_DIR/state.env"
 readonly COMPLETION_FILE="$STATE_DIR/completion.env"
@@ -244,6 +245,7 @@ stage "platform preflight"
 . /etc/os-release
 [[ "${ID:-}" == debian && "${VERSION_ID:-}" == 12 ]] \
   || die "only Debian 12 is supported"
+log "debian_version=${PRETTY_NAME:-Debian 12}"
 [[ "$(dpkg --print-architecture)" == amd64 ]] || die "only amd64 is supported"
 [[ -d /run/systemd/system ]] || die "systemd is required"
 command -v apt-get >/dev/null || die "apt-get is required"
@@ -318,17 +320,50 @@ fi
 command -v gh >/dev/null || die "GitHub CLI installation failed"
 
 stage "security kernel update"
+kernel_before=$(uname -r)
+kernel_before_package="linux-image-$kernel_before"
+kernel_before_version=$(dpkg-query -W -f='${Version}' \
+  "$kernel_before_package" 2>/dev/null || true)
+[[ -n "$kernel_before_version" ]] \
+  || die "cannot map the running kernel to an installed Debian package"
+log "kernel_before=$kernel_before"
+log "kernel_package_before=$kernel_before_version"
+log "boot_time=$(uptime -s)"
+while IFS= read -r installed_kernel; do
+  [[ -n "$installed_kernel" ]] && log "installed_kernel_before=$installed_kernel"
+done < <(dpkg-query -W -f='${db:Status-Abbrev} ${Package}=${Version}\n' \
+  'linux-image-*' 2>/dev/null \
+  | awk '$1 ~ /^ii/ && $2 ~ /^linux-image-([0-9].*)?((cloud-)?amd64)(=|$)/ {print $2}')
+
+apt-get full-upgrade -y
 apt-get install -y linux-image-amd64
 running_kernel=$(uname -r)
 running_kernel_package="linux-image-$running_kernel"
-running_kernel_version=$(dpkg-query -W -f='${Version}' "$running_kernel_package" 2>/dev/null || true)
-if [[ "$running_kernel_version" == 6.1.192-1 ]]; then
-  log "affected Debian kernel package is running: $running_kernel_version"
-fi
+running_kernel_version=$(dpkg-query -W -f='${Version}' \
+  "$running_kernel_package" 2>/dev/null || true)
+[[ -n "$running_kernel_version" ]] \
+  || die "cannot confirm the Debian package for the running kernel"
 newest_kernel=$(find /boot -maxdepth 1 -type f -name 'vmlinuz-*' -printf '%f\n' \
   | sed 's/^vmlinuz-//' | sort -V | tail -n 1)
 [[ -n "$newest_kernel" ]] || die "no installed kernel image was found"
-if [[ "$running_kernel" != "$newest_kernel" || "$running_kernel_version" == 6.1.192-1 ]]; then
+newest_kernel_package="linux-image-$newest_kernel"
+newest_kernel_version=$(dpkg-query -W -f='${Version}' \
+  "$newest_kernel_package" 2>/dev/null || true)
+[[ -n "$newest_kernel_version" ]] \
+  || die "cannot confirm the Debian package for the newest installed kernel"
+dpkg --compare-versions "$newest_kernel_version" ge "$MIN_FIXED_KERNEL_PACKAGE" \
+  || die "Debian repositories did not provide a kernel at or above the known fixed baseline"
+log "newest_installed_kernel=$newest_kernel"
+log "newest_installed_kernel_package=$newest_kernel_version"
+
+known_regression_applicable=NO
+if dpkg --compare-versions "$running_kernel_version" lt "$MIN_FIXED_KERNEL_PACKAGE"; then
+  known_regression_applicable=YES
+  log "known_ext4_regression_applicable=YES"
+fi
+
+if [[ "$running_kernel" != "$newest_kernel" ]] \
+  || dpkg --compare-versions "$running_kernel_version" lt "$MIN_FIXED_KERNEL_PACKAGE"; then
   if [[ ! -r /boot/grub/grub.cfg ]] \
     || ! grep -Fq "vmlinuz-$newest_kernel" /boot/grub/grub.cfg; then
     command -v update-grub >/dev/null || die "update-grub is unavailable"
@@ -363,8 +398,10 @@ if [[ "$running_kernel" != "$newest_kernel" || "$running_kernel_version" == 6.1.
   write_resume_state
   log "a fixed installed kernel must be booted before application installation"
   log "installed_kernel=$newest_kernel running_kernel=$running_kernel"
+  log "reboot_required=YES"
   if [[ "$auto_reboot" == true ]]; then
     install_resume_unit
+    log "auto_reboot=REQUESTED"
     log "automatic resume unit installed; rebooting now"
     sync
     systemctl reboot
@@ -372,11 +409,26 @@ if [[ "$running_kernel" != "$newest_kernel" || "$running_kernel_version" == 6.1.
   fi
   die "reboot into $newest_kernel and rerun the same installer command"
 fi
-[[ "$running_kernel_version" != 6.1.192-1 ]] || die "refusing affected running kernel"
+dpkg --compare-versions "$running_kernel_version" ge "$MIN_FIXED_KERNEL_PACKAGE" \
+  || die "refusing a running kernel below the known fixed baseline"
+[[ "$running_kernel_version" != 6.1.192-1 ]] \
+  || die "refusing known vulnerable Debian kernel package 6.1.192-1"
 if [[ "$resume" == true ]]; then
   log "post-reboot kernel validation passed"
+  log "auto_resume=PASS"
+else
+  log "auto_resume=NOT_REQUIRED"
 fi
-log "running_kernel=$running_kernel package_version=${running_kernel_version:-unknown}"
+log "reboot_required=NO"
+log "kernel_after=$running_kernel"
+log "kernel_package_after=$running_kernel_version"
+log "known_ext4_regression_applicable=$known_regression_applicable"
+log "ext4_regression_gate=PASS"
+while IFS= read -r installed_kernel; do
+  [[ -n "$installed_kernel" ]] && log "installed_kernel_after=$installed_kernel"
+done < <(dpkg-query -W -f='${db:Status-Abbrev} ${Package}=${Version}\n' \
+  'linux-image-*' 2>/dev/null \
+  | awk '$1 ~ /^ii/ && $2 ~ /^linux-image-([0-9].*)?((cloud-)?amd64)(=|$)/ {print $2}')
 
 stage "resolve and verify release"
 work_dir=$(mktemp -d /var/tmp/dx-glxt-install.XXXXXX)
@@ -540,6 +592,10 @@ DOMAIN=$domain
 RELEASE=v$resolved_version
 SOURCE_COMMIT=$expected_commit
 SOURCE_REF=$expected_ref
+RUNNING_KERNEL=$running_kernel
+RUNNING_KERNEL_PACKAGE=$running_kernel_version
+EXT4_REGRESSION_GATE=PASS
+AUTO_RESUME=$(if [[ "$resume" == true ]]; then echo PASS; else echo NOT_REQUIRED; fi)
 STAGE=complete
 EOF
 chmod 0600 "$COMPLETION_FILE"
