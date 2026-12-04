@@ -2,9 +2,9 @@
 
 ## Current line
 
-- 当前正式版本：v1.3.9 / `release/v1.3.9`。
-- 正式 Release Commit：`1d728c66da675d5d6d584473db11c0c4410a128b`。
-- v1.3.9 的 Release Tag CI、Artifact provenance、SHA256、Manifest、双 SBOM、binary-only wheelhouse、正式部署、真实桌面 Chrome 和 v1.3.9 → v1.3.8 → v1.3.9 回滚/前滚均已通过。
+- 当前候选版本：v1.3.10 / `release/v1.3.10`；正式状态以该 Annotated Tag 的 CI、Artifact 和部署验收为准。
+- 上一正式 Release Commit：`1d728c66da675d5d6d584473db11c0c4410a128b`（v1.3.9）。
+- v1.3.10 的两个运行改动分别由 `fix/080-v1310-edit-context` 与 `feature/081-v1310-row-quick-edit` 标记；`test/082-v1310-edit-context-compat` 只维护测试。
 - 线路 schema：7；记账 schema：5。
 
 ## Commits

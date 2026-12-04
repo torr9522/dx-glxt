@@ -50,6 +50,8 @@ The authenticated resource overview shows the resource account below its Merchan
 
 Resource overview and expired Resources share one six-column Grid: Merchant/account, Resource/address, billing cycle/renewal link, original amount/currency plus stored estimated CNY, expiry status/date and actions. Missing amounts remain unrecorded and zero is preserved as a real value. The list never recalculates or persists an estimate, and the existing inline address-copy control remains isolated from row expansion.
 
+The shared action column places a compact Resource edit action immediately before renewal. It opens the same editor, validation and save API as the expanded detail action; its click and keyboard activation do not toggle the row or start renewal. Saving or cancelling an edit preserves the current scope, search and server/Merchant view. A Resource that started expanded remains expanded, one that started collapsed remains collapsed, and a stable Resource-ID row anchor plus the originating edit control restore viewport position and focus after asynchronous refresh. If edited fields legitimately move the Resource out of the current scope, group or search result, the current page context remains and no unrelated row is expanded.
+
 The first editor row is Merchant followed by Resource name in DOM, visual and keyboard order. Merchant selection uses a bounded internal listbox aligned to the input, with filtered existing records, internal scrolling and an explicit create option. A confirmed new Merchant is created in the same backend transaction as the Resource; a failed Resource save rolls the transaction back.
 
 ## Due dates

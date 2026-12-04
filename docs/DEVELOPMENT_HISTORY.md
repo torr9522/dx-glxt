@@ -234,6 +234,12 @@
 - `feature/077-v139-merchant-combobox` 用有界可搜索 Combobox 替换原生 datalist，显式确认新增商家并优先复用规范化完全匹配记录；键盘、ARIA、内部滚动与事务回滚均有回归覆盖。
 - 四项运行变更可分别回滚；线路 schema 仍为 7，记账 schema 仍为 5。`test/074-v139-resource-amount-compat` 与 `test/078-v139-amount-grid-compat` 仅更新历史测试契约。
 
+## v1.3.10 — 资源编辑上下文与行级快捷编辑
+
+- `fix/080-v1310-edit-context` 以稳定资源 ID 保存编辑入口、展开状态和相对视口锚点，在异步 refetch 后恢复行位置与焦点；保存、取消和失败不会清空搜索、分组或当前资源范围。
+- `feature/081-v1310-row-quick-edit` 在共享资源行中把“编辑”放在“续期”左侧，复用原编辑器和 API，并阻止行展开与续期事件冒泡；详情区原有编辑、续期和删除保持不变。
+- `test/082-v1310-edit-context-compat` 仅让三个历史规格识别保存后已经保持展开的状态，不修改运行行为。线路 schema 仍为 7，记账 schema 仍为 5，真实业务数据不变。
+
 ## v1.3.4 — 定时备份资产所有权
 
 - 发布切换会以 root 运行 SQLite Backup API；首次生成的 Fernet recovery key 曾因此归 root 所有，后续 `lineatlas` 用户运行的定时备份无法读取。

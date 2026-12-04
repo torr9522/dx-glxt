@@ -1,11 +1,13 @@
 # Current baseline
 
-Updated: 2026-12-03 (Asia/Shanghai)
+Updated: 2026-12-04 (Asia/Shanghai)
 
 ## Version and Git
 
-- Current formal application version: v1.3.9.
-- Formal Annotated Tag: `release/v1.3.9`, pointing to release Commit `1d728c66da675d5d6d584473db11c0c4410a128b`.
+- Current release candidate: v1.3.10.
+- Formal Annotated Tag: `release/v1.3.10`; its immutable Commit is resolved from the Tag after this release Commit is created.
+- v1.3.10 independent task Tags: `fix/080-v1310-edit-context` and `feature/081-v1310-row-quick-edit`.
+- v1.3.10 test-maintenance Tag: `test/082-v1310-edit-context-compat`; it changes historical tests only, not runtime behavior.
 - v1.3.9 independent task Tags: `feature/073-v139-resource-amount-grid`, `feature/075-v139-merchant-first-form`, `feature/076-v139-currency-option-labels` and `feature/077-v139-merchant-combobox`.
 - v1.3.9 test-maintenance Tags: `test/074-v139-resource-amount-compat` and `test/078-v139-amount-grid-compat`; these change historical tests only, not runtime behavior.
 - v1.3.8 independent task Tags: `fix/065-v138-expiry-status-colors`, `feature/066-v138-expired-resource-view`, `feature/067-v138-merchant-first-column`, `feature/068-v138-resource-second-column` and `feature/070-v138-inline-address-copy`.
@@ -22,7 +24,7 @@ Updated: 2026-12-03 (Asia/Shanghai)
 - CI detached-checksum working-directory fix Tag: `fix/049-v131-artifact-checksum-cwd`.
 - Supply-chain policy Tag: `security/050-v131-pinned-ci-provenance`.
 - v1.3.0 independent task Tags: `feature/036`, `fix/037`, `security/038`, `fix/039`, `perf/040`, `qa/041`, `fix/042`, `fix/043`, `feature/044`, `feature/045` and `feature/046` with their full `-v130-*` names in Git.
-- Current formal release: `release/v1.3.9`.
+- Current candidate release: `release/v1.3.10`.
 - Local branch: `main`.
 - Public repository: `https://github.com/torr9522/dx-glxt`.
 - Visibility / default branch: Public / `main`.
@@ -56,6 +58,7 @@ The Commit ID changed because first-publication history cleanup replaced product
 - Merchant/account first and Resource/address second in the shared resource-row layout, with an inline accessible exact-address copy control.
 - Shared six-column Resource Grid with original amount/currency and stored estimated CNY; overview and expired scopes use the same implementation.
 - Resource editor Merchant-first form order, localized currency labels with unchanged code values, and a bounded searchable Merchant Combobox with explicit creation intent.
+- Resource edits preserve scope, search, grouping, expansion, stable row anchor and originating focus; shared rows expose an event-isolated quick edit action before renewal.
 - Shared resource Grid tracks across header/data/actions and responsive vertical mobile cards.
 - Independent route card rows with unchanged fields, ordering and interaction behavior.
 - Global Typography tokens for navigation, tables, forms, dialogs, auxiliary text and graph labels.
@@ -66,6 +69,14 @@ The Commit ID changed because first-publication history cleanup replaced product
 GitHub Actions builds/tests Vue and Python dependencies, emits an attested immutable runtime Artifact, and production verifies and installs it offline. Runtime remains Vue static files → Caddy HTTPS → loopback Uvicorn/FastAPI → two SQLite databases. systemd manages the application and daily backup timer. Production does not contain the frontend build chain.
 
 The Artifact contains a hash-locked CPython 3.11 wheelhouse, final `frontend/dist`, backend runtime source, install/health/rollback scripts, Manifest, detached archive digest and Python/frontend CycloneDX SBOMs. Runtime data and Fernet keys are always external.
+
+## Verified v1.3.10 candidate gates
+
+- Two independent runtime changes have separate atomic Commits and Annotated Tags; the post-change historical compatibility adjustment has its own annotated test Tag.
+- Backend regression: 70 PASS. Frontend TypeScript and production build: PASS. Dedicated short-timeout startup lifecycle: 14 PASS. Fresh-database modern browser regression: 96 PASS and 10 project-conditional skips, with zero failures or unrun tests.
+- Raw broad history sweep: 96 PASS, 11 conditional skips, 4 failures and 13 serially unrun cases. The failures are the retained v1.2.0 browser-history assertion, its two-row fixture contamination, and desktop/mobile v1.2.2 startup cases intentionally run without their dedicated short-timeout build; no v1.3.10 product specification failed.
+- Real headed Google Chrome 158 candidate acceptance at 1920×1080, 1440×900 and 1366×768 used UI-only fixture creation and cleanup, locator clicks, keyboard input and mouse-wheel scrolling. Overview/expired detail save, collapsed quick edit, cancel, Merchant view, search, action layout, focus and row anchors passed with zero Console errors, failed requests or residue.
+- Line schema remains 7 and accounting schema remains 5. Resource ordering, search, grouping, expiry classification, renewal rules, Routes, Merchants, Resources, credentials, amounts, dates and Fernet ciphertext are outside the change set. Real Android Chrome remains BLOCKED until an authorized device exists.
 
 ## Verified v1.3.9 release gates
 
@@ -137,6 +148,7 @@ The final isolated and deployed acceptance recorded:
 - v1.3.7 real Google Chrome acceptance covered graph label lines, owner/detail information affordances and graph view controls at three desktop widths. Real Android status remains unchanged.
 - v1.3.8 real Google Chrome acceptance covered the complete Resource expiry lifecycle and shared list presentation at three desktop widths. Real Android status remains unchanged.
 - v1.3.9 real Google Chrome acceptance covered the shared amount Grid and resource editor/Combobox changes at three desktop widths. Real Android status remains unchanged.
+- v1.3.10 real headed Google Chrome candidate acceptance covered edit context restoration and the shared row quick-edit action at three desktop widths. Real Android status remains unchanged.
 
 The v1.3.0 performance baseline remains:
 
