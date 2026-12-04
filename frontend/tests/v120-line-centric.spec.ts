@@ -74,25 +74,53 @@ async function createRoute(page: Page, suffix: string, person: string, expiry: s
   await expect(page.locator('.business-route-record').filter({ hasText: `E2E_TEST ${suffix} 示例出口 A` })).toBeVisible()
 }
 
-test.describe.serial('DX-GLXT v1.2 line-centric real UI', () => {
+test.describe('DX-GLXT v1.2 line-centric real UI', () => {
   test.setTimeout(90_000)
+  let cleanupPrefix: string | null = null
+
+  test.afterEach(async ({ page }) => {
+    if (!cleanupPrefix) return
+    await authenticate(page)
+    await page.evaluate(async (prefix) => {
+      const auth = await fetch('/api/auth/status', { credentials: 'same-origin' }).then((response) => response.json())
+      const headers = { 'X-CSRF-Token': auth.csrf_token }
+      const routes = await fetch('/api/business-routes', { credentials: 'same-origin' }).then((response) => response.json())
+      for (const route of routes.filter((item: { name: string }) => item.name.startsWith(`E2E_TEST ${prefix}`))) {
+        const response = await fetch(`/api/business-routes/${route.id}`, { method: 'DELETE', credentials: 'same-origin', headers })
+        if (!response.ok && response.status !== 404) throw new Error(`v120 route cleanup failed: ${response.status}`)
+      }
+      const people = await fetch('/api/persons', { credentials: 'same-origin' }).then((response) => response.json())
+      for (const person of people.filter((item: { name: string }) => item.name.startsWith(`E2E_TEST ${prefix}`))) {
+        const response = await fetch(`/api/persons/${person.id}`, { method: 'DELETE', credentials: 'same-origin', headers })
+        if (!response.ok && response.status !== 404) throw new Error(`v120 person cleanup failed: ${response.status}`)
+      }
+    }, cleanupPrefix)
+    cleanupPrefix = null
+  })
+
   test('desktop route overview, independent records, person view, search, edit and graph', async ({ page }, testInfo) => {
     test.skip(testInfo.project.name !== 'desktop-chromium', 'desktop-only')
     await authenticate(page)
+    const prefix = `V120_${testInfo.workerIndex}_${Date.now()}`
+    cleanupPrefix = prefix
+    const personA = `E2E_TEST ${prefix} 示例用户甲`
+    const personB = `E2E_TEST ${prefix} 示例用户乙`
+    const routeA = `${personA} 示例出口 A`
+    const routeB = `${personB} 示例出口 A`
     await expect(page.locator('.business-route-record')).toHaveCount(6)
     await page.screenshot({ path: `${evidenceDir}/desktop-route-overview.png`, fullPage: true })
 
-    await createRoute(page, '示例用户甲', 'E2E_TEST 示例用户甲', '2026-12-30')
-    await createRoute(page, '示例用户乙', 'E2E_TEST 示例用户乙', '2027-01-15')
+    await createRoute(page, `${prefix} 示例用户甲`, personA, '2026-12-30')
+    await createRoute(page, `${prefix} 示例用户乙`, personB, '2027-01-15')
     await expect(page.locator('.business-route-record')).toHaveCount(8)
 
     await page.getByRole('button', { name: '按使用者' }).click()
-    await expect(page.locator('.person-route-group').filter({ hasText: 'E2E_TEST 示例用户甲' })).toContainText('E2E_TEST 示例用户甲 示例出口 A')
-    await expect(page.locator('.person-route-group').filter({ hasText: 'E2E_TEST 示例用户乙' })).toContainText('E2E_TEST 示例用户乙 示例出口 A')
+    await expect(page.locator('.person-route-group').filter({ hasText: personA })).toContainText(routeA)
+    await expect(page.locator('.person-route-group').filter({ hasText: personB })).toContainText(routeB)
     await page.getByRole('button', { name: '按线路' }).click()
 
     const searchbox = page.getByRole('searchbox', { name: '搜索业务线路' })
-    for (const query of ['E2E_TEST 示例用户甲', '18080', '180', '示例交换点 B', '示例出口 A', '203.0.113.30', 'E2E_TEST_VENDOR', '不存在的关键词']) {
+    for (const query of [personA, '18080', '180', '示例交换点 B', '示例出口 A', '203.0.113.30', 'E2E_TEST_VENDOR', '不存在的关键词']) {
       await searchbox.fill(query)
       await page.getByRole('button', { name: '搜索', exact: true }).click()
       await expect(page.locator('.active-query')).toContainText(query)
@@ -101,7 +129,7 @@ test.describe.serial('DX-GLXT v1.2 line-centric real UI', () => {
     }
     await page.getByRole('button', { name: '返回全部线路' }).click()
 
-    const zhang = page.locator('.business-route-record').filter({ hasText: 'E2E_TEST 示例用户甲 示例出口 A' }).first()
+    const zhang = page.locator('.business-route-record').filter({ hasText: routeA }).first()
     if (!(await zhang.getAttribute('class'))?.includes('expanded')) await zhang.locator('.route-summary-row').click()
     await expect(zhang.locator('.ordered-route-path')).toContainText('示例入口')
     await expect(zhang.locator('.ordered-route-path')).toContainText('示例出口 A')
@@ -113,7 +141,7 @@ test.describe.serial('DX-GLXT v1.2 line-centric real UI', () => {
     await editor.getByRole('button', { name: '保存线路' }).click()
     await expect(editor).toBeHidden()
     await expect(zhang).toContainText('2028-05-06')
-    const li = page.locator('.business-route-record').filter({ hasText: 'E2E_TEST 示例用户乙 示例出口 A' }).first()
+    const li = page.locator('.business-route-record').filter({ hasText: routeB }).first()
     await li.locator('.route-summary-row').click()
     await expect(li).toContainText('2027-01-15')
     await expect(li).not.toContainText('示例用户甲已修改')
@@ -149,7 +177,7 @@ test.describe.serial('DX-GLXT v1.2 line-centric real UI', () => {
     await expect(page.locator('.route-page-error')).toContainText('旧版使用者分配引用')
     await expect(protectedDemo).toBeVisible()
 
-    for (const name of ['E2E_TEST 示例用户甲 示例出口 A', 'E2E_TEST 示例用户乙 示例出口 A']) {
+    for (const name of [routeA, routeB]) {
       const record = page.locator('.business-route-record').filter({ hasText: name }).first()
       if (!(await record.getAttribute('class'))?.includes('expanded')) await record.locator('.route-summary-row').click()
       page.once('dialog', (dialog) => dialog.accept())
@@ -158,7 +186,7 @@ test.describe.serial('DX-GLXT v1.2 line-centric real UI', () => {
     }
     await page.getByRole('link', { name: '数据管理' }).click()
     await page.getByRole('button', { name: /^使用者\s*\d+$/ }).click()
-    for (const person of ['E2E_TEST 示例用户甲', 'E2E_TEST 示例用户乙']) {
+    for (const person of [personA, personB]) {
       const row = page.locator('.record-row').filter({ hasText: person })
       page.once('dialog', (dialog) => dialog.accept())
       await row.getByRole('button', { name: '删除' }).click()
