@@ -132,7 +132,7 @@ test.describe('global typography system', () => {
     await expect(resource.getByText('245.86 CNY')).toBeVisible()
     await screenshot(page, project, 'accounting-resource-detail')
     await audit('accounting-resource-detail')
-    await resource.getByRole('button', { name: '编辑' }).click()
+    await resource.locator('[data-resource-edit="detail"]').click()
     resourceDialog = page.getByRole('dialog', { name: /编辑资源/ })
     await screenshot(page, project, 'accounting-resource-edit', resourceDialog)
     await resourceDialog.getByRole('button', { name: '取消' }).click()

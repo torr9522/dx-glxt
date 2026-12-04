@@ -107,12 +107,24 @@ async function rowTop(target: Locator) {
   return box.y
 }
 
-async function openDetailEditor(target: Locator) {
+async function prepareDetailEditor(target: Locator, mobile: boolean) {
+  const edit = target.locator('[data-resource-edit="detail"]')
+  if (mobile) await edit.focus()
+}
+
+async function activateDetailEditor(target: Locator, mobile: boolean) {
+  const edit = target.locator('[data-resource-edit="detail"]')
+  if (mobile) await edit.press('Enter')
+  else await edit.click()
+}
+
+async function openDetailEditor(target: Locator, mobile: boolean) {
   if (await target.getAttribute('class').then((value) => !value?.includes('expanded'))) {
     await target.locator('.accounting-resource-summary').click()
   }
   await expect(target).toHaveClass(/expanded/)
-  await target.locator('[data-resource-edit="detail"]').click()
+  await prepareDetailEditor(target, mobile)
+  await activateDetailEditor(target, mobile)
 }
 
 async function expectAnchorAndFocus(target: Locator, beforeTop: number) {
@@ -124,6 +136,7 @@ async function expectAnchorAndFocus(target: Locator, beforeTop: number) {
 test('preserves top, middle and bottom detail-edit context across cancel, failure and save', async ({ page }, testInfo) => {
   test.setTimeout(180_000)
   const prefix = `E2E_TEST_V1310_TASK01_A_${Date.now()}`
+  const mobile = testInfo.project.name === 'mobile-chromium'
   const merchant = `${prefix}_MERCHANT`
   const names = Array.from({ length: 18 }, (_, index) => `${prefix}_ROW_${String(index).padStart(2, '0')}`)
   const consoleErrors: string[] = []
@@ -135,7 +148,7 @@ test('preserves top, middle and bottom detail-edit context across cancel, failur
   page.on('requestfailed', (request) => networkFailures.push(`${request.method()} ${request.url()}`))
 
   await authenticate(page)
-  await openAccounting(page, testInfo.project.name === 'mobile-chromium')
+  await openAccounting(page, mobile)
   try {
     const ids = await createFixtures(page, names.map((name) => ({ name, merchant_name: merchant, expires_on: shanghaiDateOffset(30) })))
     await page.reload()
@@ -146,9 +159,10 @@ test('preserves top, middle and bottom detail-edit context across cancel, failur
       await wheelUntilVisible(page, target)
       await target.locator('.accounting-resource-summary').click()
       await wheelUntilVisible(page, target.locator('[data-resource-edit="detail"]'))
+      await prepareDetailEditor(target, mobile)
       const beforeTop = await rowTop(target)
       const historyLength = await page.evaluate(() => history.length)
-      await target.locator('[data-resource-edit="detail"]').click()
+      await activateDetailEditor(target, mobile)
       const dialog = page.getByRole('dialog', { name: `编辑资源：${name}` })
       await dialog.getByLabel('资源备注').fill(`${prefix}_CANCELLED`)
       await dialog.getByRole('button', { name: '取消' }).click()
@@ -162,8 +176,9 @@ test('preserves top, middle and bottom detail-edit context across cancel, failur
     await wheelUntilVisible(page, failureTarget)
     await failureTarget.locator('.accounting-resource-summary').click()
     await wheelUntilVisible(page, failureTarget.locator('[data-resource-edit="detail"]'))
+    await prepareDetailEditor(failureTarget, mobile)
     const failureTop = await rowTop(failureTarget)
-    await failureTarget.locator('[data-resource-edit="detail"]').click()
+    await activateDetailEditor(failureTarget, mobile)
     injectingExpectedSaveFailure = true
     await page.route(`**/api/accounting/resources/${ids[names[12]]}`, async (route) => {
       if (route.request().method() === 'PUT') {
@@ -185,10 +200,11 @@ test('preserves top, middle and bottom detail-edit context across cancel, failur
     await wheelUntilVisible(page, target)
     if (!(await target.getAttribute('class'))?.includes('expanded')) await target.locator('.accounting-resource-summary').click()
     await wheelUntilVisible(page, target.locator('[data-resource-edit="detail"]'))
+    await prepareDetailEditor(target, mobile)
     const beforeTop = await rowTop(target)
     const beforeScroll = await page.evaluate(() => scrollY)
     const historyLength = await page.evaluate(() => history.length)
-    await target.locator('[data-resource-edit="detail"]').click()
+    await activateDetailEditor(target, mobile)
     dialog = page.getByRole('dialog', { name: `编辑资源：${names[17]}` })
     await dialog.getByLabel('资源备注').fill(`${prefix}_SAVED_NOTE`)
     await dialog.getByRole('button', { name: '保存修改' }).click()
@@ -212,10 +228,11 @@ test('preserves search and merchant grouping while allowing edited resources to 
   const prefix = `E2E_TEST_V1310_TASK01_B_${Date.now()}`
   const merchantA = `${prefix}_MERCHANT_A`
   const merchantB = `${prefix}_MERCHANT_B`
+  const mobile = testInfo.project.name === 'mobile-chromium'
   const filterNames = Array.from({ length: 12 }, (_, index) => `${prefix}_FILTER_${String(index).padStart(2, '0')}`)
 
   await authenticate(page)
-  await openAccounting(page, testInfo.project.name === 'mobile-chromium')
+  await openAccounting(page, mobile)
   try {
     await createFixtures(page, [
       ...filterNames.map((name) => ({ name, merchant_name: merchantA, expires_on: shanghaiDateOffset(30) })),
@@ -226,8 +243,9 @@ test('preserves search and merchant grouping while allowing edited resources to 
     const filteredTarget = row(page, filterNames[11])
     await wheelUntilVisible(page, filteredTarget)
     await filteredTarget.locator('.accounting-resource-summary').click()
+    await prepareDetailEditor(filteredTarget, mobile)
     const scrollBeforeRename = await page.evaluate(() => scrollY)
-    await filteredTarget.locator('[data-resource-edit="detail"]').click()
+    await activateDetailEditor(filteredTarget, mobile)
     let dialog = page.getByRole('dialog', { name: `编辑资源：${filterNames[11]}` })
     await dialog.getByLabel('资源名称 *').fill(`${prefix}_RENAMED_OUTSIDE_FILTER`)
     await dialog.getByRole('button', { name: '保存修改' }).click()
@@ -244,7 +262,7 @@ test('preserves search and merchant grouping while allowing edited resources to 
     await groupAButton.click()
     const movingTarget = row(page, filterNames[5])
     await wheelUntilVisible(page, movingTarget)
-    await openDetailEditor(movingTarget)
+    await openDetailEditor(movingTarget, mobile)
     dialog = page.getByRole('dialog', { name: `编辑资源：${filterNames[5]}` })
     const merchantInput = dialog.getByLabel('商家', { exact: true })
     await merchantInput.fill(merchantB)
@@ -279,8 +297,9 @@ test('keeps the expired page context when an edit moves a bottom resource to ove
     const target = row(page, names[13])
     await wheelUntilVisible(page, target)
     await target.locator('.accounting-resource-summary').click()
+    await prepareDetailEditor(target, mobile)
     const scrollBefore = await page.evaluate(() => scrollY)
-    await target.locator('[data-resource-edit="detail"]').click()
+    await activateDetailEditor(target, mobile)
     const dialog = page.getByRole('dialog', { name: `编辑资源：${names[13]}` })
     await dialog.getByLabel('到期日期', { exact: true }).fill(shanghaiDateOffset(30))
     await dialog.getByRole('button', { name: '保存修改' }).click()

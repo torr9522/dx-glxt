@@ -11,7 +11,7 @@ const props = defineProps<{
   detail?: AccountingResource
   revealedPassword?: string
 }>()
-const emit = defineEmits<{ toggle: []; edit: []; renew: []; delete: []; reveal: [] }>()
+const emit = defineEmits<{ toggle: []; edit: [entry: 'detail' | 'row']; renew: []; delete: []; reveal: [] }>()
 const passwordVisible = ref(false)
 const copied = ref('')
 const copyError = ref('')
@@ -59,10 +59,10 @@ function togglePassword() {
         <span><span>{{ resource.billing_cycle || '未记录' }}</span><small><a v-if="safeRenewalUrl(resource.renewal_url)" :href="safeRenewalUrl(resource.renewal_url)" target="_blank" rel="noopener noreferrer" @click.stop>{{ renewalUrlLabel(resource.renewal_url) }}</a><span v-else>未记录</span></small></span>
         <span class="resource-amount-summary"><span>{{ purchaseAmount ? `${purchaseAmount}${purchaseCurrency ? ` ${purchaseCurrency}` : ''}` : '未记录' }}</span><small v-if="purchaseAmount && purchaseCurrency && estimatedCny">预估 CNY {{ estimatedCny }}</small></span>
         <AccountingExpiryStatus :status="resource.expiration_status" :expires-on="resource.expires_on" />
-      </div><button class="button secondary small resource-renew-quick" type="button" :aria-label="`续期 ${resource.name}`" @click="emit('renew')"><RefreshCw :size="14" />续期</button></div>
+      </div><div class="resource-quick-actions"><button class="button secondary small resource-edit-quick" type="button" :aria-label="`编辑 ${resource.name}`" data-resource-edit="row" @click.stop="emit('edit', 'row')"><Edit3 :size="14" />编辑</button><button class="button secondary small resource-renew-quick" type="button" :aria-label="`续期 ${resource.name}`" @click.stop="emit('renew')"><RefreshCw :size="14" />续期</button></div></div>
     <p v-if="copyError" class="form-error resource-copy-error" role="alert">{{ copyError }}</p>
     <div v-if="expanded" class="accounting-resource-detail">
-      <div class="resource-detail-toolbar"><div><strong>资源详情</strong><span>敏感密码仅在主动查看时解密</span></div><div><button class="button secondary small" type="button" @click="emit('renew')"><RefreshCw :size="14" />续期</button><button class="button secondary small" type="button" data-resource-edit="detail" @click="emit('edit')"><Edit3 :size="14" />编辑</button><button class="button danger small" type="button" @click="emit('delete')"><Trash2 :size="14" />删除</button></div></div>
+      <div class="resource-detail-toolbar"><div><strong>资源详情</strong><span>敏感密码仅在主动查看时解密</span></div><div><button class="button secondary small" type="button" @click="emit('renew')"><RefreshCw :size="14" />续期</button><button class="button secondary small" type="button" data-resource-edit="detail" @click="emit('edit', 'detail')"><Edit3 :size="14" />编辑</button><button class="button danger small" type="button" @click="emit('delete')"><Trash2 :size="14" />删除</button></div></div>
       <div v-if="!detail" class="resource-detail-loading">正在读取完整资料…</div>
       <template v-else>
         <dl class="resource-detail-grid">

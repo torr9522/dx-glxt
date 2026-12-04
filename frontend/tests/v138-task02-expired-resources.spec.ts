@@ -177,7 +177,7 @@ test.describe('v1.3.8 task 02 expired Resource derived view', () => {
 
     target = row(page, `${prefix}_DAY8_CLEAR`)
     await target.locator('.accounting-resource-summary').click()
-    await target.getByRole('button', { name: '编辑' }).click()
+    await target.locator('[data-resource-edit="detail"]').click()
     dialog = page.getByRole('dialog', { name: /编辑资源/ })
     await dialog.getByLabel('到期日期', { exact: true }).fill('')
     await dialog.getByRole('button', { name: '保存修改' }).click()
@@ -188,7 +188,7 @@ test.describe('v1.3.8 task 02 expired Resource derived view', () => {
     await expect(row(page, `${prefix}_DAY8_CLEAR`)).toBeVisible()
     target = row(page, `${prefix}_FUTURE_ARCHIVE`)
     await target.locator('.accounting-resource-summary').click()
-    await target.getByRole('button', { name: '编辑' }).click()
+    await target.locator('[data-resource-edit="detail"]').click()
     dialog = page.getByRole('dialog', { name: /编辑资源/ })
     await dialog.getByLabel('到期日期', { exact: true }).fill(shanghaiDateOffset(-8))
     await dialog.getByRole('button', { name: '保存修改' }).click()

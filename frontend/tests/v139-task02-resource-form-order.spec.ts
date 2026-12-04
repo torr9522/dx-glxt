@@ -95,7 +95,7 @@ test('places merchant before resource name without changing create or edit paylo
     expect(writes.at(-1)?.name).toBe(resourceName)
 
     await row.locator('.accounting-resource-summary').click()
-    await row.getByRole('button', { name: '编辑' }).click()
+    await row.locator('[data-resource-edit="detail"]').click()
     dialog = page.getByRole('dialog', { name: `编辑资源：${resourceName}` })
     await expectFirstRowOrder(page, dialog)
     await expect(dialog.getByLabel('资源名称 *')).toHaveValue(resourceName)

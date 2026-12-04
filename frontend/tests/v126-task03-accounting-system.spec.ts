@@ -157,7 +157,7 @@ test.describe('v1.2.6 task 03 independent accounting system', () => {
     await hk.getByRole('button', { name: '查看密码' }).click()
     await expect(hk.getByText('E2E-secret-Resource-126')).toBeVisible()
     await hk.getByRole('button', { name: '隐藏密码' }).click()
-    await hk.getByRole('button', { name: '编辑' }).click()
+    await hk.locator('[data-resource-edit="detail"]').click()
     let editor = page.getByRole('dialog', { name: /编辑资源/ })
     const updatedName = `${resourceNames.a} updated`
     await editor.getByLabel('资源名称 *').fill(updatedName)
@@ -186,7 +186,7 @@ test.describe('v1.2.6 task 03 independent accounting system', () => {
     await openAccounting(page, mobile)
     hk = page.locator('.accounting-resource-record').filter({ hasText: updatedName }).first()
     await hk.locator('.accounting-resource-summary').click()
-    await hk.getByRole('button', { name: '编辑' }).click()
+    await hk.locator('[data-resource-edit="detail"]').click()
     editor = page.getByRole('dialog', { name: /编辑资源/ })
     const afterBackupName = `${resourceNames.a} after backup`
     await editor.getByLabel('资源名称 *').fill(afterBackupName)

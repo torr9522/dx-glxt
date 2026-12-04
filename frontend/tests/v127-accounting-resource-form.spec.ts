@@ -93,7 +93,7 @@ test.describe('accounting resource form dates, currency and estimated CNY', () =
     await expect(record.locator('.resource-detail-grid')).toContainText('2026-11-03')
     await expect(record.locator('.resource-detail-grid')).toContainText('2027-12-04')
 
-    await record.getByRole('button', { name: '编辑' }).click()
+    await record.locator('[data-resource-edit="detail"]').click()
     dialog = page.getByRole('dialog', { name: /编辑资源/ })
     await expect(dialog.getByLabel('购买日期', { exact: true })).toHaveValue('2026-11-03')
     await expect(dialog.getByLabel('到期日期', { exact: true })).toHaveValue('2027-12-04')

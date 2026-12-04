@@ -90,7 +90,7 @@ async function expectDesktopColumnsAligned(page: Page, prefix: string) {
   await expect(cells).toHaveCount(5)
   const headerBoxes = await Promise.all(Array.from({ length: 6 }, (_, index) => header.nth(index).boundingBox()))
   const cellBoxes = await Promise.all(Array.from({ length: 5 }, (_, index) => cells.nth(index).boundingBox()))
-  const actionBox = await firstRow.locator('.resource-renew-quick').boundingBox()
+  const actionBox = await firstRow.locator('.resource-quick-actions').boundingBox()
   for (let index = 0; index < 5; index += 1) {
     expect(headerBoxes[index]).not.toBeNull()
     expect(cellBoxes[index]).not.toBeNull()

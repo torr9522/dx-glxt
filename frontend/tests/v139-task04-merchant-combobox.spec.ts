@@ -150,7 +150,7 @@ test('searches existing merchants with bounded mouse and keyboard interaction', 
 
     const row = page.locator('.accounting-resource-record').filter({ hasText: prefix + '_RESOURCE' }).first()
     await row.locator('.accounting-resource-summary').click()
-    await row.getByRole('button', { name: '编辑' }).click()
+    await row.locator('[data-resource-edit="detail"]').click()
     dialog = page.getByRole('dialog', { name: '编辑资源：' + prefix + '_RESOURCE' })
     await dialog.getByLabel('商家', { exact: true }).focus()
     await expect(dialog.getByRole('option', { name: new RegExp(chinese) })).toHaveAttribute('aria-selected', 'true')

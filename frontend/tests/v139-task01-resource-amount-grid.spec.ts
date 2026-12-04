@@ -86,7 +86,7 @@ async function expectGridAligned(page: Page, row: Locator) {
     expect(Math.abs(box.header!.x - box.cell!.x)).toBeLessThanOrEqual(1)
     expect(Math.abs(box.header!.width - box.cell!.width)).toBeLessThanOrEqual(1)
   }
-  const action = await row.locator('.resource-renew-quick').boundingBox()
+  const action = await row.locator('.resource-quick-actions').boundingBox()
   const actionHeader = await header.nth(5).boundingBox()
   expect(action).not.toBeNull()
   expect(actionHeader).not.toBeNull()

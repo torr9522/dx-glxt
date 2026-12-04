@@ -85,7 +85,7 @@ test('keeps currency values and other displays unchanged while localizing editor
     expect(stored.estimated_cny).toBe('66.63')
 
     await row.locator('.accounting-resource-summary').click()
-    await row.getByRole('button', { name: '编辑' }).click()
+    await row.locator('[data-resource-edit="detail"]').click()
     dialog = page.getByRole('dialog', { name: `编辑资源：${name}` })
     await expect(dialog.getByLabel('货币')).toHaveValue('USD')
     await expect(dialog.getByLabel('货币').locator('option:checked')).toHaveText('USD（美元）')

@@ -116,7 +116,7 @@ test.describe('v1.3.5 task 01 optional server configuration', () => {
     await expect(record.locator('.resource-detail-grid')).toContainText('50G NVMe')
     await expect(record.locator('.resource-detail-grid')).toContainText('Los Angeles')
     await expect(record.locator('.resource-detail-grid')).toContainText('100G/month')
-    await record.getByRole('button', { name: '编辑' }).click()
+    await record.locator('[data-resource-edit="detail"]').click()
     dialog = page.getByRole('dialog', { name: /编辑资源/ })
     await dialog.getByLabel('计算配置').fill('2C4G')
     await dialog.getByLabel('硬盘').fill('')

@@ -109,7 +109,7 @@ test.describe('v1.3.0 task 09 accounting soft date binding', () => {
 
     let row = page.locator('.accounting-resource-record').filter({ hasText: name }).first()
     await row.locator('.accounting-resource-summary').click()
-    await row.getByRole('button', { name: '编辑' }).click()
+    await row.locator('[data-resource-edit="detail"]').click()
     dialog = page.getByRole('dialog', { name: /编辑资源/ })
     await expect(dialog.getByLabel('付款周期')).toHaveValue('年付')
     await expect(dialog.getByLabel('购买日期', { exact: true })).toHaveValue('2026-04-10')
