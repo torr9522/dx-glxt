@@ -4,8 +4,7 @@ Updated: 2026-12-04 (Asia/Shanghai)
 
 ## Version and Git
 
-- Current release candidate: v1.3.11; formal Annotated Tag `release/v1.3.11` resolves its immutable Release Commit after this commit is created.
-- Current production release remains v1.3.10 / `release/v1.3.10`, Release Commit `2a0e915a382e4c8599c342269c3b3ab85b81e69a`, until the attested v1.3.11 Artifact passes deployment gates.
+- Current production release: v1.3.11 / `release/v1.3.11`, Release Commit `72641672ab27390734fbe7fe85aa15d1b278cec0`.
 - v1.3.11 runtime fix Tag: `fix/086-v1311-route-history-context`.
 - v1.3.11 test-maintenance Tags: `test/084-v1310-legacy-isolation`, `test/085-v1310-v122-dedicated-runner`, `test/087-v1310-search-result-order` and `test/088-v1310-dual-create-cleanup`; they do not change runtime behavior.
 - v1.3.10 independent task Tags: `fix/080-v1310-edit-context` and `feature/081-v1310-row-quick-edit`.
@@ -26,7 +25,7 @@ Updated: 2026-12-04 (Asia/Shanghai)
 - CI detached-checksum working-directory fix Tag: `fix/049-v131-artifact-checksum-cwd`.
 - Supply-chain policy Tag: `security/050-v131-pinned-ci-provenance`.
 - v1.3.0 independent task Tags: `feature/036`, `fix/037`, `security/038`, `fix/039`, `perf/040`, `qa/041`, `fix/042`, `fix/043`, `feature/044`, `feature/045` and `feature/046` with their full `-v130-*` names in Git.
-- Current runtime release: `release/v1.3.10`.
+- Current runtime release: `release/v1.3.11`.
 - Local branch: `main`.
 - Public repository: `https://github.com/torr9522/dx-glxt`.
 - Visibility / default branch: Public / `main`.
@@ -73,13 +72,16 @@ GitHub Actions builds/tests Vue and Python dependencies, emits an attested immut
 
 The Artifact contains a hash-locked CPython 3.11 wheelhouse, final `frontend/dist`, backend runtime source, install/health/rollback scripts, Manifest, detached archive digest and Python/frontend CycloneDX SBOMs. Runtime data and Fernet keys are always external.
 
-## Verified v1.3.11 candidate gates
+## Verified v1.3.11 release gates
 
 - Original broad-history evidence: 96 PASS, 4 FAIL, 11 conditional SKIP and 13 NOT_RUN. The four direct failures were v120 history context, two cascade fixed-count failures caused by its leaked fixtures, and desktop/mobile v122 startup tests running against a normal build; the 13 NOT_RUN were serial cascade, not hidden product results.
 - Final normal-build matrix on a fresh dual database: 98 PASS, 26 explicit project/build-conditional SKIP, 0 FAIL and 0 NOT_RUN. The dedicated v122 runner independently records 14 PASS with an automated six-Route DEMO fixture, 500ms/0ms build marker, residue 0, integrity `ok` and FK 0.
 - Backend regression: 70 PASS with one known third-party warning. Production frontend type check/build: PASS. The v120 focused regression records 4 PASS and two project-conditional skips.
 - Headed Google Chrome 158 used visible locator input/clicks, mouse-wheel scrolling and a real toolbar Back click. Search, person view, local status filter and reachable row context restored; temporary expansion reset; Console errors and failed requests were zero.
-- Line/accounting schemas remain 7/5. The change does not modify Routes, Resources, Merchants, topology, credentials, amounts, dates, Fernet ciphertext or production data. Real Android Chrome remains blocked without an authorized device.
+- Tag Actions run `47253063435` and rerun main Actions `47253058806` passed all jobs and Attestation. The first main attempt's only failure was a transient GitHub OIDC discovery timeout; the successful rerun is retained rather than hiding the original infrastructure failure.
+- Formal Artifact `dx-glxt-v1.3.11-linux-amd64.tar.gz` has SHA256 `9e01ab72a6ac3ea59b1b1eb36ad48f102d221f50c3fe9837e9ead2e16ba9867b`; detached/internal hashes, Manifest/BUILD_INFO, dual CycloneDX SBOMs, 22 binary wheels, zero sdist and GitHub provenance passed.
+- Artifact-only deployment, Gate v2 and v1.3.11 -> v1.3.10 -> v1.3.11 rollback/forward passed. Production remains at 10 Routes, 32 Resources, 22 Merchants and schemas 7/5; integrity is `ok`, FK and E2E residue are zero, Fernet recovery pairing and both business digests are unchanged.
+- The change does not modify topology, credentials, amounts, dates, Fernet ciphertext or production business data. Real Android Chrome remains blocked without an authorized device.
 
 ## Verified v1.3.10 release gates
 
