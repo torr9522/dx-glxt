@@ -49,6 +49,7 @@ cp -a "$repo_root/build/wheelhouse/." "$stage/wheelhouse/"
 cp -a "$repo_root/backend/requirements-runtime.lock" "$stage/"
 cp -a "$repo_root/deploy/artifact/." "$stage/install/"
 cp -a "$repo_root/deploy/sqlite_backup.py" "$stage/install/"
+cp -a "$repo_root/deploy/install-dx-glxt.sh" "$stage/install/one-click-install.sh"
 cp -a "$repo_root/deploy/lineatlas.service" \
   "$repo_root/deploy/lineatlas.env.example" "$stage/config/"
 cp -a "$repo_root/build/SBOM-python.cdx.json" \
@@ -94,5 +95,11 @@ tar --sort=name --mtime="@$source_date_epoch" --owner=0 --group=0 \
 (
   cd "$output_dir"
   sha256sum "$artifact_name.tar.gz" > "$artifact_name.tar.gz.sha256"
+)
+install -m 0755 "$repo_root/deploy/install-dx-glxt.sh" \
+  "$output_dir/install-dx-glxt.sh"
+(
+  cd "$output_dir"
+  sha256sum install-dx-glxt.sh > install-dx-glxt.sh.sha256
 )
 printf '%s\n' "$output_dir/$artifact_name.tar.gz"

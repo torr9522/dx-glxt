@@ -4,6 +4,43 @@ DX-GLXT v1.3.11 uses a CI Artifact-only production model. Production hosts run
 the application; they do not build it. Examples use only the fictional host
 `dx-glxt.example.com`.
 
+## One-click installation
+
+The public installer supports a clean Debian 12 amd64 host running systemd. DNS
+must already point the requested hostname at the host. It installs missing
+download/runtime packages, verifies the selected GitHub Release and its
+attestation, installs the application and Caddy, obtains real TLS and leaves the
+first-administrator flow to the web UI. It does not change firewall rules and
+does not enable scheduled backups.
+
+Latest stable release:
+
+```bash
+apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y ca-certificates curl wget && \
+  bash <(curl -fsSL https://github.com/torr9522/dx-glxt/releases/latest/download/install-dx-glxt.sh) \
+  --domain dx-glxt.example.com --release latest --yes --auto-reboot
+```
+
+Pinned release (replace `vX.Y.Z` with an existing formal Release):
+
+```bash
+bash <(curl -fsSL https://github.com/torr9522/dx-glxt/releases/download/release/vX.Y.Z/install-dx-glxt.sh) \
+  --domain dx-glxt.example.com --release vX.Y.Z --yes --auto-reboot
+```
+
+Hosts with wget but no curl can bootstrap curl first without bypassing TLS:
+
+```bash
+apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y ca-certificates curl wget && \
+  bash <(wget -qO- https://github.com/torr9522/dx-glxt/releases/latest/download/install-dx-glxt.sh) \
+  --domain dx-glxt.example.com --release latest --yes --auto-reboot
+```
+
+Use `--help` to inspect the complete interface. Re-running against an existing
+installation exits without replacing databases, the Fernet key, environment or
+Caddy snippet. Use the documented upgrade or restore workflow for an existing
+host.
+
 ## Minimal production prerequisites
 
 - Debian 12 x86_64 with CPython 3.11 and `python3-venv`.
