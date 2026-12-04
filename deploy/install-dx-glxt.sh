@@ -183,7 +183,9 @@ fi
 
 install -d -o root -g root -m 0700 "$STATE_DIR"
 install -d -o root -g root -m 0755 "$(dirname "$INSTALLED_SCRIPT")"
-install -o root -g root -m 0755 "${BASH_SOURCE[0]}" "$INSTALLED_SCRIPT"
+if [[ "$(readlink -f "${BASH_SOURCE[0]}")" != "$INSTALLED_SCRIPT" ]]; then
+  install -o root -g root -m 0755 "${BASH_SOURCE[0]}" "$INSTALLED_SCRIPT"
+fi
 touch "$LOG_FILE"
 chmod 0600 "$LOG_FILE"
 exec > >(tee -a "$LOG_FILE") 2>&1
