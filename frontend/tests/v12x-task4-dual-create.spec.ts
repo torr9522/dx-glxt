@@ -10,6 +10,7 @@ mkdirSync(evidenceDir, { recursive: true })
 
 const formRouteName = 'E2E_TEST 双模式表单线路'
 const graphRouteName = 'E2E_TEST 双模式关系图线路'
+const testPersonNames = ['E2E_TEST 双模式用户A', 'E2E_TEST 双模式用户B']
 
 async function authenticate(page: Page) {
   await page.goto('/')
@@ -139,7 +140,7 @@ async function deleteVisibleRoute(page: Page, routeName: string) {
 async function cleanupTestPeople(page: Page) {
   await page.getByRole('link', { name: '数据管理' }).click()
   await page.getByRole('button', { name: /^使用者\s*\d+$/ }).click()
-  for (const name of ['E2E_TEST 双模式用户A', 'E2E_TEST 双模式用户B']) {
+  for (const name of testPersonNames) {
     const row = page.locator('.record-row').filter({ hasText: name }).first()
     if (!(await row.isVisible().catch(() => false))) continue
     page.once('dialog', (dialog) => dialog.accept())
@@ -151,6 +152,24 @@ async function cleanupTestPeople(page: Page) {
 
 test.describe.serial('v1.2.x task 4 dual route creation', () => {
   test.setTimeout(120_000)
+
+  test.afterEach(async ({ page }) => {
+    await authenticate(page)
+    await page.evaluate(async ({ routeNames, personNames }) => {
+      const auth = await fetch('/api/auth/status', { credentials: 'same-origin' }).then((response) => response.json())
+      const headers = { 'X-CSRF-Token': auth.csrf_token }
+      const routes = await fetch('/api/business-routes', { credentials: 'same-origin' }).then((response) => response.json())
+      for (const route of routes.filter((item: { name: string }) => routeNames.includes(item.name))) {
+        const response = await fetch(`/api/business-routes/${route.id}`, { method: 'DELETE', credentials: 'same-origin', headers })
+        if (!response.ok && response.status !== 404) throw new Error(`dual-create route cleanup failed: ${response.status}`)
+      }
+      const people = await fetch('/api/persons', { credentials: 'same-origin' }).then((response) => response.json())
+      for (const person of people.filter((item: { name: string }) => personNames.includes(item.name))) {
+        const response = await fetch(`/api/persons/${person.id}`, { method: 'DELETE', credentials: 'same-origin', headers })
+        if (!response.ok && response.status !== 404) throw new Error(`dual-create person cleanup failed: ${response.status}`)
+      }
+    }, { routeNames: [formRouteName, graphRouteName], personNames: testPersonNames })
+  })
 
   test('desktop creates equivalent route records with form and graph, then cross-edits them', async ({ page }, testInfo) => {
     test.skip(testInfo.project.name !== 'desktop-chromium', 'desktop-only')
