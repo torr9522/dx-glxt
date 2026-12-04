@@ -3,6 +3,7 @@
 ## Current line
 
 - 当前生产版本：v1.3.11 / `release/v1.3.11`，Release Commit `72641672ab27390734fbe7fe85aa15d1b278cec0`。
+- v1.3.10 是上一正式运行版本；其 Artifact、部署和验收记录属于历史证据，不代表当前 Runtime。
 - v1.3.11 运行修复由 `fix/086-v1311-route-history-context` 标记；`test/084-v1310-legacy-isolation`、`test/085-v1310-v122-dedicated-runner`、`test/087-v1310-search-result-order` 与 `test/088-v1310-dual-create-cleanup` 只维护测试基础设施。
 - v1.3.10 的两个运行改动分别由 `fix/080-v1310-edit-context` 与 `feature/081-v1310-row-quick-edit` 标记；`test/082-v1310-edit-context-compat` 只维护测试。
 - 线路 schema：7；记账 schema：5。

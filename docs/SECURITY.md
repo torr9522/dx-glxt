@@ -61,6 +61,8 @@ Examples use `example.invalid`, `example.com` and RFC 5737 TEST-NET ranges. `.gi
 
 Before public push scan current tree and all Git objects with Gitleaks (or equivalent mature scanner), inspect paths/messages/Annotated Tag messages and run a known-production-value denylist locally. Do not bypass GitHub Push Protection.
 
+Historical infrastructure references never grant current operational authority. When the user reassigns a former DX-GLXT host or domain to another independent purpose, it leaves the DX-GLXT asset boundary immediately. DX-GLXT agents must not connect to, probe or modify it, and must not infer from that prohibition that the asset was cancelled or that its current DNS is stale.
+
 ## Artifact supply-chain boundary
 
 The runtime archive is accepted only when three independent checks agree:

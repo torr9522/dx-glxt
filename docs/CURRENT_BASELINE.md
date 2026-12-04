@@ -5,6 +5,7 @@ Updated: 2026-12-04 (Asia/Shanghai)
 ## Version and Git
 
 - Current production release: v1.3.11 / `release/v1.3.11`, Release Commit `72641672ab27390734fbe7fe85aa15d1b278cec0`.
+- v1.3.10 is the immediately previous production release; its historical Artifact and acceptance evidence remain valid but do not describe the current runtime.
 - v1.3.11 runtime fix Tag: `fix/086-v1311-route-history-context`.
 - v1.3.11 test-maintenance Tags: `test/084-v1310-legacy-isolation`, `test/085-v1310-v122-dedicated-runner`, `test/087-v1310-search-result-order` and `test/088-v1310-dual-create-cleanup`; they do not change runtime behavior.
 - v1.3.10 independent task Tags: `fix/080-v1310-edit-context` and `feature/081-v1310-row-quick-edit`.
@@ -32,6 +33,8 @@ Updated: 2026-12-04 (Asia/Shanghai)
 - Resolve any release Commit with `git rev-list -n 1 release/vX.Y.Z`; do not assume current `main` is byte-identical to the latest runtime release after test/documentation maintenance.
 - Remote branches: only `main`.
 - Only `main` is a publishable branch; feature and release markers are Annotated Tags, not remote branches.
+
+Private infrastructure identities are maintained in the private handoff report, not this public repository. A historical DX-GLXT host or domain that the user has reassigned to another purpose is outside the DX-GLXT asset boundary: future DX-GLXT work must not connect to, probe, deploy to or modify it. That access prohibition does not by itself mean the host is cancelled, absent or erroneous.
 
 The Commit ID changed because first-publication history cleanup replaced production identifiers and removed a private prototype. A verified offline Bundle and mapping are intentionally outside this public repository. Tag names/messages and development topology are preserved.
 
