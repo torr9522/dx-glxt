@@ -31,6 +31,18 @@ async function authenticate(page: Page) {
 }
 
 test.describe.serial('v1.2.2 task 1 bounded startup and route loading', () => {
+  test.beforeEach(async ({ request }) => {
+    const response = await request.get('/v122-test-build.json')
+    const contentType = response.headers()['content-type'] || ''
+    test.skip(!contentType.includes('application/json'), 'requires scripts/run-v122-browser-regression.sh short-timeout build')
+    expect(response.ok()).toBe(true)
+    expect(await response.json()).toEqual({
+      suite: 'v122-startup-lifecycle',
+      api_timeout_ms: 500,
+      api_retry_delay_ms: 0,
+    })
+  })
+
   test('initialization timeout exits loading and manual retry recovers', async ({ page }) => {
     await page.route('**/api/auth/status', (route) => delayedJson(route, { setup_required: false, authenticated: false }))
     await page.goto('/')
