@@ -32,6 +32,12 @@ fi
   -r "$artifact_root/requirements-runtime.lock"
 "$venv_dir/bin/python" -m pip check
 
+# The one-click installer intentionally runs with umask 077. Keep the runtime
+# root-owned and read-only to the service account, while allowing it to traverse
+# the venv and execute its entry points.
+chown -R root:root "$venv_dir"
+chmod -R u=rwX,go=rX "$venv_dir"
+
 shebang=$(head -n 1 "$venv_dir/bin/uvicorn")
 [[ "$shebang" == "#!$venv_dir/bin/python" || "$shebang" == "#!$venv_dir/bin/python3" ]] || {
   echo "uvicorn shebang mismatch: expected final venv path" >&2

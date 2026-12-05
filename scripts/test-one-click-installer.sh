@@ -147,6 +147,63 @@ fi
 EOF
 chmod 0755 "$fake_bin"/*
 
+# A strict installer umask must not leave the root-owned runtime inaccessible
+# to the unprivileged systemd service account.
+runtime_fixture=/tmp/runtime-permission-artifact
+runtime_venv=/tmp/runtime-permission-venv
+runtime_python=/tmp/runtime-permission-python
+mkdir -p "$runtime_fixture/install" "$runtime_fixture/wheelhouse"
+printf '%s\n' '{"version":"1.3.11"}' > "$runtime_fixture/manifest.json"
+touch "$runtime_fixture/requirements-runtime.lock"
+cat > "$runtime_fixture/install/preflight.sh" <<'EOF'
+#!/usr/bin/env bash
+exit 0
+EOF
+cat > "$runtime_fixture/install/verify-artifact.sh" <<'EOF'
+#!/usr/bin/env bash
+exit 0
+EOF
+cat > "$runtime_python" <<'EOF'
+#!/usr/bin/env bash
+set -euo pipefail
+if [[ "${1:-}" == - ]]; then
+  printf '%s\n' '1.3.11'
+  exit 0
+fi
+if [[ "${1:-}" == -m && "${2:-}" == venv ]]; then
+  target=$3
+  install -d -m 0700 "$target/bin" "$target/lib"
+  cat > "$target/bin/python" <<'PYTHON'
+#!/usr/bin/env bash
+exit 0
+PYTHON
+  cat > "$target/bin/uvicorn" <<UVICORN
+#!$target/bin/python
+exit 0
+UVICORN
+  printf '%s\n' 'runtime fixture' > "$target/lib/runtime.py"
+  chmod 0700 "$target/bin/python" "$target/bin/uvicorn"
+  chmod 0600 "$target/lib/runtime.py"
+  exit 0
+fi
+exit 1
+EOF
+chmod 0755 "$runtime_fixture/install/"*.sh "$runtime_python"
+(
+  umask 077
+  PYTHON_BIN="$runtime_python" \
+    /src/deploy/artifact/install-runtime.sh "$runtime_fixture" "$runtime_venv"
+)
+test "$(stat -c '%a:%U:%G' "$runtime_venv")" = 755:root:root
+test "$(stat -c '%a:%U:%G' "$runtime_venv/bin")" = 755:root:root
+test "$(stat -c '%a:%U:%G' "$runtime_venv/bin/uvicorn")" = 755:root:root
+test "$(stat -c '%a:%U:%G' "$runtime_venv/lib/runtime.py")" = 644:root:root
+test -z "$(find "$runtime_venv" -xdev -perm /022 -print -quit)"
+setpriv --reuid=65534 --regid=65534 --clear-groups \
+  "$runtime_venv/bin/uvicorn"
+! setpriv --reuid=65534 --regid=65534 --clear-groups \
+  touch "$runtime_venv/unprivileged-write" 2>/dev/null
+
 commit=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 tag=feature/093-v1312-kernel-reboot-resume
 artifact_name=dx-glxt-v1.3.11-linux-amd64
