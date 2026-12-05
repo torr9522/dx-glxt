@@ -9,7 +9,10 @@ Updated: 2026-12-05 (Asia/Shanghai)
 - v1.3.14 stable-resume fix Tag: `fix/103-v1314-stable-release-resume`.
 - v1.3.13 stream-entry fix Tag: `fix/102-v1313-stream-installer-persistence`.
 - v1.3.12 task Tags: `feature/091-v1312-manual-backup-only`, `feature/092-v1312-one-click-installer`, `feature/093-v1312-kernel-reboot-resume`, `test/096-v1312-installer-state-machine`, `fix/097-v1312-security-repository-bootstrap`, `fix/098-v1312-public-attestation-bundle`, `fix/099-v1312-runtime-venv-permissions`, `feature/100-v1312-acme-environment-selection` and `fix/101-v1312-ext4-regression-classification`.
-- v1.3.10 is the immediately previous production release; its historical Artifact and acceptance evidence remain valid but do not describe the current runtime.
+- v1.3.11 is the production Runtime that actually ran immediately before v1.3.14 and remains the verified rollback baseline.
+- v1.3.13 is the immediately preceding formal Release Tag, but its clean-install resume validation failed before application/Caddy/ACME installation, so it was never deployed to production.
+- v1.3.12 is also a historical formal Release; its first formal clean-install exposed the streamed-entry persistence defect before application installation, so it did not become the final production Runtime.
+- v1.3.10 is an earlier historical production release. Its historical Artifact and acceptance evidence remain valid but do not describe either the current Runtime or its immediate predecessor.
 - v1.3.11 runtime fix Tag: `fix/086-v1311-route-history-context`.
 - v1.3.11 test-maintenance Tags: `test/084-v1310-legacy-isolation`, `test/085-v1310-v122-dedicated-runner`, `test/087-v1310-search-result-order` and `test/088-v1310-dual-create-cleanup`; they do not change runtime behavior.
 - v1.3.10 independent task Tags: `fix/080-v1310-edit-context` and `feature/081-v1310-row-quick-edit`.
@@ -81,6 +84,7 @@ The Artifact contains a hash-locked CPython 3.11 wheelhouse, final `frontend/dis
 
 ## Verified v1.3.14 release and recovery gates
 
+- Formal Artifact `dx-glxt-v1.3.14-linux-amd64.tar.gz` has SHA256 `e2a13515740ef31e234182414c0fcd8a5b870ed4cf450fd2310bfd1ec49a3600`; its detached/internal hashes, Manifest/BUILD_INFO, dual CycloneDX SBOMs, 22 binary wheels, zero sdist and GitHub Artifact Attestation passed.
 - The first formal v1.3.12 clean-install command exposed a stream-only defect before application installation: copying the still-open process-substitution `/dev/fd` produced a truncated resume script. No application assets, kernel update, certificate request or production change occurred, and that attempt is not counted as a clean install.
 - `fix/102-v1313-stream-installer-persistence` makes stable mode persist only the separately downloaded Release installer after detached SHA256 and GitHub-hosted Artifact Attestation verification against the selected Annotated Tag and Commit.
 - Formal v1.3.13 clean-install A then bootstrapped a minimal Debian host and installed and booted the fixed security kernel, but stable resume rejected the verified source Commit/ref loaded from root-owned state as candidate-only. It stopped before application, Caddy or ACME installation, is not counted as a clean install and made no production change.

@@ -60,6 +60,19 @@ npm --prefix frontend run dev -- --host 127.0.0.1
 
 完整说明见 [开发指南](docs/DEVELOPMENT_GUIDE.md) 和 [安装指南](docs/INSTALLATION.md)。
 
+## 生产一键安装
+
+全新的 Debian 12 amd64 主机可从正式 v1.3.14 Release 运行原生安装器：
+
+```bash
+apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y ca-certificates curl wget && \
+  bash <(curl -fsSL https://github.com/torr9522/dx-glxt/releases/download/release/v1.3.14/install-dx-glxt.sh) \
+  --domain dx-glxt.example.com --acme-environment production \
+  --release v1.3.14 --yes --auto-reboot
+```
+
+反复重装和验收必须把 ACME 环境改为 `staging`；只有确定保留、不再重装的最终服务器才使用 `production`。安装器可能升级安全内核、自动重启并通过一次性 systemd 单元续跑。新安装默认不启用定时备份，只保留按需手动备份/恢复能力。完整前置条件、wget 等价入口、供应链验证、内核/EXT4 门禁和幂等边界见 [安装指南](docs/INSTALLATION.md)。
+
 ## 验证
 
 ```bash

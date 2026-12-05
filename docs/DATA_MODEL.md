@@ -1,6 +1,6 @@
 # Data model
 
-字段以 v1.3.0 SQLAlchemy 模型为准。所有 UUID 主键均为 36 字符字符串；大多数实体带 UTC `created_at` / `updated_at`。
+本页以 v1.3.14 的 `backend/app/models.py`、`accounting_models.py`、Pydantic API schema 和已发布 migration 为共同基线。当前线路 schema 为 7，记账 schema 为 5。所有 UUID 主键均为 36 字符字符串；除明确列出的关联表和 Session 外，大多数实体带 UTC `created_at` / `updated_at`。
 
 ## Line database: `lineatlas.db` (schema 7)
 
@@ -42,7 +42,7 @@ Route 是业务中心。删除 Route 会 CASCADE 删除 RouteConnection、RouteS
 
 ### RouteSplitOutput (`route_split_outputs`)
 
-字段与 RouteStep 的网络/显示字段一致，另有 `landing_position` 指向同一线路中的落地步骤位置。`route_id` CASCADE，资产引用 RESTRICT，唯一 `(route_id, position)`。基础链路和分流出口不混表。
+字段与 RouteStep 的网络/显示字段一致（不含 `role`），另有 `landing_position` 指向同一线路中的落地步骤位置。`route_id` CASCADE，资产引用 RESTRICT，唯一 `(route_id, position)`。基础链路和分流出口不混表。
 
 ### RoutePerson (`route_people`)
 
@@ -65,9 +65,13 @@ Route 是业务中心。删除 Route 会 CASCADE 删除 RouteConnection、RouteS
 
 `schema_migrations(version, applied_at)` 记录版本。源码可确认：
 
-- schema 2：可选 IX/端点及分流相关兼容改动。
-- schema 3：业务线路字段、RouteStep、RoutePerson 等线路中心化结构。
-- schema 4–7：按后续版本逐步加入分流输出、自由字段、排序和 IPIdentity；精确 SQL 以 `migrations.py` 为准。
+- schema 1：初始 Panel、Host、Endpoint、Connection、Route、RouteConnection、Person、Assignment、User 和 LoginSession 结构。
+- schema 2：重建旧 Endpoint 表，使 `port` / `protocol` 可空并加入 `split_mode`；迁移前后核对行数并在恢复外键后执行 `foreign_key_check`。
+- schema 3：为 Route 加入 `expires_on`、`tags`、`source`、`split_mode`、`extra_data`，建立 RouteStep 与 RoutePerson，并从旧 RouteConnection / Assignment 关系填充兼容数据。
+- schema 4：建立 RouteSplitOutput，把旧 RouteStep 中的 `exit` 行迁移成独立、有序的分流出口，并保留其落地步骤位置关系。
+- schema 5：为 RouteStep 和 RouteSplitOutput 加入 `protocol_type`、`transport`、`panel_name`，从旧协议、Panel 引用和特定历史备注安全回填。
+- schema 6：为 Route 加入 `sort_order`，按当时的更新时间/名称生成稳定的初始添加顺序。
+- schema 7：建立独立 IpIdentity 表和唯一 IP/服务器名称索引。
 
 迁移只向前执行并在 ORM 建表前运行。任何新变更都必须追加版本，不得修改已发布迁移语义。
 
@@ -75,22 +79,29 @@ Route 是业务中心。删除 Route 会 CASCADE 删除 RouteConnection、RouteS
 
 ### Merchant (`merchants`)
 
-`id`; `name`(必填、索引); `name_key`(trim+casefold、唯一、索引); 时间戳。一对多 Resource。删除商家时 Resource 外键为 RESTRICT；API 在删除前返回 409。
+`id`; `name`(API trim 后必填、最大 160、索引); `name_key`(trim+casefold、唯一、索引); 时间戳。一对多 Resource。删除商家时 Resource 外键为 RESTRICT；API 在删除前检查引用并返回 409。
 
 ### Resource (`resources`)
 
-`id`; `name`(必填); 可空 `merchant_id`(RESTRICT); `acquisition_method`; `address`; 可空 `contact`(String 500); `domain`; `purchase_amount`(Numeric 14,2、非负); `estimated_cny`(Numeric 14,2、非负、可空); `currency`; `billing_cycle`; `purchase_date`; `expires_on`; `renewal_url`; 可空 `compute_spec`、`disk_spec`、`server_location`、`traffic_spec`(TEXT); `account`; `password_ciphertext`; `notes`; `sort_order`; 时间戳。
+`id`; `name`(API trim 后必填、最大 180、索引); 可空 `merchant_id`(RESTRICT); `acquisition_method`; `address`; 可空 `contact`(String 500); `domain`; 可空 `purchase_amount`(Numeric 14,2，API 限制非负); 可空 `estimated_cny`(Numeric 14,2，由后端按固定汇率权威计算，不接受客户端手填); `currency`; `billing_cycle`; `purchase_date`; `expires_on`; `renewal_url`; 可空 `compute_spec`、`disk_spec`、`server_location`、`traffic_spec`(schema 5 TEXT，API 各限制 1000 字符，空白保存为 NULL); `account`; `password_ciphertext`; `notes`; `sort_order`; 时间戳。
 
-`password_ciphertext` 只保存 Fernet 密文。API 列表/详情不返回该字段；`sort_order` 固定添加顺序。Resource 不包含 Route、RouteStep、Connection、Host、Endpoint 或 IpIdentity 外键。
+`password_ciphertext` 只保存 Fernet 密文；新增/编辑 API 接收临时 `password`，非空时加密，空编辑默认保留原密文，只有显式 `clear_password` 才清空。列表/详情不返回明文或密文字段，只返回 `has_password`，主动 reveal 需要已认证 Session 和 CSRF。`sort_order` 固定添加顺序。Resource 不包含 Route、RouteStep、Connection、Host、Endpoint 或 IpIdentity 外键。
 
 ### Migration history
 
-`accounting_schema_migrations(version, applied_at)` 由 `accounting_migrations.py` 管理，独立于线路 schema。schema 1 建立 Merchant/Resource；schema 2 以加法迁移增加可空 `estimated_cny`；schema 3 将非标准旧币种规范为 USD，并按固化汇率重算已有预估 CNY；schema 4 以加法迁移增加可空 `contact`；schema 5 以加法迁移增加四个可空服务器配置 TEXT 字段，旧记录保持 NULL。
+`accounting_schema_migrations(version, applied_at)` 由 `accounting_migrations.py` 管理，独立于线路 schema：
+
+- schema 1：建立 Merchant/Resource 基础结构和独立迁移表。
+- schema 2：以加法迁移增加可空 `estimated_cny`。
+- schema 3：将非空、非标准旧币种规范为 USD，并按固化汇率权威重算已有预估 CNY；受支持币种保持其规范化代码。
+- schema 4：以加法迁移增加可空 `contact`。
+- schema 5：以加法迁移增加可空 `compute_spec`、`disk_spec`、`server_location`、`traffic_spec` 四个 TEXT 字段；旧记录保持 NULL。
 
 ## Delete and isolation rules
 
 - 删除线路不会删除 Person、Host、Endpoint、Panel 或记账资源。
+- 删除 Route 会级联删除它自己的 RouteConnection、RouteStep、RouteSplitOutput 和 RoutePerson；被这些对象引用的全局资产仍受 RESTRICT 保护。
 - 删除记账资源不会修改任何线路表。
 - 被资源引用的 Merchant 不能删除；不会级联资源。
-- 两个数据库的备份、恢复和完整性检查必须独立执行。
-- Fernet 密钥不是数据库字段；恢复记账库时必须同步验证密钥恢复副本。
+- 线路与记账使用不同 Engine、Session、迁移表和 SQLite 文件，不存在跨库外键或自动同步；两个数据库的备份、恢复、`integrity_check` 和 `foreign_key_check` 必须分别执行。
+- Fernet 密钥不是数据库字段，也不在 Runtime Artifact 中；恢复 `accounting.db` 时必须同步恢复并验证与其中 `password_ciphertext` 配套的活动密钥/恢复副本。只恢复数据库或生成新 key 都可能使历史密文永久不可解密。
