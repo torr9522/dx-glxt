@@ -15,6 +15,16 @@ apt-get install -y --no-install-recommends \
   ca-certificates curl wget jq python3 tar gzip coreutils util-linux procps \
   iproute2 findutils gawk >/dev/null
 
+# Exercise the installer's security-source bootstrap from a minimal image that
+# exposes only the base Bookworm repository.
+cat > /etc/apt/sources.list.d/debian.sources <<'EOF'
+Types: deb
+URIs: http://deb.debian.org/debian
+Suites: bookworm
+Components: main
+Signed-By: /usr/share/keyrings/debian-archive-keyring.gpg
+EOF
+
 fake_bin=/tmp/fake-bin
 mkdir -p "$fake_bin" /run/systemd/system /boot/grub /etc/caddy
 printf '%s\n' '6.1.0-test-old' > /tmp/fake-kernel
@@ -215,6 +225,11 @@ grep -Fq 'kernel_after=6.1.0-test-fixed' /var/log/dx-glxt-installer.log
 grep -Fq 'kernel_package_after=6.1.192-3' /var/log/dx-glxt-installer.log
 grep -Fq 'auto_resume=PASS' /var/log/dx-glxt-installer.log
 grep -Fq 'ext4_regression_gate=PASS' /var/log/dx-glxt-installer.log
+grep -Fq 'bookworm_security_source=installed' /var/log/dx-glxt-installer.log
+grep -Fq 'bookworm_security_source=present' /var/log/dx-glxt-installer.log
+grep -Fq \
+  'deb https://security.debian.org/debian-security bookworm-security main' \
+  /etc/apt/sources.list.d/dx-glxt-debian-security.list
 grep -Fq 'RUNNING_KERNEL=6.1.0-test-fixed' \
   /var/lib/dx-glxt-installer/completion.env
 grep -Fq 'RUNNING_KERNEL_PACKAGE=6.1.192-3' \

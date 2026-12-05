@@ -272,6 +272,20 @@ command -v wget >/dev/null || die "wget installation failed"
 command -v jq >/dev/null || die "jq installation failed"
 command -v python3 >/dev/null || die "python3 installation failed"
 
+stage "Debian security repository"
+if ! grep -RqsE --include='*.list' --include='*.sources' \
+  '^[[:space:]]*[^#].*bookworm-security([[:space:]]|$)' \
+  /etc/apt/sources.list /etc/apt/sources.list.d 2>/dev/null; then
+  cat > /etc/apt/sources.list.d/dx-glxt-debian-security.list <<'EOF'
+deb https://security.debian.org/debian-security bookworm-security main
+EOF
+  chmod 0644 /etc/apt/sources.list.d/dx-glxt-debian-security.list
+  log "bookworm_security_source=installed"
+else
+  log "bookworm_security_source=present"
+fi
+apt-get update
+
 stage "storage and process health"
 
 hard_errors=$(journalctl -k -b --no-pager 2>/dev/null \
