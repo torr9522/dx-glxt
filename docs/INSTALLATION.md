@@ -14,6 +14,12 @@ explicitly selected ACME environment and leaves the first-administrator flow to
 the web UI. It does not change firewall rules and does not enable scheduled
 backups.
 
+It is not a shared-host deployment tool. If the target already serves other
+sites or has an established ingress proxy, do not run the installer, request
+`--auto-reboot` or let DX-GLXT replace host-level infrastructure. Follow the
+[shared-host migration](SHARED_HOST_MIGRATION.md) workflow and deploy only the
+verified Runtime into isolated paths behind the existing proxy.
+
 The required `--acme-environment` option prevents an installation from silently
 choosing a certificate authority. Use `staging` for repeated installation,
 reimage and acceptance cycles. It pins Caddy to Let's Encrypt's ACME Staging

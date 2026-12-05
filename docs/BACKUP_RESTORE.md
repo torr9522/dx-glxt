@@ -60,6 +60,12 @@ Perform drills on an isolated directory:
 
 Never use production data in public fixtures or CI.
 
+For a migration onto a server that already hosts unrelated applications, pair
+this database/key procedure with [Shared-host migration](SHARED_HOST_MIGRATION.md).
+The backup never owns the target host's proxy configuration, hostname,
+certificate assets or other services; restoring business data must not replace
+them.
+
 The v1.3.14 release gate completed this workflow on an isolated native Debian
 12 host using one maintenance-window package containing both SQLite snapshots
 and the matching Fernet key. Schema 7/5, row counts, integrity, foreign keys and

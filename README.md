@@ -73,6 +73,8 @@ apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y ca-certifica
 
 反复重装和验收必须把 ACME 环境改为 `staging`；只有确定保留、不再重装的最终服务器才使用 `production`。安装器可能升级安全内核、自动重启并通过一次性 systemd 单元续跑。新安装默认不启用定时备份，只保留按需手动备份/恢复能力。完整前置条件、wget 等价入口、供应链验证、内核/EXT4 门禁和幂等边界见 [安装指南](docs/INSTALLATION.md)。
 
+一键安装器仅适用于专用全新主机。已有其他网站、入口代理或共享服务的服务器必须使用[共享主机迁移流程](docs/SHARED_HOST_MIGRATION.md)，不得运行一键安装器或让单个应用接管整机配置。
+
 ## 验证
 
 ```bash
@@ -102,6 +104,7 @@ Rust/C/C++。完整流程见 [安装指南](docs/INSTALLATION.md) 和
 - [开发历史](docs/DEVELOPMENT_HISTORY.md)
 - [开发、安装与测试](docs/DEVELOPMENT_GUIDE.md)
 - [部署、升级与回滚](docs/DEPLOYMENT.md)
+- [共享主机安全迁移](docs/SHARED_HOST_MIGRATION.md)
 - [双数据库备份恢复](docs/BACKUP_RESTORE.md)
 - [安全边界](docs/SECURITY.md)
 - [版本规则](docs/VERSIONING.md)

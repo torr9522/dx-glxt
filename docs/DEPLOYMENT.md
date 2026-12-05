@@ -19,6 +19,11 @@ flowchart LR
 The production host never runs npm, Vite, TypeScript, Playwright or a native
 compiler. It receives final static files and a complete wheelhouse.
 
+On a server that already hosts unrelated applications, the clean-host installer
+is out of scope. Preserve the existing ingress, services, listeners and
+firewall; use the pre/post baselines, isolated Runtime paths, graceful proxy
+reload and application-only rollback in [Shared-host migration](SHARED_HOST_MIGRATION.md).
+
 ## Artifact contract
 
 The archive contains:
