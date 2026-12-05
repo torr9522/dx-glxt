@@ -266,6 +266,8 @@
 - v1.3.13 正式净安装从最小 Debian 12 自动补齐工具，安装并启动 `6.1.192-3 / 6.1.0-57-amd64` 后，一次性续跑把 root-owned state 中固定的 source Commit/ref 错判为 candidate-only 参数。失败发生在应用、Caddy 和 ACME 之前，不计入连续净安装。
 - `fix/103-v1314-stable-release-resume` 只允许稳定 `--resume` 从 mode 0600、root-owned state 接受 SHA40 Commit 和 `refs/tags/release/vX.Y.Z`；新鲜稳定命令仍不能注入 source identity，candidate artifact 参数边界保持不变。
 - 自动化新增完整稳定流式入口重启续跑，验证同一 Release 的 installer/archive、完成状态和临时 unit/state 清理。v1.3.14 使用新的不可变 Tag 和 Artifact 从全新系统重新开始净安装 A。
+- 同一 v1.3.14 Artifact 的全新安装 A/B 均从最小 Debian 12 开始，分别完成当前安全内核安装和实际启动、自动重启续跑、Staging HTTPS、原生 systemd/Caddy、双库 schema 7/5、无默认备份 timer 与重启复验。最终保留主机只在确认不再重装后显式切换一次 Production ACME。
+- 生产 Artifact-only 部署、Gate、v1.3.14 -> v1.3.11 -> v1.3.14 回滚/前滚通过，业务数据摘要未变。维护窗口备份随后在隔离原生主机完成双库/key 恢复、重启和 headed Chrome 验收；恢复目标未接管生产，验收 Fixture 清理后重新匹配原始摘要并停止服务。
 
 ## v1.3.4 — 定时备份资产所有权
 

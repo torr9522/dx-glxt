@@ -60,6 +60,15 @@ Perform drills on an isolated directory:
 
 Never use production data in public fixtures or CI.
 
+The v1.3.14 release gate completed this workflow on an isolated native Debian
+12 host using one maintenance-window package containing both SQLite snapshots
+and the matching Fernet key. Schema 7/5, row counts, integrity, foreign keys and
+both business digests matched before and after reboot. Headed Chrome acceptance
+used temporary isolated credentials; the original snapshots were restored
+again afterward, fixture residue was zero, and the application and public proxy
+were disabled and stopped. This was a recovery rehearsal, not a production
+cutover.
+
 ## Artifact-era rollback pairing
 
 Each production cutover records the Artifact version/Commit and checksums of

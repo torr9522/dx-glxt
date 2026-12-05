@@ -2,8 +2,8 @@
 
 ## Current line
 
-- 当前候选版本：v1.3.14 / `release/v1.3.14`；Release Commit 由本次正式 Annotated Tag 固定。
-- 当前生产版本仍为 v1.3.11 / `release/v1.3.11`，Release Commit `72641672ab27390734fbe7fe85aa15d1b278cec0`；只有 v1.3.14 的同一正式 Artifact 连续两次净安装和生产门禁通过后才更新生产状态。
+- 当前正式生产版本：v1.3.14 / `release/v1.3.14`，Release Commit `ff87b0782f511e08be105ecf98087699ff8f65d3`。
+- 同一 v1.3.14 正式 Artifact 已连续完成两次全新 Debian 12 原生安装、生产部署门禁、v1.3.14 -> v1.3.11 -> v1.3.14 回滚/前滚和隔离灾难恢复演练；v1.3.11 是上一生产回滚基线。
 - v1.3.13 在修复内核实际启动后暴露稳定续跑 source identity 校验错误，且在应用与 ACME 前停止；`fix/103-v1314-stable-release-resume` 独立修复并进入 v1.3.14。
 - v1.3.12 的正式流式入口在应用安装前发现续跑脚本截断问题，未计入净安装；`fix/102-v1313-stream-installer-persistence` 独立修复并进入 v1.3.13。
 - v1.3.12 的手动备份策略、一键安装器、内核重启续跑、安装器测试、安全源、公开 Attestation、venv 权限、ACME 环境和 EXT4 分类均由 `091`–`101` 的独立 Annotated Tag 记录。

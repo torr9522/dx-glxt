@@ -7,6 +7,8 @@
 - 修复稳定 Release 在安全内核重启后把 root-owned state 中已经验证的 source Commit/ref 错判为 candidate-only 参数、导致一次性续跑 unit 退出的问题。稳定续跑现在只接受完整 SHA40 和 `refs/tags/release/vX.Y.Z`，新鲜稳定安装仍拒绝外部 source identity 注入。
 - 安装器状态机新增完整的稳定路径回归：真实 process-substitution 入口写入重启 state，模拟启动修复内核后自动续跑，重新验证同一 Release installer/archive，并要求完成后清理 state 与 unit；原 candidate 路径继续独立覆盖。
 - v1.3.13 的正式净安装 A 已自动补齐最小系统工具、安装并实际启动修复内核，但在应用、Caddy 和证书申请前触发上述校验错误；该轮不计入连续净安装，生产未修改，Production ACME 请求仍为零。v1.3.14 从重新安装的全新 Debian 12 开始净安装 A。
+- 同一 v1.3.14 正式 Artifact 随后连续完成两次最小 Debian 12 原生净安装。两轮均通过安全内核实际启动、自动重启续跑、临时 unit/state 清理、Staging HTTPS、systemd/Caddy、双库 schema 7/5、无默认备份 timer 和重启恢复；最终保留主机才显式申请一次 Production 证书。
+- 生产通过 Artifact-only Gate、部署和 v1.3.14 -> v1.3.11 -> v1.3.14 回滚/前滚，业务数量和摘要不变。最终双库/key 维护窗口备份通过离线校验，并在隔离原生服务器完成恢复、重启和 headed Chrome 验收；验收 Fixture 清除后再次恢复原始摘要并停止隔离服务。
 
 ## v1.3.13 — 2026-12-05
 
