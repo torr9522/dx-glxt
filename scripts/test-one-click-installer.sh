@@ -265,6 +265,7 @@ tar -C /tmp/artifact-stage -czf "$archive" "$artifact_name"
 export PATH="$fake_bin:$PATH"
 /src/deploy/install-dx-glxt.sh \
   --domain node.example.test \
+  --acme-environment staging \
   --release v1.3.11 \
   --yes \
   --auto-reboot \
@@ -277,6 +278,7 @@ export PATH="$fake_bin:$PATH"
 test -f /tmp/reboot-requested
 test -f /var/lib/dx-glxt-installer/state.env
 test "$(stat -c '%a:%U:%G' /var/lib/dx-glxt-installer/state.env)" = 600:root:root
+grep -Fq 'ACME_ENVIRONMENT=staging' /var/lib/dx-glxt-installer/state.env
 test -f /etc/systemd/system/dx-glxt-installer-resume.service
 grep -Fq 'ExecStart=/usr/local/lib/dx-glxt/install-dx-glxt.sh --resume' \
   /etc/systemd/system/dx-glxt-installer-resume.service
@@ -291,6 +293,11 @@ test ! -e /etc/systemd/system/dx-glxt-installer-resume.service
 test ! -e /var/lib/dx-glxt-installer/candidate
 test -f /var/lib/dx-glxt-installer/completion.env
 grep -Fq 'STAGE=complete' /var/lib/dx-glxt-installer/completion.env
+grep -Fq 'ACME_ENVIRONMENT=staging' \
+  /var/lib/dx-glxt-installer/completion.env
+grep -Fq \
+  'ACME_DIRECTORY=https://acme-staging-v02.api.letsencrypt.org/directory' \
+  /var/lib/dx-glxt-installer/completion.env
 grep -Fq 'SOURCE_COMMIT=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa' \
   /var/lib/dx-glxt-installer/completion.env
 grep -Fq '/attestations/sha256:' /tmp/curl.log
@@ -317,5 +324,15 @@ grep -Fq 'EXT4_REGRESSION_GATE=PASS' \
   /var/lib/dx-glxt-installer/completion.env
 test -f /etc/caddy/conf.d/dx-glxt.caddy
 grep -Fq 'node.example.test {' /etc/caddy/conf.d/dx-glxt.caddy
+grep -Fq \
+  'ca https://acme-staging-v02.api.letsencrypt.org/directory' \
+  /etc/caddy/conf.d/dx-glxt.caddy
+! grep -Fq \
+  'ca https://acme-v02.api.letsencrypt.org/directory' \
+  /etc/caddy/conf.d/dx-glxt.caddy
+grep -Fq 'acme_environment=staging' /var/log/dx-glxt-installer.log
+grep -Fq \
+  'staging_certificate_trust_bypass=installer_health_check_only' \
+  /var/log/dx-glxt-installer.log
 test "$(stat -c '%a' /etc/lineatlas.env)" = 600
 CONTAINER

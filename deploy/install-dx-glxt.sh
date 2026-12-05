@@ -7,6 +7,8 @@ readonly PROJECT="DX-GLXT"
 readonly REPOSITORY="torr9522/dx-glxt"
 readonly WORKFLOW="torr9522/dx-glxt/.github/workflows/ci.yml"
 readonly MIN_FIXED_KERNEL_PACKAGE="6.1.192-2"
+readonly ACME_STAGING_DIRECTORY="https://acme-staging-v02.api.letsencrypt.org/directory"
+readonly ACME_PRODUCTION_DIRECTORY="https://acme-v02.api.letsencrypt.org/directory"
 readonly STATE_DIR="/var/lib/dx-glxt-installer"
 readonly STATE_FILE="$STATE_DIR/state.env"
 readonly COMPLETION_FILE="$STATE_DIR/completion.env"
@@ -17,6 +19,8 @@ readonly CADDY_SNIPPET="/etc/caddy/conf.d/dx-glxt.caddy"
 readonly CADDY_IMPORT="import /etc/caddy/conf.d/*.caddy"
 
 domain=""
+acme_environment=""
+acme_directory=""
 requested_release="latest"
 assume_yes=false
 auto_reboot=false
@@ -37,10 +41,12 @@ usage() {
 DX-GLXT one-click installer for Debian 12 amd64
 
 Usage:
-  install-dx-glxt.sh --domain HOSTNAME [--release latest|vX.Y.Z] --yes [--auto-reboot]
+  install-dx-glxt.sh --domain HOSTNAME --acme-environment MODE \
+    [--release latest|vX.Y.Z] --yes [--auto-reboot]
 
 Required:
   --domain HOSTNAME       DNS name whose IPv4 A record points to this host
+  --acme-environment MODE TLS certificate environment: staging or production
   --yes                   Confirm installation of DX-GLXT system assets
 
 Options:
@@ -88,6 +94,11 @@ while [[ $# -gt 0 ]]; do
     --domain)
       [[ $# -ge 2 ]] || die "--domain requires a value"
       domain=$2
+      shift 2
+      ;;
+    --acme-environment)
+      [[ $# -ge 2 ]] || die "--acme-environment requires a value"
+      acme_environment=$2
       shift 2
       ;;
     --release)
@@ -153,6 +164,7 @@ if [[ "$resume" == true ]]; then
   [[ "${STAGE:-}" == kernel-reboot-required ]] \
     || die "resume state is not waiting for a kernel reboot"
   domain=${DOMAIN:-}
+  acme_environment=${ACME_ENVIRONMENT:-}
   requested_release=${RELEASE:-latest}
   auto_reboot=${AUTO_REBOOT:-false}
   candidate=${CANDIDATE:-false}
@@ -166,6 +178,17 @@ fi
 [[ "$assume_yes" == true ]] || die "installation requires --yes"
 [[ "$domain" =~ ^([A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?\.)+[A-Za-z]{2,63}$ ]] \
   || die "invalid --domain value"
+case "$acme_environment" in
+  staging)
+    acme_directory=$ACME_STAGING_DIRECTORY
+    ;;
+  production)
+    acme_directory=$ACME_PRODUCTION_DIRECTORY
+    ;;
+  *)
+    die "--acme-environment must be staging or production"
+    ;;
+esac
 [[ "$requested_release" == latest || "$requested_release" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] \
   || die "--release must be latest or vX.Y.Z"
 
@@ -196,10 +219,13 @@ mkdir "$lock_dir" 2>/dev/null || die "another installer process is active"
 log "$PROJECT installer started"
 log "log_file=$LOG_FILE"
 log "resume=$resume"
+log "acme_environment=$acme_environment"
+log "acme_directory=$acme_directory"
 
 write_resume_state() {
   {
     printf 'DOMAIN=%q\n' "$domain"
+    printf 'ACME_ENVIRONMENT=%q\n' "$acme_environment"
     printf 'RELEASE=%q\n' "$requested_release"
     printf 'AUTO_REBOOT=%q\n' "$auto_reboot"
     printf 'CANDIDATE=%q\n' "$candidate"
@@ -577,6 +603,10 @@ if [[ -e "$CADDY_SNIPPET" ]]; then
 fi
 cat > "$CADDY_SNIPPET" <<EOF
 $domain {
+    tls {
+        ca $acme_directory
+    }
+
     encode zstd gzip
     reverse_proxy 127.0.0.1:8765
 
@@ -600,8 +630,13 @@ stage "final health and policy checks"
 "$artifact_root/install/health-check.sh" \
   http://127.0.0.1:8765/api/health "$resolved_version"
 public_health=false
+public_curl_args=(--proto '=https' --tlsv1.2 -fsS)
+if [[ "$acme_environment" == staging ]]; then
+  public_curl_args+=(--insecure)
+  log "staging_certificate_trust_bypass=installer_health_check_only"
+fi
 for _ in $(seq 1 60); do
-  if payload=$(curl --proto '=https' --tlsv1.2 -fsS \
+  if payload=$(curl "${public_curl_args[@]}" \
     "https://$domain/api/health" 2>/dev/null) \
     && jq -e --arg version "$resolved_version" \
       '.status == "ok" and .version == $version' <<<"$payload" >/dev/null; then
@@ -622,6 +657,8 @@ systemctl list-timers --all --no-legend --no-pager \
 
 cat > "$COMPLETION_FILE" <<EOF
 DOMAIN=$domain
+ACME_ENVIRONMENT=$acme_environment
+ACME_DIRECTORY=$acme_directory
 RELEASE=v$resolved_version
 SOURCE_COMMIT=$expected_commit
 SOURCE_REF=$expected_ref
@@ -637,6 +674,8 @@ remove_resume_assets
 log "INSTALLATION COMPLETE"
 log "version=v$resolved_version"
 log "url=https://$domain"
+log "acme_environment=$acme_environment"
+log "acme_directory=$acme_directory"
 log "lineatlas_service=$(systemctl is-active lineatlas.service)"
 log "caddy_service=$(systemctl is-active caddy.service)"
 log "scheduled_backup_timer=absent_or_disabled"

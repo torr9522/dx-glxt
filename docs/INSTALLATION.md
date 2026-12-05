@@ -9,9 +9,19 @@ the application; they do not build it. Examples use only the fictional host
 The public installer supports a clean Debian 12 amd64 host running systemd. DNS
 must already point the requested hostname at the host. It installs missing
 download/runtime packages, verifies the selected GitHub Release and its
-attestation, installs the application and Caddy, obtains real TLS and leaves the
-first-administrator flow to the web UI. It does not change firewall rules and
-does not enable scheduled backups.
+attestation, installs the application and Caddy, obtains a certificate from the
+explicitly selected ACME environment and leaves the first-administrator flow to
+the web UI. It does not change firewall rules and does not enable scheduled
+backups.
+
+The required `--acme-environment` option prevents an installation from silently
+choosing a certificate authority. Use `staging` for repeated installation,
+reimage and acceptance cycles. It pins Caddy to Let's Encrypt's ACME Staging
+directory; the resulting certificate is intentionally not trusted by browsers
+or the system CA store. The installer permits that certificate only in its own
+isolated HTTPS health check and never falls back to Production. Use
+`production` only for the final retained host after DNS, ports and configuration
+are verified and no more reimages are planned.
 
 The installer updates Debian security metadata and installs the current
 package upgrades plus the current `linux-image-amd64` kernel. Debian bugs
@@ -37,14 +47,16 @@ Latest stable release:
 ```bash
 apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y ca-certificates curl wget && \
   bash <(curl -fsSL https://github.com/torr9522/dx-glxt/releases/latest/download/install-dx-glxt.sh) \
-  --domain dx-glxt.example.com --release latest --yes --auto-reboot
+  --domain dx-glxt.example.com --acme-environment production \
+  --release latest --yes --auto-reboot
 ```
 
 Pinned release (replace `vX.Y.Z` with an existing formal Release):
 
 ```bash
 bash <(curl -fsSL https://github.com/torr9522/dx-glxt/releases/download/release/vX.Y.Z/install-dx-glxt.sh) \
-  --domain dx-glxt.example.com --release vX.Y.Z --yes --auto-reboot
+  --domain dx-glxt.example.com --acme-environment production \
+  --release vX.Y.Z --yes --auto-reboot
 ```
 
 Hosts with wget but no curl can bootstrap curl first without bypassing TLS:
@@ -52,8 +64,14 @@ Hosts with wget but no curl can bootstrap curl first without bypassing TLS:
 ```bash
 apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y ca-certificates curl wget && \
   bash <(wget -qO- https://github.com/torr9522/dx-glxt/releases/latest/download/install-dx-glxt.sh) \
-  --domain dx-glxt.example.com --release latest --yes --auto-reboot
+  --domain dx-glxt.example.com --acme-environment production \
+  --release latest --yes --auto-reboot
 ```
+
+For a disposable candidate or repeated clean-install test, use the same command
+with `--acme-environment staging`. Verify the certificate subject and Staging
+issuer separately; `curl -k` may be used only for that isolated test endpoint.
+Do not disable TLS verification system-wide or in application code.
 
 Use `--help` to inspect the complete interface. Re-running against an existing
 installation exits without replacing databases, the Fernet key, environment or
