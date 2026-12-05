@@ -127,24 +127,48 @@ cat > "$fake_bin/curl" <<'EOF'
 #!/usr/bin/env bash
 args=$*
 printf '%s\n' "$args" >> /tmp/curl.log
-if [[ "$args" == *'/attestations/sha256:'* ]]; then
-  response='{"attestations":[{"bundle":{"test":"offline-attestation-bundle"}}]}'
-else
-  response='{"status":"ok","version":"1.3.11"}'
-fi
 output=
+url=
 while (( $# > 0 )); do
   if [[ "$1" == -o ]]; then
     output=$2
-    break
+    shift 2
+    continue
+  fi
+  if [[ "$1" == http* ]]; then
+    url=$1
   fi
   shift
 done
-if [[ -n "$output" ]]; then
-  printf '%s\n' "$response" > "$output"
-else
-  printf '%s\n' "$response"
-fi
+case "$url" in
+  */releases/tags/*|*/releases/latest)
+    response=$(cat /tmp/stream-release.json)
+    ;;
+  */git/ref/tags/*)
+    response='{"object":{"type":"tag","sha":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"}}'
+    ;;
+  */git/tags/*)
+    response='{"object":{"sha":"cccccccccccccccccccccccccccccccccccccccc"}}'
+    ;;
+  */attestations/sha256:*)
+    response='{"attestations":[{"bundle":{"test":"offline-attestation-bundle"}}]}'
+    ;;
+  https://fixtures.example/install-dx-glxt.sh)
+    if [[ -n "$output" ]]; then
+      cp /src/deploy/install-dx-glxt.sh "$output"
+    else
+      cat /src/deploy/install-dx-glxt.sh
+    fi
+    exit 0
+    ;;
+  https://fixtures.example/install-dx-glxt.sh.sha256)
+    response="$(sha256sum /src/deploy/install-dx-glxt.sh | awk '{print $1}')  install-dx-glxt.sh"
+    ;;
+  *)
+    response='{"status":"ok","version":"1.3.11"}'
+    ;;
+esac
+if [[ -n "$output" ]]; then printf '%s\n' "$response" > "$output"; else printf '%s\n' "$response"; fi
 EOF
 chmod 0755 "$fake_bin"/*
 
@@ -373,5 +397,62 @@ grep -Fq 'KNOWN_EXT4_REGRESSION_APPLICABLE=YES' \
   /var/lib/dx-glxt-installer/state.env
 grep -Fq 'known_ext4_regression_applicable=YES' \
   /var/log/dx-glxt-installer.log
+test ! -e /etc/lineatlas.env
+
+# A public one-liner executes the installer from a process-substitution pipe.
+# The running /dev/fd entry cannot be copied after Bash has consumed part of
+# it, so stable mode must persist the separately hashed and attested Release
+# asset. The installed resume script must be complete and byte-identical.
+rm -rf /var/lib/dx-glxt-installer /opt/lineatlas /var/lib/lineatlas \
+  /usr/local/lib/dx-glxt
+rm -f /etc/lineatlas.env /etc/caddy/conf.d/dx-glxt.caddy \
+  /etc/systemd/system/dx-glxt-installer-resume.service \
+  /tmp/reboot-requested
+printf '%s\n' '6.1.0-test-old' > /tmp/fake-kernel
+printf '%s\n' '6.1.190-1' > /tmp/fake-old-kernel-version
+: > /var/log/dx-glxt-installer.log
+: > /tmp/curl.log
+: > /tmp/gh.log
+cat > /tmp/stream-release.json <<'EOF'
+{
+  "tag_name": "release/v1.3.12",
+  "draft": false,
+  "prerelease": false,
+  "assets": [
+    {
+      "name": "install-dx-glxt.sh",
+      "browser_download_url": "https://fixtures.example/install-dx-glxt.sh"
+    },
+    {
+      "name": "install-dx-glxt.sh.sha256",
+      "browser_download_url": "https://fixtures.example/install-dx-glxt.sh.sha256"
+    }
+  ]
+}
+EOF
+
+bash <(cat /src/deploy/install-dx-glxt.sh) \
+  --domain node.example.test \
+  --acme-environment staging \
+  --release v1.3.12 \
+  --yes \
+  --auto-reboot
+
+test -f /tmp/reboot-requested
+test -f /usr/local/lib/dx-glxt/install-dx-glxt.sh
+cmp /src/deploy/install-dx-glxt.sh \
+  /usr/local/lib/dx-glxt/install-dx-glxt.sh
+bash -n /usr/local/lib/dx-glxt/install-dx-glxt.sh
+grep -Fq 'RELEASE=v1.3.12' /var/lib/dx-glxt-installer/state.env
+grep -Fq 'EXPECTED_COMMIT=cccccccccccccccccccccccccccccccccccccccc' \
+  /var/lib/dx-glxt-installer/state.env
+grep -Fq 'EXPECTED_REF=refs/tags/release/v1.3.12' \
+  /var/lib/dx-glxt-installer/state.env
+grep -Fq 'installer_persistence_source=verified_release_asset' \
+  /var/log/dx-glxt-installer.log
+grep -Fq 'https://fixtures.example/install-dx-glxt.sh' /tmp/curl.log
+grep -Fq -- '--source-digest cccccccccccccccccccccccccccccccccccccccc' \
+  /tmp/gh.log
+grep -Fq -- '--source-ref refs/tags/release/v1.3.12' /tmp/gh.log
 test ! -e /etc/lineatlas.env
 CONTAINER

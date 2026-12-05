@@ -36,6 +36,8 @@ lock_dir=""
 resolved_version=""
 resolved_tag=""
 selected_release_version=""
+release_json=""
+persistence_dir=""
 
 usage() {
   cat <<'EOF'
@@ -83,6 +85,9 @@ stage() {
 cleanup() {
   if [[ -n "$work_dir" && -d "$work_dir" ]]; then
     rm -rf -- "$work_dir"
+  fi
+  if [[ -n "$persistence_dir" && -d "$persistence_dir" ]]; then
+    rm -rf -- "$persistence_dir"
   fi
   if [[ -n "$lock_dir" && -d "$lock_dir" ]]; then
     rmdir "$lock_dir" 2>/dev/null || true
@@ -208,9 +213,6 @@ fi
 
 install -d -o root -g root -m 0700 "$STATE_DIR"
 install -d -o root -g root -m 0755 "$(dirname "$INSTALLED_SCRIPT")"
-if [[ "$(readlink -f "${BASH_SOURCE[0]}")" != "$INSTALLED_SCRIPT" ]]; then
-  install -o root -g root -m 0755 "${BASH_SOURCE[0]}" "$INSTALLED_SCRIPT"
-fi
 touch "$LOG_FILE"
 chmod 0600 "$LOG_FILE"
 exec > >(tee -a "$LOG_FILE") 2>&1
@@ -269,6 +271,103 @@ remove_resume_assets() {
   rm -rf "$STATE_DIR/candidate"
   systemctl daemon-reload
   systemctl reset-failed dx-glxt-installer-resume.service >/dev/null 2>&1 || true
+}
+
+resolve_public_release() {
+  local release_api encoded_tag ref_json tag_object_type tag_object_sha tag_json
+
+  if [[ "$requested_release" == latest ]]; then
+    release_api="https://api.github.com/repos/$REPOSITORY/releases/latest"
+  else
+    encoded_tag=$(jq -rn --arg value "release/$requested_release" '$value|@uri')
+    release_api="https://api.github.com/repos/$REPOSITORY/releases/tags/$encoded_tag"
+  fi
+  release_json=$(curl --proto '=https' --tlsv1.2 -fsSL "$release_api")
+  resolved_tag=$(jq -er '.tag_name' <<<"$release_json")
+  jq -e '.draft == false and .prerelease == false' <<<"$release_json" >/dev/null \
+    || die "selected release is draft or prerelease"
+  [[ "$resolved_tag" =~ ^release/v[0-9]+\.[0-9]+\.[0-9]+$ ]] \
+    || die "unexpected stable release tag: $resolved_tag"
+  selected_release_version=${resolved_tag#release/}
+  if [[ "$requested_release" != latest && "$selected_release_version" != "$requested_release" ]]; then
+    die "release API returned a different version"
+  fi
+  if [[ "$requested_release" == latest ]]; then
+    log "pinned_release_for_resume=$selected_release_version"
+  fi
+  requested_release=$selected_release_version
+
+  encoded_tag=$(jq -rn --arg value "$resolved_tag" '$value|@uri')
+  ref_json=$(curl --proto '=https' --tlsv1.2 -fsSL \
+    "https://api.github.com/repos/$REPOSITORY/git/ref/tags/$encoded_tag")
+  tag_object_type=$(jq -er '.object.type' <<<"$ref_json")
+  tag_object_sha=$(jq -er '.object.sha' <<<"$ref_json")
+  [[ "$tag_object_type" == tag ]] || die "release tag must be annotated"
+  tag_json=$(curl --proto '=https' --tlsv1.2 -fsSL \
+    "https://api.github.com/repos/$REPOSITORY/git/tags/$tag_object_sha")
+  expected_commit=$(jq -er '.object.sha' <<<"$tag_json")
+  expected_ref="refs/tags/$resolved_tag"
+  [[ "$expected_commit" =~ ^[0-9a-f]{40}$ ]] || die "invalid expected source commit"
+}
+
+verify_public_attestation() {
+  local subject=$1 output_dir=$2 digest response bundle
+  digest=$(sha256sum "$subject" | awk '{print $1}')
+  response="$output_dir/$(basename "$subject").attestations-response.json"
+  bundle="$output_dir/$(basename "$subject").attestations.jsonl"
+  curl --disable --proto '=https' --tlsv1.2 -fsSL \
+    -H 'Accept: application/vnd.github+json' \
+    -H 'X-GitHub-Api-Version: 2022-11-28' \
+    "https://api.github.com/repos/$REPOSITORY/attestations/sha256:$digest" \
+    -o "$response"
+  jq -e '.attestations | type == "array" and length > 0' "$response" >/dev/null \
+    || die "GitHub public API returned no attestations for $(basename "$subject")"
+  jq -c '.attestations[].bundle | select(type == "object")' "$response" > "$bundle"
+  [[ -s "$bundle" ]] \
+    || die "GitHub public API returned no usable attestation bundles for $(basename "$subject")"
+  gh attestation verify "$subject" \
+    --bundle "$bundle" \
+    --repo "$REPOSITORY" \
+    --signer-workflow "$WORKFLOW" \
+    --source-digest "$expected_commit" \
+    --source-ref "$expected_ref" \
+    --deny-self-hosted-runners
+}
+
+persist_installer() {
+  if [[ "$candidate" == true ]]; then
+    [[ -f "${BASH_SOURCE[0]}" ]] \
+      || die "candidate installer must run from a regular file"
+    if [[ "$(readlink -f "${BASH_SOURCE[0]}")" != "$INSTALLED_SCRIPT" ]]; then
+      install -o root -g root -m 0755 "${BASH_SOURCE[0]}" "$INSTALLED_SCRIPT"
+    fi
+    log "installer_persistence_source=candidate_file"
+    return
+  fi
+
+  local installer_url checksum_url installer checksum expected_name
+  persistence_dir=$(mktemp -d "$STATE_DIR/installer.XXXXXX")
+  installer_url=$(jq -er \
+    '.assets[] | select(.name == "install-dx-glxt.sh") | .browser_download_url' \
+    <<<"$release_json")
+  checksum_url=$(jq -er \
+    '.assets[] | select(.name == "install-dx-glxt.sh.sha256") | .browser_download_url' \
+    <<<"$release_json")
+  installer="$persistence_dir/install-dx-glxt.sh"
+  checksum="$persistence_dir/install-dx-glxt.sh.sha256"
+  curl --proto '=https' --tlsv1.2 -fL "$installer_url" -o "$installer"
+  curl --proto '=https' --tlsv1.2 -fL "$checksum_url" -o "$checksum"
+  expected_name=$(awk 'NF == 2 {sub(/^\*/, "", $2); print $2}' "$checksum")
+  [[ "$expected_name" == install-dx-glxt.sh ]] \
+    || die "installer checksum names a different file"
+  (cd "$persistence_dir" && sha256sum -c install-dx-glxt.sh.sha256)
+  verify_public_attestation "$installer" "$persistence_dir"
+  if [[ ! -f "$INSTALLED_SCRIPT" ]] || ! cmp -s "$installer" "$INSTALLED_SCRIPT"; then
+    install -o root -g root -m 0755 "$installer" "$INSTALLED_SCRIPT"
+  fi
+  log "installer_persistence_source=verified_release_asset"
+  rm -rf -- "$persistence_dir"
+  persistence_dir=""
 }
 
 stage "platform preflight"
@@ -365,6 +464,13 @@ if ! command -v gh >/dev/null; then
 fi
 command -v gh >/dev/null || die "GitHub CLI installation failed"
 
+if [[ "$candidate" == true ]]; then
+  persist_installer
+else
+  resolve_public_release
+  persist_installer
+fi
+
 stage "security kernel update"
 kernel_before=$(uname -r)
 kernel_before_package="linux-image-$kernel_before"
@@ -432,16 +538,6 @@ if [[ "$running_kernel" != "$newest_kernel" ]] \
     fi
     candidate_artifact=$persisted_artifact
     candidate_checksum=$persisted_checksum
-  elif [[ "$requested_release" == latest ]]; then
-    latest_json=$(curl --proto '=https' --tlsv1.2 -fsSL \
-      "https://api.github.com/repos/$REPOSITORY/releases/latest")
-    latest_tag=$(jq -er '.tag_name' <<<"$latest_json")
-    jq -e '.draft == false and .prerelease == false' <<<"$latest_json" >/dev/null \
-      || die "latest release is draft or prerelease"
-    [[ "$latest_tag" =~ ^release/v[0-9]+\.[0-9]+\.[0-9]+$ ]] \
-      || die "unexpected latest release tag: $latest_tag"
-    requested_release=${latest_tag#release/}
-    log "pinned_release_for_resume=$requested_release"
   fi
   write_resume_state
   log "a fixed installed kernel must be booted before application installation"
@@ -487,22 +583,6 @@ if [[ "$candidate" == true ]]; then
   checksum="$work_dir/$(basename "$candidate_checksum")"
   resolved_tag=${expected_ref#refs/tags/}
 else
-  if [[ "$requested_release" == latest ]]; then
-    release_api="https://api.github.com/repos/$REPOSITORY/releases/latest"
-  else
-    encoded_tag=$(jq -rn --arg value "release/$requested_release" '$value|@uri')
-    release_api="https://api.github.com/repos/$REPOSITORY/releases/tags/$encoded_tag"
-  fi
-  release_json=$(curl --proto '=https' --tlsv1.2 -fsSL "$release_api")
-  resolved_tag=$(jq -er '.tag_name' <<<"$release_json")
-  jq -e '.draft == false and .prerelease == false' <<<"$release_json" >/dev/null \
-    || die "selected release is draft or prerelease"
-  [[ "$resolved_tag" =~ ^release/v[0-9]+\.[0-9]+\.[0-9]+$ ]] \
-    || die "unexpected stable release tag: $resolved_tag"
-  selected_release_version=${resolved_tag#release/}
-  if [[ "$requested_release" != latest && "$selected_release_version" != "$requested_release" ]]; then
-    die "release API returned a different version"
-  fi
   artifact_name="dx-glxt-${selected_release_version}-linux-amd64.tar.gz"
   archive_url=$(jq -er --arg name "$artifact_name" \
     '.assets[] | select(.name == $name) | .browser_download_url' <<<"$release_json")
@@ -513,16 +593,6 @@ else
   curl --proto '=https' --tlsv1.2 -fL "$archive_url" -o "$archive"
   curl --proto '=https' --tlsv1.2 -fL "$checksum_url" -o "$checksum"
 
-  encoded_tag=$(jq -rn --arg value "$resolved_tag" '$value|@uri')
-  ref_json=$(curl --proto '=https' --tlsv1.2 -fsSL \
-    "https://api.github.com/repos/$REPOSITORY/git/ref/tags/$encoded_tag")
-  tag_object_type=$(jq -er '.object.type' <<<"$ref_json")
-  tag_object_sha=$(jq -er '.object.sha' <<<"$ref_json")
-  [[ "$tag_object_type" == tag ]] || die "release tag must be annotated"
-  tag_json=$(curl --proto '=https' --tlsv1.2 -fsSL \
-    "https://api.github.com/repos/$REPOSITORY/git/tags/$tag_object_sha")
-  expected_commit=$(jq -er '.object.sha' <<<"$tag_json")
-  expected_ref="refs/tags/$resolved_tag"
 fi
 
 [[ "$expected_commit" =~ ^[0-9a-f]{40}$ ]] || die "invalid expected source commit"
@@ -530,29 +600,8 @@ expected_archive_name=$(awk 'NF == 2 {sub(/^\*/, "", $2); print $2}' "$checksum"
 [[ "$expected_archive_name" == "$(basename "$archive")" ]] \
   || die "detached checksum names a different artifact"
 (cd "$work_dir" && sha256sum -c "$(basename "$checksum")")
-archive_digest=$(sha256sum "$archive" | awk '{print $1}')
-attestations_api="https://api.github.com/repos/$REPOSITORY/attestations/sha256:$archive_digest"
-attestations_response="$work_dir/attestations-response.json"
-attestations_bundle="$work_dir/attestations.jsonl"
-curl --disable --proto '=https' --tlsv1.2 -fsSL \
-  -H 'Accept: application/vnd.github+json' \
-  -H 'X-GitHub-Api-Version: 2022-11-28' \
-  "$attestations_api" -o "$attestations_response"
-jq -e '.attestations | type == "array" and length > 0' \
-  "$attestations_response" >/dev/null \
-  || die "GitHub public API returned no attestations for the artifact"
-jq -c '.attestations[].bundle | select(type == "object")' \
-  "$attestations_response" > "$attestations_bundle"
-[[ -s "$attestations_bundle" ]] \
-  || die "GitHub public API returned no usable attestation bundles"
 log "attestation_source=github_public_api"
-gh attestation verify "$archive" \
-  --bundle "$attestations_bundle" \
-  --repo "$REPOSITORY" \
-  --signer-workflow "$WORKFLOW" \
-  --source-digest "$expected_commit" \
-  --source-ref "$expected_ref" \
-  --deny-self-hosted-runners
+verify_public_attestation "$archive" "$work_dir"
 
 if tar -tzf "$archive" | grep -Eq '(^/|(^|/)\.\.(/|$))'; then
   die "artifact contains an unsafe path"
