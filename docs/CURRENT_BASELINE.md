@@ -4,8 +4,9 @@ Updated: 2026-12-05 (Asia/Shanghai)
 
 ## Version and Git
 
-- Current release candidate: v1.3.13; formal Annotated Tag `release/v1.3.13` resolves its immutable Release Commit after the release commit is created.
-- Current production release remains v1.3.11 / `release/v1.3.11`, Release Commit `72641672ab27390734fbe7fe85aa15d1b278cec0`, until the attested v1.3.13 Artifact passes two consecutive clean installations and the production deployment gates.
+- Current release candidate: v1.3.14; formal Annotated Tag `release/v1.3.14` resolves its immutable Release Commit after the release commit is created.
+- Current production release remains v1.3.11 / `release/v1.3.11`, Release Commit `72641672ab27390734fbe7fe85aa15d1b278cec0`, until the attested v1.3.14 Artifact passes two consecutive clean installations and the production deployment gates.
+- v1.3.14 stable-resume fix Tag: `fix/103-v1314-stable-release-resume`.
 - v1.3.13 stream-entry fix Tag: `fix/102-v1313-stream-installer-persistence`.
 - v1.3.12 task Tags: `feature/091-v1312-manual-backup-only`, `feature/092-v1312-one-click-installer`, `feature/093-v1312-kernel-reboot-resume`, `test/096-v1312-installer-state-machine`, `fix/097-v1312-security-repository-bootstrap`, `fix/098-v1312-public-attestation-bundle`, `fix/099-v1312-runtime-venv-permissions`, `feature/100-v1312-acme-environment-selection` and `fix/101-v1312-ext4-regression-classification`.
 - v1.3.10 is the immediately previous production release; its historical Artifact and acceptance evidence remain valid but do not describe the current runtime.
@@ -78,12 +79,14 @@ GitHub Actions builds/tests Vue and Python dependencies, emits an attested immut
 
 The Artifact contains a hash-locked CPython 3.11 wheelhouse, final `frontend/dist`, backend runtime source, install/health/rollback scripts, Manifest, detached archive digest and Python/frontend CycloneDX SBOMs. Runtime data and Fernet keys are always external.
 
-## Verified v1.3.13 candidate delta
+## Verified v1.3.14 candidate delta
 
 - The first formal v1.3.12 clean-install command exposed a stream-only defect before application installation: copying the still-open process-substitution `/dev/fd` produced a truncated resume script. No application assets, kernel update, certificate request or production change occurred, and that attempt is not counted as a clean install.
 - `fix/102-v1313-stream-installer-persistence` makes stable mode persist only the separately downloaded Release installer after detached SHA256 and GitHub-hosted Artifact Attestation verification against the selected Annotated Tag and Commit.
-- The automated regression executes through process substitution, requires byte identity and valid shell syntax for the persisted resume script, and verifies the pinned Commit/ref state. Main and Tag CI, installer state machine, backend, frontend, binary-only wheelhouse and provenance passed before the v1.3.13 release commit.
-- Formal clean-install A restarts from a newly reimaged Debian 12 system with the immutable v1.3.13 Release; no v1.3.12 result is carried forward.
+- Formal v1.3.13 clean-install A then bootstrapped a minimal Debian host and installed and booted the fixed security kernel, but stable resume rejected the verified source Commit/ref loaded from root-owned state as candidate-only. It stopped before application, Caddy or ACME installation, is not counted as a clean install and made no production change.
+- `fix/103-v1314-stable-release-resume` permits only stable resume state to carry a SHA40 source Commit and `refs/tags/release/vX.Y.Z`, while fresh stable invocations still reject source-identity injection and candidate artifact inputs remain candidate-only.
+- The state-machine regression now completes both candidate and stable streamed-entry resume paths, requires byte-identical persistence, re-verifies installer/archive provenance and removes the temporary unit and state after success. Main and Tag CI, backend, frontend, binary-only wheelhouse and provenance passed before the v1.3.14 release commit.
+- Formal clean-install A restarts from a newly reimaged Debian 12 system with the immutable v1.3.14 Release; no earlier attempt is carried forward.
 
 ## Verified v1.3.12 candidate gates
 

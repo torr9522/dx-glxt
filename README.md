@@ -4,7 +4,7 @@ DX-GLXT 是一个私人线路与服务器资源管理系统。线路系统用于
 
 所有业务信息均由用户手工维护。项目不连接转发面板、订阅、代理核心或外部节点 API，不自动同步外部数据，也不控制代理运行。
 
-当前代码版本为 **v1.3.13**，采用 CI Artifact-only 发布；当前生产 Runtime 与候选/发布状态的区别见 [当前交接基线](docs/CURRENT_BASELINE.md)。运行目录、环境变量和部分兼容接口仍使用历史名称 `lineatlas`。
+当前代码版本为 **v1.3.14**，采用 CI Artifact-only 发布；当前生产 Runtime 与候选/发布状态的区别见 [当前交接基线](docs/CURRENT_BASELINE.md)。运行目录、环境变量和部分兼容接口仍使用历史名称 `lineatlas`。
 
 ## 核心能力
 

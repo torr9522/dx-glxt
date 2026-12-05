@@ -261,6 +261,12 @@
 - `fix/102-v1313-stream-installer-persistence` 先解析正式 Annotated Tag/Commit，再验证同一 Release installer 的 detached SHA256 与 GitHub-hosted Attestation，最后持久化完整脚本；archive Attestation 复用同一验证函数。
 - 状态机新增 process-substitution 回归，验证持久化脚本字节一致、shell 语法完整以及 source Commit/ref 固定。v1.3.13 以新 Release 从净安装 A 重新开始，不覆盖 v1.3.12 Tag 或资产。
 
+## v1.3.14 — 稳定 Release 内核重启续跑校验
+
+- v1.3.13 正式净安装从最小 Debian 12 自动补齐工具，安装并启动 `6.1.192-3 / 6.1.0-57-amd64` 后，一次性续跑把 root-owned state 中固定的 source Commit/ref 错判为 candidate-only 参数。失败发生在应用、Caddy 和 ACME 之前，不计入连续净安装。
+- `fix/103-v1314-stable-release-resume` 只允许稳定 `--resume` 从 mode 0600、root-owned state 接受 SHA40 Commit 和 `refs/tags/release/vX.Y.Z`；新鲜稳定命令仍不能注入 source identity，candidate artifact 参数边界保持不变。
+- 自动化新增完整稳定流式入口重启续跑，验证同一 Release 的 installer/archive、完成状态和临时 unit/state 清理。v1.3.14 使用新的不可变 Tag 和 Artifact 从全新系统重新开始净安装 A。
+
 ## v1.3.4 — 定时备份资产所有权
 
 - 发布切换会以 root 运行 SQLite Backup API；首次生成的 Fernet recovery key 曾因此归 root 所有，后续 `lineatlas` 用户运行的定时备份无法读取。
