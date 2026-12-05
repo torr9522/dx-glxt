@@ -164,8 +164,17 @@ case "$url" in
   https://fixtures.example/install-dx-glxt.sh.sha256)
     response="$(sha256sum /src/deploy/install-dx-glxt.sh | awk '{print $1}')  install-dx-glxt.sh"
     ;;
+  https://fixtures.example/dx-glxt-v1.3.12-linux-amd64.tar.gz)
+    cp /tmp/dx-glxt-v1.3.12-linux-amd64.tar.gz "$output"
+    exit 0
+    ;;
+  https://fixtures.example/dx-glxt-v1.3.12-linux-amd64.tar.gz.sha256)
+    cp /tmp/dx-glxt-v1.3.12-linux-amd64.tar.gz.sha256 "$output"
+    exit 0
+    ;;
   *)
-    response='{"status":"ok","version":"1.3.11"}'
+    health_version=$(cat /tmp/fake-health-version 2>/dev/null || printf '%s' '1.3.11')
+    response="{\"status\":\"ok\",\"version\":\"$health_version\"}"
     ;;
 esac
 if [[ -n "$output" ]]; then printf '%s\n' "$response" > "$output"; else printf '%s\n' "$response"; fi
@@ -402,7 +411,8 @@ test ! -e /etc/lineatlas.env
 # A public one-liner executes the installer from a process-substitution pipe.
 # The running /dev/fd entry cannot be copied after Bash has consumed part of
 # it, so stable mode must persist the separately hashed and attested Release
-# asset. The installed resume script must be complete and byte-identical.
+# asset. The installed resume script must be complete and byte-identical, then
+# accept the pinned stable source identity from its root-owned resume state.
 rm -rf /var/lib/dx-glxt-installer /opt/lineatlas /var/lib/lineatlas \
   /usr/local/lib/dx-glxt
 rm -f /etc/lineatlas.env /etc/caddy/conf.d/dx-glxt.caddy \
@@ -413,6 +423,30 @@ printf '%s\n' '6.1.190-1' > /tmp/fake-old-kernel-version
 : > /var/log/dx-glxt-installer.log
 : > /tmp/curl.log
 : > /tmp/gh.log
+stable_artifact_name=dx-glxt-v1.3.12-linux-amd64
+stable_artifact_stage=/tmp/stable-artifact-stage/$stable_artifact_name
+mkdir -p "$stable_artifact_stage"
+cp -a "$artifact_stage/." "$stable_artifact_stage/"
+jq \
+  '.version = "1.3.12"
+   | .git_tag = "release/v1.3.12"
+   | .git_commit = "cccccccccccccccccccccccccccccccccccccccc"' \
+  "$stable_artifact_stage/manifest.json" \
+  > "$stable_artifact_stage/manifest.json.tmp"
+mv "$stable_artifact_stage/manifest.json.tmp" \
+  "$stable_artifact_stage/manifest.json"
+cat > "$stable_artifact_stage/BUILD_INFO" <<'EOF'
+project=DX-GLXT
+version=1.3.12
+git_tag=release/v1.3.12
+git_commit=cccccccccccccccccccccccccccccccccccccccc
+EOF
+stable_archive=/tmp/$stable_artifact_name.tar.gz
+stable_checksum=$stable_archive.sha256
+tar -C /tmp/stable-artifact-stage -czf "$stable_archive" \
+  "$stable_artifact_name"
+(cd /tmp && sha256sum "$(basename "$stable_archive")" \
+  > "$(basename "$stable_checksum")")
 cat > /tmp/stream-release.json <<'EOF'
 {
   "tag_name": "release/v1.3.12",
@@ -426,10 +460,31 @@ cat > /tmp/stream-release.json <<'EOF'
     {
       "name": "install-dx-glxt.sh.sha256",
       "browser_download_url": "https://fixtures.example/install-dx-glxt.sh.sha256"
+    },
+    {
+      "name": "dx-glxt-v1.3.12-linux-amd64.tar.gz",
+      "browser_download_url": "https://fixtures.example/dx-glxt-v1.3.12-linux-amd64.tar.gz"
+    },
+    {
+      "name": "dx-glxt-v1.3.12-linux-amd64.tar.gz.sha256",
+      "browser_download_url": "https://fixtures.example/dx-glxt-v1.3.12-linux-amd64.tar.gz.sha256"
     }
   ]
 }
 EOF
+
+if /src/deploy/install-dx-glxt.sh \
+  --domain node.example.test \
+  --acme-environment staging \
+  --release v1.3.12 \
+  --yes \
+  --expected-commit cccccccccccccccccccccccccccccccccccccccc \
+  2> /tmp/stable-source-injection.log; then
+  echo 'fresh stable install accepted a candidate source identity' >&2
+  exit 1
+fi
+grep -Fq 'source identity options require --candidate' \
+  /tmp/stable-source-injection.log
 
 bash <(cat /src/deploy/install-dx-glxt.sh) \
   --domain node.example.test \
@@ -455,4 +510,20 @@ grep -Fq -- '--source-digest cccccccccccccccccccccccccccccccccccccccc' \
   /tmp/gh.log
 grep -Fq -- '--source-ref refs/tags/release/v1.3.12' /tmp/gh.log
 test ! -e /etc/lineatlas.env
+
+printf '%s\n' '6.1.0-test-fixed' > /tmp/fake-kernel
+printf '%s\n' '1.3.12' > /tmp/fake-health-version
+/usr/local/lib/dx-glxt/install-dx-glxt.sh --resume
+
+test ! -e /var/lib/dx-glxt-installer/state.env
+test ! -e /etc/systemd/system/dx-glxt-installer-resume.service
+test -f /var/lib/dx-glxt-installer/completion.env
+grep -Fq 'RELEASE=v1.3.12' /var/lib/dx-glxt-installer/completion.env
+grep -Fq 'SOURCE_COMMIT=cccccccccccccccccccccccccccccccccccccccc' \
+  /var/lib/dx-glxt-installer/completion.env
+grep -Fq 'SOURCE_REF=refs/tags/release/v1.3.12' \
+  /var/lib/dx-glxt-installer/completion.env
+grep -Fq 'AUTO_RESUME=PASS' /var/lib/dx-glxt-installer/completion.env
+grep -Fq 'auto_resume=PASS' /var/log/dx-glxt-installer.log
+grep -Fq 'INSTALLATION COMPLETE' /var/log/dx-glxt-installer.log
 CONTAINER

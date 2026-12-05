@@ -207,8 +207,17 @@ if [[ "$candidate" == true ]]; then
   [[ "$expected_ref" =~ ^refs/(heads|tags)/ ]] \
     || die "candidate mode requires a full heads/tags --expected-ref"
 else
-  [[ -z "$candidate_artifact$candidate_checksum$expected_commit$expected_ref" ]] \
-    || die "candidate-only options require --candidate"
+  [[ -z "$candidate_artifact$candidate_checksum" ]] \
+    || die "candidate artifact options require --candidate"
+  if [[ "$resume" == true ]]; then
+    [[ "$expected_commit" =~ ^[0-9a-f]{40}$ ]] \
+      || die "stable resume state requires a source commit"
+    [[ "$expected_ref" =~ ^refs/tags/release/v[0-9]+\.[0-9]+\.[0-9]+$ ]] \
+      || die "stable resume state requires a stable release ref"
+  else
+    [[ -z "$expected_commit$expected_ref" ]] \
+      || die "source identity options require --candidate"
+  fi
 fi
 
 install -d -o root -g root -m 0700 "$STATE_DIR"
