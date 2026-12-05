@@ -2,7 +2,9 @@
 
 ## Current line
 
-- 当前生产版本：v1.3.11 / `release/v1.3.11`，Release Commit `72641672ab27390734fbe7fe85aa15d1b278cec0`。
+- 当前候选版本：v1.3.12 / `release/v1.3.12`；Release Commit 由本次正式 Annotated Tag 固定。
+- 当前生产版本仍为 v1.3.11 / `release/v1.3.11`，Release Commit `72641672ab27390734fbe7fe85aa15d1b278cec0`；只有 v1.3.12 的同一正式 Artifact 连续两次净安装和生产门禁通过后才更新生产状态。
+- v1.3.12 的手动备份策略、一键安装器、内核重启续跑、安装器测试、安全源、公开 Attestation、venv 权限、ACME 环境和 EXT4 分类均由 `091`–`101` 的独立 Annotated Tag 记录。
 - v1.3.10 是上一正式运行版本；其 Artifact、部署和验收记录属于历史证据，不代表当前 Runtime。
 - v1.3.11 运行修复由 `fix/086-v1311-route-history-context` 标记；`test/084-v1310-legacy-isolation`、`test/085-v1310-v122-dedicated-runner`、`test/087-v1310-search-result-order` 与 `test/088-v1310-dual-create-cleanup` 只维护测试基础设施。
 - v1.3.10 的两个运行改动分别由 `fix/080-v1310-edit-context` 与 `feature/081-v1310-row-quick-edit` 标记；`test/082-v1310-edit-context-compat` 只维护测试。

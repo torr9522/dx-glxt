@@ -2,6 +2,14 @@
 
 本文件记录可由 Git 历史和 Annotated Tag 核验的正式节点。日期采用仓库中的提交/Tag 日期。
 
+## v1.3.12 — 2026-12-05
+
+- 新增 Debian 12 amd64 原生一键安装器：只接受 `torr9522/dx-glxt` 的正式 Release Artifact，验证 detached/internal SHA256、Manifest、BUILD_INFO、双 SBOM、wheel hashes 与 GitHub Artifact Attestation；目标机不构建前端，也不安装 Node、Playwright 或编译工具链。
+- 安装器从 Debian 官方安全仓库更新当前内核，精确识别 `6.1.192-1` 的已知 EXT4 回归；需要启动新内核时通过 root-only 状态和一次性 systemd unit 自动重启续跑，完成后清除全部续跑资产。
+- ACME 环境必须显式选择：重复安装使用 Let's Encrypt Staging，失败时不回退 Production；最终保留服务器才显式使用 Production。安装器保留目标机域名和证书边界，不修改防火墙或无关 Caddy 站点。
+- 新部署默认仅提供手动双库备份/恢复能力，不安装、不启用定时备份 timer；重复运行安装器会安全拒绝覆盖既有数据库、Fernet key、环境文件和站点配置。
+- 候选安装已在重装后的最小 Debian 12 上完成缺失工具补齐、安全内核升级、自动重启续跑、原生 systemd/Caddy、Staging HTTPS、双库 schema 7/5、headed Chrome、幂等拒绝、数据清理与再次重启验收；重复安装阶段正式 ACME 请求为零。
+
 ## v1.3.11 — 2026-12-04
 
 - 修复线路总览离开后仍响应全局路由 query、清空缓存搜索和视图的问题；浏览器 Back 现在恢复搜索、按线路/按使用者视图、本地状态筛选和浏览器可达的滚动位置，同时继续重置临时展开详情。

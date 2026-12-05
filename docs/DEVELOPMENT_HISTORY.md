@@ -247,6 +247,14 @@
 - `test/087-v1310-search-result-order` 移除与固定添加顺序冲突的位置断言；`test/088-v1310-dual-create-cleanup` 补齐双模式 Route/Person 的 `afterEach` 清理。四项测试维护不改变运行行为。
 - 普通构建最终历史/现代矩阵 98 PASS、26 条件 SKIP、0 FAIL、0 NOT_RUN；v122 专用构建 14 PASS。线路 schema 7、记账 schema 5 和业务数据不变。
 
+## v1.3.12 — 原生一键安装、手动备份与可恢复内核门禁
+
+- `feature/091-v1312-manual-backup-only` 保留双库手动备份/恢复脚本、API 和页面，但新安装不再复制或启用定时备份 timer。
+- `feature/092-v1312-one-click-installer` 增加 Debian 12 amd64 原生安装入口；`feature/093-v1312-kernel-reboot-resume` 在安全内核尚未启动时通过一次性 systemd unit 自动重启续跑。
+- `test/096-v1312-installer-state-machine` 固定安装、重启和清理状态机；`fix/097`、`fix/098`、`fix/099` 分别修复最小系统安全源、公开 Attestation bundle 解析和最终 venv 权限。
+- `feature/100-v1312-acme-environment-selection` 要求显式选择 Staging 或 Production，重复安装不允许从 Staging 静默回退；`fix/101-v1312-ext4-regression-classification` 只把 `6.1.192-1` 标记为命中已知回归，同时仍强制更早的过期内核升级并实际启动当前修复内核。
+- 候选真实净机验收覆盖缺失下载工具自动补齐、内核升级/重启/续跑、原生 systemd/Caddy、Staging HTTPS、首次管理员 UI、headed Chrome、幂等拒绝、空双库恢复和再次重启；正式 ACME 请求为零。正式净安装、生产部署和恢复演练不在候选证据中提前宣称完成。
+
 ## v1.3.4 — 定时备份资产所有权
 
 - 发布切换会以 root 运行 SQLite Backup API；首次生成的 Fernet recovery key 曾因此归 root 所有，后续 `lineatlas` 用户运行的定时备份无法读取。

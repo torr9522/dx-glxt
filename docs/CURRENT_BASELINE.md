@@ -1,10 +1,12 @@
 # Current baseline
 
-Updated: 2026-12-04 (Asia/Shanghai)
+Updated: 2026-12-05 (Asia/Shanghai)
 
 ## Version and Git
 
-- Current production release: v1.3.11 / `release/v1.3.11`, Release Commit `72641672ab27390734fbe7fe85aa15d1b278cec0`.
+- Current release candidate: v1.3.12; formal Annotated Tag `release/v1.3.12` resolves its immutable Release Commit after the release commit is created.
+- Current production release remains v1.3.11 / `release/v1.3.11`, Release Commit `72641672ab27390734fbe7fe85aa15d1b278cec0`, until the attested v1.3.12 Artifact passes two consecutive clean installations and the production deployment gates.
+- v1.3.12 task Tags: `feature/091-v1312-manual-backup-only`, `feature/092-v1312-one-click-installer`, `feature/093-v1312-kernel-reboot-resume`, `test/096-v1312-installer-state-machine`, `fix/097-v1312-security-repository-bootstrap`, `fix/098-v1312-public-attestation-bundle`, `fix/099-v1312-runtime-venv-permissions`, `feature/100-v1312-acme-environment-selection` and `fix/101-v1312-ext4-regression-classification`.
 - v1.3.10 is the immediately previous production release; its historical Artifact and acceptance evidence remain valid but do not describe the current runtime.
 - v1.3.11 runtime fix Tag: `fix/086-v1311-route-history-context`.
 - v1.3.11 test-maintenance Tags: `test/084-v1310-legacy-isolation`, `test/085-v1310-v122-dedicated-runner`, `test/087-v1310-search-result-order` and `test/088-v1310-dual-create-cleanup`; they do not change runtime behavior.
@@ -74,6 +76,15 @@ The Commit ID changed because first-publication history cleanup replaced product
 GitHub Actions builds/tests Vue and Python dependencies, emits an attested immutable runtime Artifact, and production verifies and installs it offline. Runtime remains Vue static files → Caddy HTTPS → loopback Uvicorn/FastAPI → two SQLite databases. systemd manages the application; backup is operator-initiated through the UI/API or bundled manual tool, with no default timer. Production does not contain the frontend build chain.
 
 The Artifact contains a hash-locked CPython 3.11 wheelhouse, final `frontend/dist`, backend runtime source, install/health/rollback scripts, Manifest, detached archive digest and Python/frontend CycloneDX SBOMs. Runtime data and Fernet keys are always external.
+
+## Verified v1.3.12 candidate gates
+
+- A native Debian 12 amd64 installer now verifies the selected repository, release tag and commit, detached/internal hashes, Manifest, BUILD_INFO, dual SBOMs, binary-only wheelhouse and GitHub-hosted Artifact Attestation before installation. It does not deploy containers or build application assets on the target host.
+- New deployments are manual-backup-only: the API, UI and manual dual-database backup/restore tools remain, while no scheduled backup timer is installed or enabled.
+- The kernel gate installs the current Debian security kernel, distinguishes the known `6.1.192-1` EXT4 regression from merely older packages, reboots when the fixed installed kernel is not running, resumes once through a root-only systemd unit and removes all temporary resume assets after success.
+- The real clean-host candidate cycle started without curl, wget or CA certificates, booted the current fixed Debian kernel, automatically resumed, completed schema 7/5 initialization, native systemd/Caddy installation, Staging HTTPS, headed Chrome acceptance, safe idempotency refusal, zero-residue cleanup and a second reboot. Integrity and foreign-key checks passed; no scheduled backup was present.
+- Repeated installation explicitly selected Let's Encrypt Staging. The test certificate subject matched the requested example host, its issuer was marked Staging, and the Caddy evidence contained zero Production ACME directory requests. Production ACME is never an automatic fallback.
+- These are candidate gates, not production deployment facts. Formal v1.3.12 clean-install A/B, production deployment, rollback/forward and disaster-recovery evidence are recorded only after they occur.
 
 ## Verified v1.3.11 release gates
 
