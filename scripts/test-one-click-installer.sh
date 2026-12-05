@@ -28,6 +28,7 @@ EOF
 fake_bin=/tmp/fake-bin
 mkdir -p "$fake_bin" /run/systemd/system /boot/grub /etc/caddy
 printf '%s\n' '6.1.0-test-old' > /tmp/fake-kernel
+printf '%s\n' '6.1.190-1' > /tmp/fake-old-kernel-version
 touch /tmp/systemctl.log /tmp/gh.log /tmp/curl.log
 cat > /boot/grub/grub.cfg <<'EOF'
 menuentry 'Debian test fixed kernel' {
@@ -57,7 +58,7 @@ if [[ "$*" == *'${db:Status-Abbrev}'* ]]; then
 elif [[ "${*: -1}" == *test-fixed ]]; then
   printf '%s' '6.1.192-3'
 else
-  printf '%s' '6.1.190-1'
+  cat /tmp/fake-old-kernel-version
 fi
 EOF
 cat > "$fake_bin/journalctl" <<'EOF'
@@ -279,6 +280,8 @@ test -f /tmp/reboot-requested
 test -f /var/lib/dx-glxt-installer/state.env
 test "$(stat -c '%a:%U:%G' /var/lib/dx-glxt-installer/state.env)" = 600:root:root
 grep -Fq 'ACME_ENVIRONMENT=staging' /var/lib/dx-glxt-installer/state.env
+grep -Fq 'KNOWN_EXT4_REGRESSION_APPLICABLE=NO' \
+  /var/lib/dx-glxt-installer/state.env
 test -f /etc/systemd/system/dx-glxt-installer-resume.service
 grep -Fq 'ExecStart=/usr/local/lib/dx-glxt/install-dx-glxt.sh --resume' \
   /etc/systemd/system/dx-glxt-installer-resume.service
@@ -322,6 +325,10 @@ grep -Fq 'RUNNING_KERNEL_PACKAGE=6.1.192-3' \
   /var/lib/dx-glxt-installer/completion.env
 grep -Fq 'EXT4_REGRESSION_GATE=PASS' \
   /var/lib/dx-glxt-installer/completion.env
+grep -Fq 'KNOWN_EXT4_REGRESSION_APPLICABLE=NO' \
+  /var/lib/dx-glxt-installer/completion.env
+grep -Fq 'known_ext4_regression_applicable=NO' \
+  /var/log/dx-glxt-installer.log
 test -f /etc/caddy/conf.d/dx-glxt.caddy
 grep -Fq 'node.example.test {' /etc/caddy/conf.d/dx-glxt.caddy
 grep -Fq \
@@ -335,4 +342,36 @@ grep -Fq \
   'staging_certificate_trust_bypass=installer_health_check_only' \
   /var/log/dx-glxt-installer.log
 test "$(stat -c '%a' /etc/lineatlas.env)" = 600
+
+# The known EXT4 regression classification is specific to 6.1.192-1. An
+# older package still requires an upgrade, but must not be mislabeled as that
+# regression; the exact dangerous package must be labeled and stopped for a
+# reboot before any application assets are installed.
+rm -rf /var/lib/dx-glxt-installer /opt/lineatlas /var/lib/lineatlas \
+  /usr/local/lib/dx-glxt
+rm -f /etc/lineatlas.env /etc/caddy/conf.d/dx-glxt.caddy \
+  /etc/systemd/system/dx-glxt-installer-resume.service \
+  /tmp/reboot-requested
+printf '%s\n' '6.1.0-test-old' > /tmp/fake-kernel
+printf '%s\n' '6.1.192-1' > /tmp/fake-old-kernel-version
+: > /var/log/dx-glxt-installer.log
+
+/src/deploy/install-dx-glxt.sh \
+  --domain node.example.test \
+  --acme-environment staging \
+  --release v1.3.11 \
+  --yes \
+  --auto-reboot \
+  --candidate \
+  --artifact-file "$archive" \
+  --checksum-file "$checksum" \
+  --expected-commit "$commit" \
+  --expected-ref "refs/tags/$tag"
+
+test -f /tmp/reboot-requested
+grep -Fq 'KNOWN_EXT4_REGRESSION_APPLICABLE=YES' \
+  /var/lib/dx-glxt-installer/state.env
+grep -Fq 'known_ext4_regression_applicable=YES' \
+  /var/log/dx-glxt-installer.log
+test ! -e /etc/lineatlas.env
 CONTAINER

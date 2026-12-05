@@ -30,6 +30,7 @@ candidate_artifact=""
 candidate_checksum=""
 expected_commit=""
 expected_ref=""
+known_ext4_regression_applicable=""
 work_dir=""
 lock_dir=""
 resolved_version=""
@@ -172,6 +173,7 @@ if [[ "$resume" == true ]]; then
   candidate_checksum=${CANDIDATE_CHECKSUM:-}
   expected_commit=${EXPECTED_COMMIT:-}
   expected_ref=${EXPECTED_REF:-}
+  known_ext4_regression_applicable=${KNOWN_EXT4_REGRESSION_APPLICABLE:-}
   assume_yes=true
 fi
 
@@ -233,6 +235,8 @@ write_resume_state() {
     printf 'CANDIDATE_CHECKSUM=%q\n' "$candidate_checksum"
     printf 'EXPECTED_COMMIT=%q\n' "$expected_commit"
     printf 'EXPECTED_REF=%q\n' "$expected_ref"
+    printf 'KNOWN_EXT4_REGRESSION_APPLICABLE=%q\n' \
+      "$known_ext4_regression_applicable"
     printf 'STAGE=%q\n' kernel-reboot-required
   } > "$STATE_FILE"
   chmod 0600 "$STATE_FILE"
@@ -398,11 +402,13 @@ dpkg --compare-versions "$newest_kernel_version" ge "$MIN_FIXED_KERNEL_PACKAGE" 
 log "newest_installed_kernel=$newest_kernel"
 log "newest_installed_kernel_package=$newest_kernel_version"
 
-known_regression_applicable=NO
-if dpkg --compare-versions "$running_kernel_version" lt "$MIN_FIXED_KERNEL_PACKAGE"; then
-  known_regression_applicable=YES
-  log "known_ext4_regression_applicable=YES"
+if [[ -z "$known_ext4_regression_applicable" ]]; then
+  known_ext4_regression_applicable=NO
+  if dpkg --compare-versions "$running_kernel_version" eq 6.1.192-1; then
+    known_ext4_regression_applicable=YES
+  fi
 fi
+log "known_ext4_regression_applicable=$known_ext4_regression_applicable"
 
 if [[ "$running_kernel" != "$newest_kernel" ]] \
   || dpkg --compare-versions "$running_kernel_version" lt "$MIN_FIXED_KERNEL_PACKAGE"; then
@@ -464,7 +470,7 @@ fi
 log "reboot_required=NO"
 log "kernel_after=$running_kernel"
 log "kernel_package_after=$running_kernel_version"
-log "known_ext4_regression_applicable=$known_regression_applicable"
+log "known_ext4_regression_applicable=$known_ext4_regression_applicable"
 log "ext4_regression_gate=PASS"
 while IFS= read -r installed_kernel; do
   [[ -n "$installed_kernel" ]] && log "installed_kernel_after=$installed_kernel"
@@ -665,6 +671,7 @@ SOURCE_REF=$expected_ref
 RUNNING_KERNEL=$running_kernel
 RUNNING_KERNEL_PACKAGE=$running_kernel_version
 EXT4_REGRESSION_GATE=PASS
+KNOWN_EXT4_REGRESSION_APPLICABLE=$known_ext4_regression_applicable
 AUTO_RESUME=$(if [[ "$resume" == true ]]; then echo PASS; else echo NOT_REQUIRED; fi)
 STAGE=complete
 EOF
