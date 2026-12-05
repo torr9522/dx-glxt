@@ -28,7 +28,7 @@ EOF
 fake_bin=/tmp/fake-bin
 mkdir -p "$fake_bin" /run/systemd/system /boot/grub /etc/caddy
 printf '%s\n' '6.1.0-test-old' > /tmp/fake-kernel
-touch /tmp/systemctl.log /tmp/gh.log
+touch /tmp/systemctl.log /tmp/gh.log /tmp/curl.log
 cat > /boot/grub/grub.cfg <<'EOF'
 menuentry 'Debian test fixed kernel' {
     linux /boot/vmlinuz-6.1.0-test-fixed root=/dev/test ro
@@ -124,7 +124,26 @@ cat > "$fake_bin/caddy" <<'EOF'
 EOF
 cat > "$fake_bin/curl" <<'EOF'
 #!/usr/bin/env bash
-printf '%s\n' '{"status":"ok","version":"1.3.11"}'
+args=$*
+printf '%s\n' "$args" >> /tmp/curl.log
+if [[ "$args" == *'/attestations/sha256:'* ]]; then
+  response='{"attestations":[{"bundle":{"test":"offline-attestation-bundle"}}]}'
+else
+  response='{"status":"ok","version":"1.3.11"}'
+fi
+output=
+while (( $# > 0 )); do
+  if [[ "$1" == -o ]]; then
+    output=$2
+    break
+  fi
+  shift
+done
+if [[ -n "$output" ]]; then
+  printf '%s\n' "$response" > "$output"
+else
+  printf '%s\n' "$response"
+fi
 EOF
 chmod 0755 "$fake_bin"/*
 
@@ -217,7 +236,10 @@ test -f /var/lib/dx-glxt-installer/completion.env
 grep -Fq 'STAGE=complete' /var/lib/dx-glxt-installer/completion.env
 grep -Fq 'SOURCE_COMMIT=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa' \
   /var/lib/dx-glxt-installer/completion.env
+grep -Fq '/attestations/sha256:' /tmp/curl.log
+grep -Fq -- '--bundle' /tmp/gh.log
 grep -Fq -- '--deny-self-hosted-runners' /tmp/gh.log
+grep -Fq 'attestation_source=github_public_api' /var/log/dx-glxt-installer.log
 grep -Fq 'disable dx-glxt-installer-resume.service' /tmp/systemctl.log
 grep -Fq 'scheduled_backup_timer=absent_or_disabled' /var/log/dx-glxt-installer.log
 grep -Fq 'kernel_before=6.1.0-test-old' /var/log/dx-glxt-installer.log

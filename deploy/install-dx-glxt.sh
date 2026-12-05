@@ -498,7 +498,24 @@ expected_archive_name=$(awk 'NF == 2 {sub(/^\*/, "", $2); print $2}' "$checksum"
 [[ "$expected_archive_name" == "$(basename "$archive")" ]] \
   || die "detached checksum names a different artifact"
 (cd "$work_dir" && sha256sum -c "$(basename "$checksum")")
+archive_digest=$(sha256sum "$archive" | awk '{print $1}')
+attestations_api="https://api.github.com/repos/$REPOSITORY/attestations/sha256:$archive_digest"
+attestations_response="$work_dir/attestations-response.json"
+attestations_bundle="$work_dir/attestations.jsonl"
+curl --disable --proto '=https' --tlsv1.2 -fsSL \
+  -H 'Accept: application/vnd.github+json' \
+  -H 'X-GitHub-Api-Version: 2022-11-28' \
+  "$attestations_api" -o "$attestations_response"
+jq -e '.attestations | type == "array" and length > 0' \
+  "$attestations_response" >/dev/null \
+  || die "GitHub public API returned no attestations for the artifact"
+jq -c '.attestations[].bundle | select(type == "object")' \
+  "$attestations_response" > "$attestations_bundle"
+[[ -s "$attestations_bundle" ]] \
+  || die "GitHub public API returned no usable attestation bundles"
+log "attestation_source=github_public_api"
 gh attestation verify "$archive" \
+  --bundle "$attestations_bundle" \
   --repo "$REPOSITORY" \
   --signer-workflow "$WORKFLOW" \
   --source-digest "$expected_commit" \
