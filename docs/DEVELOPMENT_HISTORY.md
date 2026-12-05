@@ -255,6 +255,12 @@
 - `feature/100-v1312-acme-environment-selection` 要求显式选择 Staging 或 Production，重复安装不允许从 Staging 静默回退；`fix/101-v1312-ext4-regression-classification` 只把 `6.1.192-1` 标记为命中已知回归，同时仍强制更早的过期内核升级并实际启动当前修复内核。
 - 候选真实净机验收覆盖缺失下载工具自动补齐、内核升级/重启/续跑、原生 systemd/Caddy、Staging HTTPS、首次管理员 UI、headed Chrome、幂等拒绝、空双库恢复和再次重启；正式 ACME 请求为零。正式净安装、生产部署和恢复演练不在候选证据中提前宣称完成。
 
+## v1.3.13 — 公开流式入口完整持久化
+
+- 第一次正式 v1.3.12 净安装在应用部署前发现：`bash <(curl ...)` 运行时复制 `${BASH_SOURCE[0]}` 会从已经消费的 pipe 位置生成截断续跑脚本。该轮没有升级内核、安装应用或请求证书，不计入连续净安装。
+- `fix/102-v1313-stream-installer-persistence` 先解析正式 Annotated Tag/Commit，再验证同一 Release installer 的 detached SHA256 与 GitHub-hosted Attestation，最后持久化完整脚本；archive Attestation 复用同一验证函数。
+- 状态机新增 process-substitution 回归，验证持久化脚本字节一致、shell 语法完整以及 source Commit/ref 固定。v1.3.13 以新 Release 从净安装 A 重新开始，不覆盖 v1.3.12 Tag 或资产。
+
 ## v1.3.4 — 定时备份资产所有权
 
 - 发布切换会以 root 运行 SQLite Backup API；首次生成的 Fernet recovery key 曾因此归 root 所有，后续 `lineatlas` 用户运行的定时备份无法读取。

@@ -2,6 +2,12 @@
 
 本文件记录可由 Git 历史和 Annotated Tag 核验的正式节点。日期采用仓库中的提交/Tag 日期。
 
+## v1.3.13 — 2026-12-05
+
+- 修复公开 `bash <(curl ...)` 入口在中途复制仍在读取的 `/dev/fd/*` 时生成截断续跑脚本的问题。稳定模式现在先解析正式 Annotated Tag 和 Commit，再重新下载同一 Release 的安装器与 detached SHA256，验证安装器 Artifact Attestation 后才持久化完整脚本。
+- 新增真实 process-substitution 状态机回归，要求持久化脚本与 Release 源文件逐字一致、通过 `bash -n`，并把已验证的 source Commit/ref 写入重启 state；候选文件模式和 Artifact 验证流程保持不变。
+- v1.3.12 在第一次正式净安装的应用安装、内核升级和证书申请前暴露该问题；该轮不计入连续净安装，未部署生产，也没有向 Staging 或 Production ACME 发起请求。v1.3.13 使用新不可变 Release 重新开始正式净安装 A。
+
 ## v1.3.12 — 2026-12-05
 
 - 新增 Debian 12 amd64 原生一键安装器：只接受 `torr9522/dx-glxt` 的正式 Release Artifact，验证 detached/internal SHA256、Manifest、BUILD_INFO、双 SBOM、wheel hashes 与 GitHub Artifact Attestation；目标机不构建前端，也不安装 Node、Playwright 或编译工具链。
